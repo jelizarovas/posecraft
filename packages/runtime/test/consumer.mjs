@@ -74,7 +74,8 @@ player.dispatch('open-laptop');player.setVariable('mood',2);player.dispose();
 const frame:Frame=createIllustrationController(scene).frame();renderSVG(scene,frame);evaluateDrawing(scene,frame);
 const transition:ActivityRecipe['transition']={duration:.25,interrupt:true,match:{actor:'screen',channel:'hinge.bend'}};
 const reactHandle:PosecraftIllustrationHandle|null=null;
-void [transition,AnimationController,sampleClip,PosecraftIllustration,reactHandle,illustrationFeatures];
+const reactFeatures:import('@posecraft/runtime/react').PosecraftIllustrationProps={scene,features:{...illustrationFeatures,mountRenderer:mountCanvasRenderer}};
+void [transition,AnimationController,sampleClip,PosecraftIllustration,reactHandle,illustrationFeatures,reactFeatures];
 `);
 execFileSync(process.execPath,[path.join(root,'node_modules/typescript/bin/tsc'),'--noEmit','--strict','--module','nodenext','--target','es2022',path.join(consumer,'types.ts')],{cwd:consumer,encoding:'utf8'});
 

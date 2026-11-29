@@ -52,17 +52,18 @@ React is an optional peer dependency. Plain browser imports do not load it.
 ```jsx
 import { useRef } from 'react';
 import { PosecraftIllustration } from '@posecraft/runtime/react';
+import { illustrationFeatures } from '@posecraft/runtime/features';
 
 export function Wwwzard({ scene }) {
   const illustration = useRef(null);
   return <>
-    <PosecraftIllustration ref={illustration} scene={scene} label="Wwwzard at work" />
+    <PosecraftIllustration ref={illustration} scene={scene} features={illustrationFeatures} label="Wwwzard at work" />
     <button onClick={() => illustration.current?.dispatch('open-laptop')}>Open laptop</button>
   </>;
 }
 ```
 
-Keep `scene` referentially stable, such as an imported JSON document or a memoized fetch result. Replacing it remounts playback. The adapter disposes playback on unmount and React Strict Mode cleanup. It is a client component in frameworks that distinguish server and client components.
+Pass `features` when the scene uses motion layers, contacts or actor behaviors (every Wwwzard scene does); add `mountRenderer` from `@posecraft/runtime/canvas` for Canvas scenes. Without a required provider, mounting reports a missing-provider error. Keep `scene` and `features` referentially stable, such as an imported JSON document or a memoized fetch result. Replacing it remounts playback. The adapter disposes playback on unmount and React Strict Mode cleanup. It is a client component in frameworks that distinguish server and client components.
 
 ## Supported pre-alpha scope
 

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fcfbfe" />
+  <meta name="description" content="Embed a Posecraft living illustration in a website with the @posecraft/runtime package." />
+  <title>Embed the runtime · Posecraft</title>
+  <link rel="icon" href="./studio-icon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <header class="embed-header" id="embed-header"></header>
+  <main class="embed-page">
+    <section class="embed-intro">
+      <p class="eyebrow">@posecraft/runtime</p>
+      <h1>Put a living illustration on your page.</h1>
+      <p>Install the package, serve the scene JSON you exported from Studio, and mount it. Every illustration below runs through the same published package a website installs, with no Posecraft server.</p>
+      <ol class="embed-steps">
+        <li><code>npm install ./posecraft-runtime-0.1.0-alpha.5.tgz</code></li>
+        <li>In Studio, open <strong>Scene → Behaviors → Export</strong> and download the scene JSON.</li>
+        <li>Mount it with the code shown beside each example.</li>
+      </ol>
+    </section>
+
+    <section class="embed-example" aria-labelledby="vanilla-title">
+      <div class="embed-copy">
+        <h2 id="vanilla-title">Plain JavaScript</h2>
+        <p>One <code>mountIllustration</code> call. The buttons are generated from the events this scene's behavior graph accepts, so a host page never reimplements its choreography.</p>
+        <div class="embed-controls" id="vanilla-controls" role="group" aria-label="Send events to Wwwzard"></div>
+        <p class="embed-status" id="vanilla-status" role="status">Starting…</p>
+      </div>
+      <div class="embed-stage"><div id="vanilla-host" class="embed-host"></div></div>
+      <details class="embed-code"><summary>Code for this embed</summary><pre id="vanilla-code" tabindex="0"></pre></details>
+    </section>
+
+    <section class="embed-example" aria-labelledby="react-title">
+      <div class="embed-copy">
+        <h2 id="react-title">React</h2>
+        <p><code>PosecraftIllustration</code> mounts the same player and disposes it on unmount. Pass <code>features</code> when a scene uses motion layers, contacts or actor behaviors.</p>
+        <div id="react-root"></div>
+      </div>
+      <div class="embed-stage" id="react-stage"></div>
+      <details class="embed-code"><summary>Code for this embed</summary><pre id="react-code" tabindex="0"></pre></details>
+    </section>
+
+    <section class="embed-example embed-many" aria-labelledby="many-title">
+      <div class="embed-copy">
+        <h2 id="many-title">Several on one page</h2>
+        <p>Each embed suspends its clock while hidden or scrolled offscreen and resumes without a catch-up burst. Reduced-motion visitors get still, readable poses.</p>
+      </div>
+      <div class="embed-grid" id="many-grid"></div>
+    </section>
+
+    <p class="embed-footnote">Looking for the older full-engine playground with ragdolls, crowds and props? It uses the repository API rather than the package: <a id="playground-link" href="./react-demo.html">engine playground</a>.</p>
+  </main>
+  <script type="module" src="/examples/embed-demo.jsx"></script>
+</body>
+</html>

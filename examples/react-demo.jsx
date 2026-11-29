@@ -37,4 +37,4 @@ function Demo() {
 }
 createRoot(document.getElementById('app')).render(<StrictMode><Demo/></StrictMode>);
 
-mountSiteNav(document.body,'embed',{floating:true,position:'end'});
+mountSiteNav(document.body,'playground',{floating:true,position:'end'});

@@ -22,7 +22,8 @@ export const siteGroups=[
   {id:'wwwzard-legacy',file:'wwwzard-legacy.html',owner:'demos',label:'Original wwwzard',detail:'The first React character demo, archived'},
  ]},
  {id:'embed',label:'Embed',pages:[
-  {id:'embed',file:'react-demo.html',owner:'demos',label:'Embed the runtime',detail:'@posecraft/runtime in a host page and React'},
+  {id:'embed',file:'embed.html',owner:'demos',label:'Embed the runtime',detail:'@posecraft/runtime in plain JS, React and several embeds'},
+  {id:'playground',file:'react-demo.html',owner:'demos',label:'Engine playground',detail:'Full engine in React: ragdoll, crowds and props'},
   {id:'source',href:'https://github.com/jelizarovas/posecraft',label:'Source and docs',detail:'GitHub repository'},
  ]},
 ];

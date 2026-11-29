@@ -17,7 +17,7 @@ const spriteEmbed={
 };
 
 const studio={studio:'index.html',draw:'draw.html',puppet:'puppet.html',director:'director.html'};
-const demos={demos:'demos.html',wwwzard:'wwwzard.html',wwzard:'wwzard.html',originalWwwzard:'wwwzard-legacy.html',react:'react-demo.html',gameDemo:'game-demo.html',play:'play.html',atlas3d:'atlas-3d.html',mapEditor:'map-editor.html',nativeStudio:'native-studio.html'};
+const demos={demos:'demos.html',wwwzard:'wwwzard.html',wwzard:'wwzard.html',originalWwwzard:'wwwzard-legacy.html',react:'react-demo.html',embed:'embed.html',gameDemo:'game-demo.html',play:'play.html',atlas3d:'atlas-3d.html',mapEditor:'map-editor.html',nativeStudio:'native-studio.html'};
 export default defineConfig(({mode})=>({
  base:'./',
  publicDir:mode==='studio'?false:'public',
