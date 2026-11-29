@@ -91,7 +91,7 @@ function select(id,seed,mode){
 }
 function fail(message){playing=false;$('demo-status').textContent='Could not play this demo: '+message;transport();}
 function show(f){
- frame=f;if($('camp-fire'))$('camp-fire').textContent=f.ensemble?.fire?.lit===false?'Light fire':'Put fire out';if(scrubPending!==null&&Math.abs(f.time-scrubPending)<.03)scrubPending=null;const episode=documentData.kind==='episode',scene=episode?documentData.scenes[f.scene]:documentData;
+ frame=f;window.posecraftGallery={demo:selected?.id,frame:f};if($('camp-fire'))$('camp-fire').textContent=f.ensemble?.fire?.lit===false?'Light fire':'Put fire out';if(scrubPending!==null&&Math.abs(f.time-scrubPending)<.03)scrubPending=null;const episode=documentData.kind==='episode',scene=episode?documentData.scenes[f.scene]:documentData;
  if(!renderer||renderedScene!==scene.id){renderer?.dispose();renderer=mountRenderer($('demo-art'),scene,f,{physicsDebug:debug,colliders:debug});renderedScene=scene.id;}else renderer.update(f);
  const svg=$('demo-art').querySelector('svg');if(svg&&f.ensemble){svg.dataset.sharePhase=f.ensemble.share?.phase||'';svg.dataset.shareGiver=f.ensemble.share?.giver||'';svg.dataset.shareReceiver=f.ensemble.share?.receiver||'';svg.dataset.shareOwner=f.ensemble.share?.owner||'';svg.dataset.shareContact=String(f.ensemble.share?.contact??'');}
  if(svg&&f.behavior){svg.dataset.behaviorState=f.behavior.state;svg.dataset.behaviorVariables=JSON.stringify(f.behavior.variables);svg.dataset.action=JSON.stringify(f.behavior.actions?.atlas||{});}

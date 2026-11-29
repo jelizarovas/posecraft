@@ -1,11 +1,12 @@
 import {chromium} from '@playwright/test';
+const openLightPanel=async page=>{const panel=page.locator('[data-panel="light"]');if(!await panel.isVisible())await page.locator('#character-workspace').click();await panel.click();};
 import assert from 'node:assert/strict';
 const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try{
  await page.goto(base+'/?demo=light-and-shade');await page.locator('#art svg').waitFor();
  for(const style of ['cel','gradient']){
-  await page.locator('[data-panel="light"]').click();await page.locator('#lighting-shading').selectOption(style);
+  await openLightPanel(page);await page.locator('#lighting-shading').selectOption(style);
   for(const [actor,part] of [['ona','face-0'],['dummy','head-shell']]){
    await page.locator('#actors').selectOption(actor);await page.locator('[data-panel="pose"]').click();await page.locator('[data-select-joint="root"]').click();await page.locator('#pose-channel').selectOption('yaw');
    for(const yaw of [0,45,89,90,91,135,180,-135,-91,-90,-89,0]){

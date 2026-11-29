@@ -5,7 +5,8 @@ import {gymGripReviews} from '../examples/gym.js';
 import {assertDocument} from '../src/schema.js';
 const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));
 async function seek(t){t=Math.round(t*25)/25;await page.locator('#demo-scrub').fill(String(t));await page.locator('#demo-scrub').dispatchEvent('input');await page.waitForFunction(t=>Math.abs(+document.querySelector('#demo-art svg').dataset.sceneTime-t)<.03,t);}
-const grips=()=>page.locator('#demo-art').evaluate(root=>{const at=(name,x=0,y=0)=>{const p=root.querySelector(`[data-actor="atlas"] [data-part="${name}"]`),v=new DOMPoint(x,y).matrixTransform(p.getCTM());return {x:v.x,y:v.y};},distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);return {left:distance(at('leftgrip'),at('pullup-front-bar',-43)),right:distance(at('rightgrip'),at('pullup-front-bar',43))};});
+// Hands are drawn by Atlas's skinned mesh, so measure the solved contacts the frame reports instead of grip marker parts.
+const grips=()=>page.evaluate(()=>{const active=window.posecraftGallery.frame.contacts?.filter(c=>c.active)||[],gap=side=>{const c=active.find(c=>c.id.endsWith('-'+side));return c?c.error:Infinity;};return {left:gap('left'),right:gap('right')};});
 try{
  await fs.mkdir('test-results',{recursive:true});await page.goto(base+'/demos.html?legacy=1#gym-routine');await page.locator('#gym-grip-review').waitFor();
  for(const review of gymGripReviews){
