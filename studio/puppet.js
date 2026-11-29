@@ -1,3 +1,5 @@
+import {mountSiteNav} from './site-nav.js';
+{const header=document.querySelector('body>header');header.replaceChildren();mountSiteNav(header,'puppet');}
 import initial from '../examples/characters/porch-zombie.puppet.json';
 import {validateSpritePuppet} from '../src/sprite-puppet.js';
 import {spritePlayer} from './sprite-player.js';

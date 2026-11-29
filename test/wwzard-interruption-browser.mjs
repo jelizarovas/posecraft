@@ -6,7 +6,7 @@ const browser=await chromium.launch({headless:true,channel:'msedge'}),errors=[];
 await fs.mkdir('test-results/wwzard-interruption',{recursive:true});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}});page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/wwzard.html');await page.waitForFunction(()=>!!window.posecraft);
+ await page.goto(base+'/wwwzard.html');await page.waitForFunction(()=>!!window.posecraft);
  const result=await page.evaluate(async()=>{
   window.posecraft.pause();
   const [{IllustrationController},{BehaviorRuntime},{ScenePointerInteraction},{renderSVG}]=await Promise.all([import('/src/illustration.js'),import('/src/behaviors.js'),import('/src/pointer-interactions.js'),import('/src/svg.js')]);

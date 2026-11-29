@@ -8,7 +8,7 @@ await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try {
   const page=await browser.newPage({viewport:{width:1200,height:900}});
-  await page.goto(base+'/wwzard.html');
+  await page.goto(base+'/wwwzard.html');
   await page.waitForFunction(()=>!!window.posecraft);
   await page.evaluate(()=>window.posecraft.pause());
   await page.screenshot({path:out+'/desktop.png',fullPage:true});

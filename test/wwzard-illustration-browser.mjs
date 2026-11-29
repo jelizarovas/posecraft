@@ -92,7 +92,7 @@ try{
   assert.ok(runtimeRequests.length>0&&runtimeRequests.every(url=>!/(physics|3d|planck)/i.test(url)),'compiled playback fetches only its illustration runtime');
 
   await page.setViewportSize({width:390,height:844});
-  await page.goto(base+'/wwzard.html');
+  await page.goto(base+'/wwwzard.html');
   await page.waitForFunction(()=>window.posecraft?.controller);
   const mobile=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,stage:document.querySelector('#illustration').getBoundingClientRect().toJSON(),svgCount:document.querySelectorAll('#illustration svg').length}));
   assert.ok(mobile.scrollWidth<=mobile.width,'phone-width host page does not scroll horizontally');
@@ -115,7 +115,7 @@ try{
   const reduced=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   const still=await reduced.newPage();still.on('pageerror',error=>errors.push(error.message));
   try{
-    await still.goto(base+'/wwzard.html');await still.waitForFunction(()=>window.posecraft?.controller);
+    await still.goto(base+'/wwwzard.html');await still.waitForFunction(()=>window.posecraft?.controller);
     await still.waitForTimeout(250);
     assert.equal(await still.evaluate(()=>posecraft.controller.time),0,'reduced motion does not autoplay');
     await still.locator('#hello').click();

@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,...(process.platform==='win32
 const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 try{
-  await page.goto(base+'/wwzard.html');
+  await page.goto(base+'/wwwzard.html');
   await page.waitForFunction(()=>window.posecraft?.controller);
   await page.evaluate(()=>{const dispatch=posecraft.dispatch;window.sentEvents=[];posecraft.dispatch=(...args)=>{sentEvents.push(args[0]);return dispatch(...args);};});
   await page.locator('#close-laptop').click();

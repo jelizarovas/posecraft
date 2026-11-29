@@ -55,3 +55,4 @@
 .demo-heading{flex-wrap:wrap;gap:10px}.demo-heading-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.demo-heading-actions [hidden]{display:none}
 .wwzard-moods{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .wwzard-moods button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:2px}
+.demo-link-card{color:inherit;text-decoration:none}.demo-link-thumb{display:grid;place-items:center;color:#7651ad;background:#f1ecf7}.demo-link-thumb .material-symbols-outlined{font-size:22px}

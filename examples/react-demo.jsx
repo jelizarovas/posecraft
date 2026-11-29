@@ -1,3 +1,4 @@
+import {mountSiteNav} from '../studio/site-nav.js';
 import React, { StrictMode, useMemo, useRef, useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Posecraft } from '../src/react.js';
@@ -35,3 +36,5 @@ function Demo() {
   </main>;
 }
 createRoot(document.getElementById('app')).render(<StrictMode><Demo/></StrictMode>);
+
+mountSiteNav(document.body,'embed',{floating:true,position:'end'});

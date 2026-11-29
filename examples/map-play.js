@@ -1,3 +1,5 @@
+import {mountSiteNav} from '../studio/site-nav.js';
+mountSiteNav(document.body,'play',{floating:true});
 import {upgradeWoodlandArt} from './woodland-map.js';
 import {createTownMap,townNpcRoutes} from './town-map.js';
 import {startTownLife} from './map-town-life.js';

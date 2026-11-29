@@ -1,3 +1,5 @@
+import {mountSiteNav} from '../studio/site-nav.js';
+{const brand=document.querySelector('header .brand');if(brand){brand.replaceWith(mountSiteNav(brand.parentElement,'wwwzard'));}}
 import {createWwwzardHomeScene as createWwzardIllustration} from './wwwzard-home.js';
 import {mountIllustration} from '@posecraft/runtime';
 import {applyMotionLayers} from '@posecraft/runtime/features';

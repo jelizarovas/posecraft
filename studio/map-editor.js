@@ -1,3 +1,4 @@
+import {siteNavHTML} from './site-nav.js';
 import './map-editor.css';
 import {assertMap, projectMap} from '../src/map.js';
 import {mountMap} from '../src/map-browser.js';
@@ -50,7 +51,7 @@ const root=document.querySelector('#map-editor');
 root.className='map-editor';
 root.innerHTML=`
   <header class="editor-topbar">
-    <div class="brand">${icon('map')} <span>Map editor</span></div>
+    ${siteNavHTML('map-editor')}
     <div class="top-actions">
       <button class="icon mobile" data-panel="palette" title="Tools">${icon('palette')}</button>
       <button class="icon" data-action="undo" title="Undo">${icon('undo')}</button>

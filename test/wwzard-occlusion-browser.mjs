@@ -6,7 +6,7 @@ const server=await createServer({configFile:false,root:process.cwd(),server:{hos
 await server.listen();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
- const page=await browser.newPage();await page.goto((process.env.POSECRAFT_URL||'http://127.0.0.1:5193')+'/wwzard.html',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.posecraft);
+ const page=await browser.newPage();await page.goto((process.env.POSECRAFT_URL||'http://127.0.0.1:5193')+'/wwwzard.html',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.posecraft);
  const result=await page.evaluate(async()=>{
   const [{createWwzardIllustration},{IllustrationController},{evaluateDrawing},{renderCanvas},{renderSVG},{BehaviorRuntime},{ScenePointerInteraction}]=await Promise.all([import('/examples/wwzard-illustration.js'),import('/src/illustration.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/src/svg.js'),import('/src/behaviors.js'),import('/src/pointer-interactions.js')]);
   const providers={behaviorFactory:BehaviorRuntime,pointerFactory:ScenePointerInteraction};

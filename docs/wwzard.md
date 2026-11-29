@@ -1,6 +1,6 @@
 # Wwzard at work
 
-Open `wwzard.html` for the living illustration, `demos.html#wwzard-desk` for the gallery, or `/?demo=wwzard-desk` for the editable Studio scene. This is local implementation work; it has not been deployed by this task.
+Open `wwwzard.html` (`wwzard.html` redirects there) for the living illustration, `demos.html#wwzard-desk` for the gallery, or `/?demo=wwzard-desk` for the editable Studio scene. This is local implementation work; it has not been deployed by this task.
 
 The character follows the [user-supplied reference](references/wwzard-style-reference.png). Editable path artwork and authored linear gradients live in `examples/wwzard-artwork.js`. The head, torso, hat, sleeves and hands have joints. The folded tip deforms with the crown instead of rotating as a separate flap. `examples/wwzard-illustration.js` supplies the active work, response, rest, close, closed-idle, closed-pause, and open clips with mood variants and input states. The existing older wwwzard artwork remains separately labeled in Studio.
 
