@@ -75,3 +75,17 @@ test('an unfolded contour receives the same light as identical static geometry',
  f.actors[0].pose['root.bend']=0;assert.notDeepEqual(stops(d),unfolded,'contour changes invalidate cached lighting bounds');
  c.dispose();
 });
+
+test('material lighting caches invalidate on visibility, opacity, and in-place receiver edits',()=>{
+ const d=fixture(),c=new SceneController(d),f=c.frame(),actor=d.actors[0],part=d.packs.drawing.parts[0];
+ f.actors[0].pose['night.bend']=1;f.actors[0].pose['screen.bend']=1;
+ const state=sampleMaterialLighting(d,f),base=appearance(part,actor,f.actors[0]);
+ const lit=materialAppearance(state,part,actor,f.actors[0],base,null);
+ assert.equal(lit.visible,true);assert.equal(lit.opacity,1);
+ const hidden=materialAppearance(state,part,actor,f.actors[0],{...base,visible:false,opacity:.25},null);
+ assert.equal(hidden.visible,false);assert.equal(hidden.opacity,.25);
+ d.materialLighting.actors[0]='other';
+ const updated=sampleMaterialLighting(d,f);
+ assert.equal(updated.actors.has('character'),false);assert.equal(updated.actors.has('other'),true);
+ c.dispose();
+});

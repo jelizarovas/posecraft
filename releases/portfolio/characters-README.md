@@ -11,7 +11,7 @@ All four placements play exported scene JSON through `@posecraft/runtime`. The t
 
 ## Files for an integration
 
-1. Download the [runtime archive](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.4.tgz) to `apps/portfolio/vendor`. From `apps/portfolio`, run `npm install ./vendor/posecraft-runtime-0.1.0-alpha.4.tgz`.
+1. Download the [runtime archive](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.5.tgz) to `apps/portfolio/vendor`. From `apps/portfolio`, run `npm install ./vendor/posecraft-runtime-0.1.0-alpha.5.tgz`.
 2. Copy the scene files into `apps/portfolio/src/characters`. [Home](https://jelizarovas.github.io/posecraft/releases/portfolio/wwwzard.scene.json) · [Projects](https://jelizarovas.github.io/posecraft/releases/portfolio/wwwzard-projects.scene.json) · [Stories](https://jelizarovas.github.io/posecraft/releases/portfolio/wwwzard-stories.scene.json) · [Contact](https://jelizarovas.github.io/posecraft/releases/portfolio/wwwzard-contact.scene.json)
 3. Place both adapters and their stylesheets in that same directory. The section adapter imports the portfolio's existing `./usage` module for fallback image URLs. Its `characterUsage` export supplies `motion` and `still` for each section. The host provides the stage size and fallback artwork. [Home adapter](https://jelizarovas.github.io/posecraft/releases/portfolio/WwwzardIllustration.jsx) · [Home CSS](https://jelizarovas.github.io/posecraft/releases/portfolio/wwwzard-illustration.css) · [Section adapter](https://jelizarovas.github.io/posecraft/releases/portfolio/PortfolioCharacter.jsx) · [Section CSS](https://jelizarovas.github.io/posecraft/releases/portfolio/portfolio-character.css)
 

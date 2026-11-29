@@ -62,10 +62,10 @@ Drafts use `posecraft.studio.v2`. The previous draft is preserved and can be ope
 
 ## Embed a scene
 
-Install `@posecraft/runtime` in your website project. The four portfolio scenes, React adapters and stylesheets are available separately. [Download the runtime](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.4.tgz) · [Portfolio downloads and setup](releases/portfolio/characters-README.md)
+Install `@posecraft/runtime` in your website project. The four portfolio scenes, React adapters and stylesheets are available separately. [Download the runtime](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.5.tgz) · [Portfolio downloads and setup](releases/portfolio/characters-README.md)
 
 ```sh
-npm install ./posecraft-runtime-0.1.0-alpha.4.tgz
+npm install ./posecraft-runtime-0.1.0-alpha.5.tgz
 ```
 
 ```js

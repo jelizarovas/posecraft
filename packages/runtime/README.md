@@ -5,7 +5,7 @@ Pre-alpha playback for authored 2D living illustrations. The package contains th
 ## Install the local pre-alpha
 
 ```sh
-npm install ./posecraft-runtime-0.1.0-alpha.4.tgz
+npm install ./posecraft-runtime-0.1.0-alpha.5.tgz
 ```
 
 The archive is the installable release artifact. It does not require this repository, Vite, a hosted service or an account at playback time. No npm registry release has been made yet.
@@ -66,7 +66,7 @@ Keep `scene` referentially stable, such as an imported JSON document or a memoiz
 
 ## Supported pre-alpha scope
 
-The built-in providers cover animated 2D actors, clips, path deformation, animated depth, action interruption, scene behaviors, pointer events, scrolling, lighting and emitters. Both SVG and Canvas use the shared renderer. `supportsIllustration(scene)` checks the provider requirements of an already valid document. Call `assertDocument` for JSON validation.
+The built-in providers cover animated 2D actors, clips, path deformation, animated depth, action interruption, scene behaviors, pointer events, scrolling, lighting and emitters. The root entry bundles the SVG renderer so SVG-only sites do not pay for Canvas code; scenes with `renderer: 'canvas'` opt into `@posecraft/runtime/canvas` (`mountRenderer`, `mountCanvas`, `renderCanvas`, `evaluateDrawing`). `supportsIllustration(scene)` checks the provider requirements of an already valid document. Call `assertDocument` for JSON validation.
 
 Scenes with contact constraints, procedural motion layers or actor-local behaviors opt into the features entry. It loads only when imported, keeping it out of websites with no such scene requirements.
 
@@ -84,7 +84,7 @@ Game bindings, physical actor modes, ensembles, bottle fluid, shared scene objec
 
 `@posecraft/runtime/animation` preserves the low-level `AnimationController`, interpolation, forward kinematics and two-bone IK exports for existing custom rigs. It contains the same shared implementation, with no Studio or scene assets.
 
-Scene documents use schema version 1. Pin runtime version `0.1.0-alpha.4` and test scene playback before upgrading.
+Scene documents use schema version 1. Pin runtime version `0.1.0-alpha.5` and test scene playback before upgrading.
 
 ## Material lighting
 

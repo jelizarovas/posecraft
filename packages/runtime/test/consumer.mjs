@@ -18,7 +18,8 @@ const runNpm=(args,cwd=root)=>execFileSync(process.execPath,[npm,...args],{cwd,e
 const manifest=await buildRuntimePackage();
 await fs.mkdir(release,{recursive:true});
 await fs.mkdir(consumer,{recursive:true});
-const [packed]=JSON.parse(runNpm(['pack','./packages/runtime','--pack-destination',release,'--json']));
+const parsedPack=JSON.parse(runNpm(['pack','./packages/runtime','--pack-destination',release,'--json']));
+const packed=Array.isArray(parsedPack)?parsedPack[0]:Object.values(parsedPack)[0];
 const archive=path.join(release,packed.filename);
 assert.equal(packed.name,'@posecraft/runtime');
 assert(packed.size<160*1024,`Package archive exceeds 160 KiB: ${packed.size}`);
@@ -34,13 +35,18 @@ const runtime=await import(pathToFileURL(path.join(installed,'dist/index.js')));
 const animation=await import(pathToFileURL(path.join(installed,'dist/animation.js')));
 const reactAdapter=await import(pathToFileURL(path.join(installed,'dist/react.js')));
 const {illustrationFeatures}=await import(pathToFileURL(path.join(installed,'dist/features.js')));
+const canvasAdapter=await import(pathToFileURL(path.join(installed,'dist/canvas.js')));
 assert.equal(typeof animation.AnimationController,'function');
+assert.equal(typeof canvasAdapter.mountCanvas,'function');
+assert.equal(typeof canvasAdapter.mountRenderer,'function');
+assert.equal(typeof canvasAdapter.evaluateDrawing,'function');
 const scene=createWwzardIllustration();
 assert(renderToString(createElement(reactAdapter.PosecraftIllustration,{scene})).includes('data-posecraft'));
 assert.equal(runtime.supportsIllustration(scene),true);
 assert.equal(runtime.validateDocument(scene).valid,true);
 const controller=runtime.createIllustrationController(scene);
 assert(runtime.renderSVG(scene,controller.frame()).includes('<svg'));
+assert.throws(()=>runtime.mountRenderer(null,{...scene,renderer:'canvas'},controller.frame()),/@posecraft\/runtime\/canvas/);
 controller.dispatch('close-laptop');assert.equal(controller.frame().behavior.state,'closingLaptop');
 controller.step(.1);controller.dispatch('open-laptop');
 assert.equal(controller.frame().behavior.state,'openingLaptop');
@@ -61,10 +67,11 @@ await fs.writeFile(path.join(consumer,'types.ts'),`import {mountIllustration,cre
 import {AnimationController,sampleClip} from '@posecraft/runtime/animation';
 import {PosecraftIllustration,type PosecraftIllustrationHandle} from '@posecraft/runtime/react';
 import {illustrationFeatures} from '@posecraft/runtime/features';
+import {mountRenderer as mountCanvasRenderer,evaluateDrawing} from '@posecraft/runtime/canvas';
 const scene:SceneDocument=assertDocument(JSON.parse('{}'));
-const player=mountIllustration(document.createElement('div'),scene,{reducedMotion:'system',onEvent:event=>console.log(event.type)});
+const player=mountIllustration(document.createElement('div'),scene,{reducedMotion:'system',mountRenderer:mountCanvasRenderer,onEvent:event=>console.log(event.type)});
 player.dispatch('open-laptop');player.setVariable('mood',2);player.dispose();
-const frame:Frame=createIllustrationController(scene).frame();renderSVG(scene,frame);
+const frame:Frame=createIllustrationController(scene).frame();renderSVG(scene,frame);evaluateDrawing(scene,frame);
 const transition:ActivityRecipe['transition']={duration:.25,interrupt:true,match:{actor:'screen',channel:'hinge.bend'}};
 const reactHandle:PosecraftIllustrationHandle|null=null;
 void [transition,AnimationController,sampleClip,PosecraftIllustration,reactHandle,illustrationFeatures];
@@ -114,12 +121,15 @@ try{
   assert.deepEqual(result,{closing:'closingLaptop',opening:'openingLaptop',stayedPaused:true,reducedStill:true,reducedResponds:true,resumed:true,offscreenPaused:true,offscreenResumed:true,remaining:0});
   assert.deepEqual(errors,[]);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
-let runtimeGzip=0;const selected=new Set();
-function select(file){if(selected.has(file))return;selected.add(file);for(const imported of manifest.files.find(item=>item.file===file)?.imports||[])select(imported);}
-select('index.js');
+let runtimeGzip=0,runtimeWithFeaturesGzip=0;const selected=new Set(),withFeatures=new Set();
+function select(file,target=selected){if(target.has(file))return;target.add(file);for(const imported of manifest.files.find(item=>item.file===file)?.imports||[])select(imported,target);}
+select('index.js',selected);
+assert(!selected.has('canvas.js'),'Root runtime entry must not pull in Canvas renderer');
+select('index.js',withFeatures);select('features.js',withFeatures);
 for(const file of selected)runtimeGzip+=gzipSync(await fs.readFile(path.join(root,'packages/runtime/dist',file))).length;
+for(const file of withFeatures)runtimeWithFeaturesGzip+=gzipSync(await fs.readFile(path.join(root,'packages/runtime/dist',file))).length;
 const sceneGzip=gzipSync(JSON.stringify(scene)).length;
-assert(runtimeGzip+sceneGzip<=100*1024,`Wwwzard website transfer exceeds 100 KiB: ${runtimeGzip+sceneGzip}`);
-const report={archive,archiveBytes:packed.size,unpackedBytes:packed.unpackedSize,files:packed.files.length,runtimeGzipBytes:runtimeGzip,sceneGzipBytes:sceneGzip,websiteGzipBytes:runtimeGzip+sceneGzip,checks:['archive boundaries','zero runtime dependencies','installed package imports','shared scene playback','immediate interruption','unsupported feature rejection','opt-in motion provider playback','strict TypeScript consumer including React','React server rendering','browser SVG mount','two embeds','pause/resume','offscreen suspension and resume','reduced motion response','disposal','100 KiB website transfer budget']};
+assert(runtimeWithFeaturesGzip+sceneGzip<=100*1024,`Wwwzard website transfer (including features) exceeds 100 KiB: ${runtimeWithFeaturesGzip+sceneGzip}`);
+const report={archive,archiveBytes:packed.size,unpackedBytes:packed.unpackedSize,files:packed.files.length,runtimeGzipBytes:runtimeGzip,runtimeWithFeaturesGzipBytes:runtimeWithFeaturesGzip,sceneGzipBytes:sceneGzip,websiteGzipBytes:runtimeWithFeaturesGzip+sceneGzip,checks:['archive boundaries','zero runtime dependencies','installed package imports','canvas split entry','shared scene playback','immediate interruption','unsupported feature rejection','opt-in motion provider playback','strict TypeScript consumer including React and Canvas','React server rendering','browser SVG mount','two embeds','pause/resume','offscreen suspension and resume','reduced motion response','disposal','100 KiB website transfer budget (index + features + scene)']};
 await fs.writeFile(path.join(root,'test-results/runtime-consumer-report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));

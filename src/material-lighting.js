@@ -19,30 +19,44 @@ export function validateMaterialLighting(doc,check){
 }
 const rgb=hex=>{if(!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(hex))return null;const s=hex.length===4?hex.slice(1).split('').map(v=>v+v).join(''):hex.slice(1);return [0,2,4].map(i=>parseInt(s.slice(i,i+2),16));};
 const sampled=new WeakMap(),materials=new WeakMap();
+const sameList=(a,b)=>{if(a===b)return true;if(!a||!b||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
 /** Two bounded light samples. No DOM, layout reads, physics or wall clock. */
 export function sampleMaterialLighting(doc,frame){
- const c=doc.materialLighting;if(!c)return null;const source=s=>{const value=clamp(frame.actors.find(a=>a.id===s.actor)?.pose[s.channel]??0);return s.invert?1-value:value;},weight=source(c.weight);if(!weight)return null;
- const time=Math.floor((frame.effectsTime??frame.localTime??frame.time??0)*30)/30,lights=c.lights.map(l=>{
-  const intensity=l.intensity*(l.gains||[]).reduce((v,g)=>v*source(g),1)*(1-(l.flicker||0)*(.5+.3*Math.sin(time*13)+.2*Math.sin(time*23+1)));
+ const c=doc.materialLighting;if(!c)return null;
+ const source=s=>{const value=clamp(frame.actors.find(a=>a.id===s.actor)?.pose[s.channel]??0);return s.invert?1-value:value;},weight=source(c.weight);if(!weight)return null;
+ const time=Math.floor((frame.effectsTime??frame.localTime??frame.time??0)*30)/30;
+ const previous=sampled.get(doc);
+ let same=previous&&previous.config===c&&previous.ambient===c.ambient&&previous.tint===c.tint&&sameList(previous.actorsSnapshot,c.actors)&&previous.value.weight===weight&&previous.value.lights.length===c.lights.length;
+ const sampledLights=new Array(c.lights.length);
+ for(let i=0;i<c.lights.length;i++){
+  const l=c.lights[i],intensity=l.intensity*(l.gains||[]).reduce((v,g)=>v*source(g),1)*(1-(l.flicker||0)*(.5+.3*Math.sin(time*13)+.2*Math.sin(time*23+1)));
   const position=l.actor?(frame.actors.find(a=>a.id===l.actor)?.placement||doc.actors.find(a=>a.id===l.actor).transform):null,p=position?transformPoint(placementMatrix(position),l.x,l.y):{x:l.x,y:l.y};
-  return {...l,...p,intensity,rgb:rgb(l.color),dx:Math.cos(l.angle*Math.PI/180),dy:Math.sin(l.angle*Math.PI/180)};
- });
- const key=JSON.stringify([c,weight,lights.map(l=>[l.x,l.y,l.intensity])]),previous=sampled.get(doc);if(previous?.key===key)return previous.value;
- const value={weight,ambient:c.ambient,tint:rgb(c.tint),actors:c.actors?new Set(c.actors):null,lights};sampled.set(doc,{key,value});return value;
+  sampledLights[i]={l,x:p.x,y:p.y,intensity};
+  if(same){const prev=previous.value.lights[i],snap=previous.lightSnapshots[i];if(prev.type!==l.type||prev.x!==p.x||prev.y!==p.y||prev.intensity!==intensity||prev.color!==l.color||prev.angle!==l.angle||prev.range!==l.range||!sameList(snap.actors,l.actors)||prev.highlights?.actor!==l.highlights?.actor||!sameList(snap.highlights,l.highlights?.parts)||prev.emission?.actor!==l.emission?.actor||!sameList(snap.emission,l.emission?.parts))same=false;}
+ }
+ if(same)return previous.value;
+ const lights=sampledLights.map(({l,x,y,intensity})=>({...l,x,y,intensity,rgb:rgb(l.color),dx:Math.cos(l.angle*Math.PI/180),dy:Math.sin(l.angle*Math.PI/180),actorSet:l.actors?new Set(l.actors):null,highlightSet:l.highlights?new Set(l.highlights.parts):null,emissionSet:l.emission?new Set(l.emission.parts):null}));
+ const lightSnapshots=c.lights.map(l=>({actors:l.actors?[...l.actors]:null,highlights:l.highlights?[...l.highlights.parts]:null,emission:l.emission?[...l.emission.parts]:null}));
+ const value={weight,ambient:c.ambient,tint:rgb(c.tint),actors:c.actors?new Set(c.actors):null,lights};
+ sampled.set(doc,{config:c,ambient:c.ambient,tint:c.tint,actorsSnapshot:c.actors?[...c.actors]:null,lightSnapshots,value});return value;
 }
 /** Relight authored stops in place; their topology, offsets and direction stay authored. */
 export function materialAppearance(state,part,actor,evaluated,paint,spatial){
  if(!state||state.actors&&!state.actors.has(actor.id))return paint;
  // Shade the displayed contour, including captured interruption blends.
  const displayed=spatial?.parts.get(part.id)?.d??paint.d;
- let cache=materials.get(part);if(!cache||cache.d!==displayed||cache.gradient!==paint.gradient||cache.transform!==paint.transform||cache.fill!==paint.fill){cache={d:displayed,gradient:paint.gradient,transform:paint.transform,fill:paint.fill,bounds:pathBounds(displayed),matrix:parseTransform(paint.transform),colors:paint.gradient?paint.gradient.stops.map(([,c])=>rgb(c)):[rgb(paint.fill)]};materials.set(part,cache);}
- const joint=spatial?.parts.get(part.id)?.matrix||placementMatrix({...evaluated.world[part.joint],scale:1}),matrix=multiplyMatrix(placementMatrix(evaluated.placement||actor.transform),multiplyMatrix(joint,cache.matrix)),b=cache.bounds,center=transformPoint(matrix,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2),g=paint.gradient;
+ let cache=materials.get(part);if(!cache||cache.d!==displayed||cache.gradient!==paint.gradient||cache.transform!==paint.transform||cache.fill!==paint.fill){cache={d:displayed,gradient:paint.gradient,transform:paint.transform,fill:paint.fill,bounds:pathBounds(displayed),matrix:parseTransform(paint.transform),colors:paint.gradient?paint.gradient.stops.map(([,c])=>rgb(c)):[rgb(paint.fill)],state:null,wm:null,result:null};materials.set(part,cache);}
+ const joint=spatial?.parts.get(part.id)?.matrix||placementMatrix({...evaluated.world[part.joint],scale:1}),matrix=multiplyMatrix(placementMatrix(evaluated.placement||actor.transform),multiplyMatrix(joint,cache.matrix));
+ if(cache.state===state&&cache.actor===actor.id&&cache.result?.visible===paint.visible&&cache.result?.opacity===paint.opacity&&cache.wm&&cache.wm[0]===matrix[0]&&cache.wm[1]===matrix[1]&&cache.wm[2]===matrix[2]&&cache.wm[3]===matrix[3]&&cache.wm[4]===matrix[4]&&cache.wm[5]===matrix[5])return cache.result;
+ const b=cache.bounds,center=transformPoint(matrix,(b.minX+b.maxX)/2,(b.minY+b.maxY)/2),g=paint.gradient;
  const shade=(base,index,offset)=>{if(!base)return index===undefined?paint.fill:g.stops[index][1];const u=g?g.x1+(g.x2-g.x1)*offset:.5,v=g?g.y1+(g.y2-g.y1)*offset:.5,p=transformPoint(matrix,b.minX+b.width*u,b.minY+b.height*v),nx=p.x-center.x,ny=p.y-center.y,length=Math.hypot(nx,ny)||1;
-  const result=base.map((value,i)=>value*state.ambient*.92+state.tint[i]*(1-state.ambient)*.08);
-  for(const l of state.lights){if(l.actors&&!l.actors.includes(actor.id))continue;let power;if(l.type==='directional')power=l.intensity*(.08+.92*Math.max(0,(nx*l.dx+ny*l.dy)/length)**2);else{const distance=Math.hypot(l.x-p.x,l.y-p.y);power=l.intensity/(1+(distance/l.range)**2)**2;}for(let i=0;i<3;i++)result[i]+=base[i]*(l.rgb[i]/255)*power*1.6;
-   if(l.highlights?.actor===actor.id&&l.highlights.parts.includes(part.id))for(let i=0;i<3;i++)result[i]+=l.rgb[i]*power*1.1;
-   if(l.emission?.actor===actor.id&&l.emission.parts.includes(part.id))for(let i=0;i<3;i++)result[i]+=l.rgb[i]*l.intensity*.8;}
-  return '#'+result.map((value,i)=>Math.round(Math.max(0,Math.min(255,base[i]+(value-base[i])*state.weight))).toString(16).padStart(2,'0')).join('');
+  let r=base[0]*state.ambient*.92+state.tint[0]*(1-state.ambient)*.08,gr=base[1]*state.ambient*.92+state.tint[1]*(1-state.ambient)*.08,bl=base[2]*state.ambient*.92+state.tint[2]*(1-state.ambient)*.08;
+  for(const l of state.lights){if(l.actorSet&&!l.actorSet.has(actor.id))continue;let power;if(l.type==='directional')power=l.intensity*(.08+.92*Math.max(0,(nx*l.dx+ny*l.dy)/length)**2);else{const distance=Math.hypot(l.x-p.x,l.y-p.y);power=l.intensity/(1+(distance/l.range)**2)**2;}const scale=power*1.6/255;r+=base[0]*l.rgb[0]*scale;gr+=base[1]*l.rgb[1]*scale;bl+=base[2]*l.rgb[2]*scale;
+   if(l.highlights?.actor===actor.id&&l.highlightSet.has(part.id)){const hs=power*1.1;r+=l.rgb[0]*hs;gr+=l.rgb[1]*hs;bl+=l.rgb[2]*hs;}
+   if(l.emission?.actor===actor.id&&l.emissionSet.has(part.id)){const es=l.intensity*.8;r+=l.rgb[0]*es;gr+=l.rgb[1]*es;bl+=l.rgb[2]*es;}}
+  const c0=Math.round(Math.max(0,Math.min(255,base[0]+(r-base[0])*state.weight))),c1=Math.round(Math.max(0,Math.min(255,base[1]+(gr-base[1])*state.weight))),c2=Math.round(Math.max(0,Math.min(255,base[2]+(bl-base[2])*state.weight)));
+  return '#'+((1<<24)|(c0<<16)|(c1<<8)|c2).toString(16).slice(1);
  };
- return g?{...paint,gradient:{...g,stops:g.stops.map(([offset],i)=>[offset,shade(cache.colors[i],i,offset)])}}:{...paint,fill:shade(cache.colors[0])};
+ const result=g?{...paint,gradient:{...g,stops:g.stops.map(([offset],i)=>[offset,shade(cache.colors[i],i,offset)])}}:{...paint,fill:shade(cache.colors[0])};
+ cache.state=state;cache.actor=actor.id;cache.wm=matrix;cache.result=result;return result;
 }

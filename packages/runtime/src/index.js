@@ -1,15 +1,21 @@
 export {ActorBehaviorRuntime} from '../../../src/actor-behaviors.js';
-import {IllustrationController as CoreController, mountIllustration as mountCore} from '../../../src/illustration.js';
+import {IllustrationController as CoreController, mountIllustrationWithRenderer} from '../../../src/illustration-core.js';
 import {BehaviorRuntime} from '../../../src/behaviors.js';
 import {ScenePointerInteraction} from '../../../src/pointer-interactions.js';
 import {mountScenePointers} from '../../../src/pointer-browser.js';
+import {mountSVG} from '../../../src/svg.js';
 
 export {assertDocument,validateDocument} from '../../../src/schema.js';
 export {renderSVG} from '../../../src/svg.js';
-export {mountRenderer} from '../../../src/render-mount.js';
+
+/** Mount the built-in SVG renderer. Canvas scenes use `@posecraft/runtime/canvas`. */
+export function mountRenderer(element,document,frame,options={}){
+  if(document.renderer==='canvas')throw new Error('Canvas renderer requires importing mountRenderer from "@posecraft/runtime/canvas".');
+  return mountSVG(element,document,frame,options);
+}
 
 export const runtimeCapabilities=Object.freeze({
-  packageVersion:'0.1.0-alpha.4',schemaVersion:1,
+  packageVersion:'0.1.0-alpha.5',schemaVersion:1,
   renderers:Object.freeze(['svg','canvas']),
   features:Object.freeze(['clips','behaviors','action-interruption','path-deformation','animated-depth','pointer-interactions','scroll-bindings','host-transition','material-lighting']),
 });
@@ -42,5 +48,5 @@ export function createIllustrationController(scene,options={}){
 
 /** Mount an exported scene. Dispose the returned player when its host is removed. */
 export function mountIllustration(element,scene,options={}){
-  return mountCore(element,illustrationDocument(scene),{...providers,...options});
+  return mountIllustrationWithRenderer(element,illustrationDocument(scene),options.mountRenderer||mountRenderer,{...providers,...options});
 }

@@ -30,9 +30,11 @@ export interface MountIllustrationOptions extends IllustrationProviders {
   onError?:(error:Error)=>void;
   label?:string;
   autoplay?:boolean;
+  /** Pass `mountRenderer` from `@posecraft/runtime/canvas` when mounting Canvas scenes. */
+  mountRenderer?:typeof import('./types/render-mount.js').mountRenderer;
 }
 export const runtimeCapabilities:Readonly<{
-  packageVersion:'0.1.0-alpha.4';schemaVersion:1;
+  packageVersion:'0.1.0-alpha.5';schemaVersion:1;
   renderers:readonly ('svg'|'canvas')[];features:readonly string[];
 }>;
 export class IllustrationController extends CoreController {
