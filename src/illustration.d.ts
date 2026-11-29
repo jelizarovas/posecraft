@@ -22,7 +22,7 @@ export interface IllustrationProviders {
  mountPointers?:(element:HTMLElement,document:SceneDocument,controller:IllustrationController,options:any)=>(()=>void)|{dispose():void};
 }
 export class IllustrationController {
- constructor(document:SceneDocument,options?:IllustrationProviders&{reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
+ constructor(document:SceneDocument,options?:IllustrationProviders&{stepRate?:number;reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
  invalidateCheckpoints():void;checkpointStats():CheckpointStats;objectCommand(command:ObjectCommand):Frame;
  document:SceneDocument;time:number;playing:boolean;animationPlaying:boolean;reducedMotion:boolean;
  setInput(actor:string,name:string,value:string|number|boolean):void;
@@ -43,4 +43,4 @@ export class IllustrationController {
  subscribe(listener:(event:SceneEvent)=>void):()=>void;
 }
 export interface IllustrationPlayer {setHostTransition(sample:HostTransitionSample):void;clearHostTransition():void;previewClip(actor:string,clip:string,time:number,overrides?:Record<string,number>):void;clearPreview(actor:string):void;objectCommand(command:ObjectCommand):void;refreshScroll():void;fluidInput(command:FluidCommand):void;enableMotion():Promise<boolean>;disableMotion():void;setVariable(name:string,value:boolean|number):void;pointer(command:PointerCommand):void;controller:IllustrationController;setInput(actor:string,name:string,value:string|number|boolean):void;dispatch(event:string,payload?:{actor?:string;x?:number;y?:number}):void;interact(actor:string,type:Interaction,strength?:number):void;play():void;pause():void;reset():void;seek(time:number):void;dispose():void}
-export function mountIllustration(element:HTMLElement,document:SceneDocument,options?:IllustrationProviders&{host?:HTMLElement;hostMotion?:boolean;scroll?:ScrollOptions|false;checkpoints?:CheckpointOptions|false;reducedMotion?:boolean|'system';onEvent?:(event:SceneEvent)=>void;onError?:(error:Error)=>void;label?:string;autoplay?:boolean}):IllustrationPlayer;
+export function mountIllustration(element:HTMLElement,document:SceneDocument,options?:IllustrationProviders&{stepRate?:number;host?:HTMLElement;hostMotion?:boolean;scroll?:ScrollOptions|false;checkpoints?:CheckpointOptions|false;reducedMotion?:boolean|'system';onEvent?:(event:SceneEvent)=>void;onError?:(error:Error)=>void;label?:string;autoplay?:boolean}):IllustrationPlayer;

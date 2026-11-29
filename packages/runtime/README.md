@@ -5,7 +5,7 @@ Pre-alpha playback for authored 2D living illustrations. The package contains th
 ## Install the local pre-alpha
 
 ```sh
-npm install ./posecraft-runtime-0.1.0-alpha.5.tgz
+npm install ./posecraft-runtime-0.1.0-alpha.6.tgz
 ```
 
 The archive is the installable release artifact. It does not require this repository, Vite, a hosted service or an account at playback time. No npm registry release has been made yet.
@@ -41,7 +41,7 @@ document.querySelector('#close-laptop').onclick = () => player.dispatch('close-l
 
 Use the scene's `bounds.width / bounds.height` for the host aspect ratio. The host must have a nonzero size. Mount after the host exists in the browser. Imports and `renderSVG` are safe on a server; browser mounting needs a DOM.
 
-`mountIllustration` is synchronous. It supplies the behavior and pointer providers. It returns a player with `dispatch`, `setVariable`, `setInput`, `play`, `pause`, `reset`, `seek`, `previewClip`, `clearPreview`, `controller` and `dispose`.
+`mountIllustration` is synchronous. Host calls such as `setInput`, `setVariable` and `dispatch` render on the next animation frame while the scene plays, so driving an input from a tween does not drop animation time. The scene clock advances in fixed steps, 120 per second by default; pass `stepRate: 240` to advance every frame on displays faster than 120 Hz, at about twice the simulation cost. It supplies the behavior and pointer providers. It returns a player with `dispatch`, `setVariable`, `setInput`, `play`, `pause`, `reset`, `seek`, `previewClip`, `clearPreview`, `controller` and `dispose`.
 
 Reduced motion follows the system preference by default. Hidden and offscreen hosts suspend the animation clock. Set `autoplay: false` to start paused. For a static accessible fallback, render an illustration image alongside your page content rather than relying on animation to convey essential information.
 
@@ -84,7 +84,7 @@ Game bindings, physical actor modes, ensembles, bottle fluid, shared scene objec
 
 `@posecraft/runtime/animation` preserves the low-level `AnimationController`, interpolation, forward kinematics and two-bone IK exports for existing custom rigs. It contains the same shared implementation, with no Studio or scene assets.
 
-Scene documents use schema version 1. Pin runtime version `0.1.0-alpha.5` and test scene playback before upgrading.
+Scene documents use schema version 1. Pin runtime version `0.1.0-alpha.6` and test scene playback before upgrading.
 
 ## Material lighting
 
