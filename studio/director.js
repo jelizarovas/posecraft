@@ -1,4 +1,4 @@
-import {siteNavHTML,siteURL} from './site-nav.js';
+import {siteNavHTML,siteURL,demoEditorURL} from './site-nav.js';
 import './director.css';
 import {findDemo,createDemo} from '../examples/showcase.js';
 import {episodeExample} from '../examples/episode.js';
@@ -15,6 +15,7 @@ const button=(id,name,label)=>`<button id="${id}" aria-label="${label}" title="$
 const field=(label,id,value,attrs='type="number"')=>`<label class="field">${label}<input id="${id}" value="${esc(value)}" ${attrs}></label>`;
 const select=(label,id,values,value)=>`<label class="field">${label}<select id="${id}">${values.map(([v,n])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
 const requestedDemo=findDemo(new URLSearchParams(location.search).get('demo'));
+if(requestedDemo&&requestedDemo.kind!=='episode')location.replace(demoEditorURL(requestedDemo));
 const demo=requestedDemo?.kind==='episode'?requestedDemo:null;
 const key='posecraft.director.v1'+(demo?'.demo.'+demo.id:''),unique=prefix=>prefix+'-'+crypto.randomUUID().slice(0,8);
 let project;try{project=assertEpisode(JSON.parse(localStorage.getItem(key)));}catch{project=demo?createDemo(demo.id):structuredClone(episodeExample);}

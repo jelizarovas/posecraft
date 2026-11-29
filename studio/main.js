@@ -1,6 +1,6 @@
 import {renderMaterialLighting} from './material-lighting-tools.js';
 import {demoURL} from './urls.js';
-import {siteNavHTML} from './site-nav.js';
+import {siteNavHTML,demoEditorURL} from './site-nav.js';
 import {createProjectFiles} from './project-files.js';
 import {installStudioPWA} from './pwa.js';
 import {createGameTools} from './game-tools.js';
@@ -42,6 +42,8 @@ const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon = name => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
 const button = (id,name,label,extra='') => `<button id="${id}" title="${label}" aria-label="${label}" ${extra}>${icon(name)}</button>`;
 const requestedDemo=findDemo(new URLSearchParams(location.search).get('demo'));
+// A link to an episode or map opens the workspace that edits it instead of a blank starter.
+if(requestedDemo&&requestedDemo.kind!=='scene')location.replace(demoEditorURL(requestedDemo));
 const demo=requestedDemo?.kind==='scene'?requestedDemo:null;
 const routedDemo=demo?.id==='game-of-catch'&&new URLSearchParams(location.search).get('obstacles')==='1';
 const freshDemo=()=>routedDemo?createCatchNavigation():createDemo(demo.id);

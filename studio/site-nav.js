@@ -59,3 +59,9 @@ export function mountSiteNav(target,current,{floating=false,position='start',lab
  if(prepend)target.prepend(nav);else target.append(nav);
  return nav;
 }
+
+/** The workspace that edits a showcase entry: scenes in Studio, episodes in Director, maps in the map editor. */
+export function demoEditorURL(demo,mode){
+ if(demo.kind==='map')return siteURL('map-editor',mode);
+ return siteURL(demo.kind==='episode'?'director':'studio',mode)+'?demo='+encodeURIComponent(demo.id);
+}
