@@ -19,6 +19,7 @@ export const siteGroups=[
   {id:'wwwzard',file:'wwwzard.html',owner:'demos',label:'Wwwzard at work',detail:'The living website illustration'},
   {id:'play',file:'play.html',owner:'demos',label:'Littlelands',detail:'Full-window explorable village'},
   {id:'atlas-3d',file:'atlas-3d.html',owner:'demos',label:'Atlas in 3D',detail:'GPU-rendered comparison pilot'},
+  {id:'wwwzard-legacy',file:'wwwzard-legacy.html',owner:'demos',label:'Original wwwzard',detail:'The first React character demo, archived'},
  ]},
  {id:'embed',label:'Embed',pages:[
   {id:'embed',file:'react-demo.html',owner:'demos',label:'Embed the runtime',detail:'@posecraft/runtime in a host page and React'},

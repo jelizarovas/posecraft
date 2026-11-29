@@ -24,7 +24,7 @@ export function mountWorkoutDemo({playing=true,onPlayingChange=()=>{},onError=()
  button('gym-tired','Tired',()=>{start();return view.setVariable('fatigue',85);});
  button('gym-thirsty','Thirsty',()=>{start();return view.setVariable('dehydration',85);});
  button('gym-fresh','Fresh',async()=>{start();await view.setVariable('fatigue',8);await view.setVariable('dehydration',10);});
- const legacy=document.createElement('a');legacy.className='demo-edit';legacy.href='./demos.html?legacy=1#gym-routine';legacy.textContent='Recorded 2D comparison';actions.append(legacy);
+ const legacy=document.createElement('a');legacy.className='demo-edit';legacy.href='./demos.html#gym-routine';legacy.textContent='2D version';actions.append(legacy);
  function update(frame){if(disposed||!frame)return;const w=frame.workout||{},stats=w.stats||w.variables||{};canvas.dataset.phase=frame.phase||'';canvas.dataset.activity=w.activity||'';canvas.dataset.time=String(time);
   $('demo-caption').textContent=`Atlas · ${(w.activity||frame.phase||'preparing').replaceAll('-',' ')}${frame.rep?' · rep '+frame.rep:''} · fatigue ${Math.round(stats.fatigue||0)} · thirst ${Math.round(stats.dehydration||0)}`;
   $('demo-time').textContent=playing?'Live illustration':'Paused';

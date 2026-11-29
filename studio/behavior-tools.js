@@ -1,7 +1,18 @@
 import {validateObjectCommand} from '../src/scene-objects.js';
 import {createActionTools} from './action-tools.js';
 import {createPlacementTools} from './placement-tools.js';
-import {inspectSceneFeatures,createSceneExport} from '../src/scene-export.js';
+import {inspectSceneFeatures,createSceneExport,createRuntimeEmbed} from '../src/scene-export.js';
+/** The npm path used by websites such as jelizarovas.com: install @posecraft/runtime and serve the scene JSON. */
+function runtimeEmbedHTML(scene){const embed=createRuntimeEmbed(scene);return `<h3 class="runtime-embed-heading">Embed with @posecraft/runtime</h3>${embed.supported?`<p class="note">Install ${embed.packageEntries.map(e=>'<code>'+esc(e)+'</code>').join(' + ')}, serve <code>${esc(embed.file)}</code> with your site, then mount it.${embed.events.length?' Host events: '+embed.events.map(e=>'<code>'+esc(e)+'</code>').join(', ')+'.':''}</p><pre class="runtime-embed-code" id="runtime-embed-code" tabindex="0">${esc(embed.code)}</pre><div class="runtime-embed-actions"><button id="runtime-embed-scene" type="button">Download scene JSON</button><button id="runtime-embed-copy" type="button">Copy code</button></div>`:`<p class="note" id="runtime-embed-unsupported">The package cannot play this scene yet: ${esc(embed.reasons.join(' '))} Use the website HTML above, which loads the full player.</p>`}`;}
+function downloadSceneJSON(scene){const embed=createRuntimeEmbed(scene),url=URL.createObjectURL(new Blob([JSON.stringify(scene)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=embed.file;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function copyEmbed(scene){const embed=createRuntimeEmbed(scene),text=`<!-- HTML -->
+${embed.html}
+
+/* CSS */
+${embed.css}
+
+// JavaScript
+${embed.code}`;try{await navigator.clipboard.writeText(text);document.getElementById('runtime-embed-copy').textContent='Copied';}catch{const range=document.createRange();range.selectNodeContents(document.getElementById('runtime-embed-code'));getSelection().removeAllRanges();getSelection().addRange(range);document.getElementById('runtime-embed-copy').textContent='Code selected';}}
 import {behaviorEnsembleEvents} from '../src/behaviors.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const select=(id,label,values,value)=>`<label class="field">${label}<select id="${id}">${values.map(v=>{const [key,text]=Array.isArray(v)?v:[v,v];return `<option value="${esc(key)}" ${key===value?'selected':''}>${esc(text)}</option>`;}).join('')}</select></label>`;
@@ -36,7 +47,7 @@ export function createBehaviorTools({getDocument,commit,getController,getBottleC
    }
    return;
   }
-  if(page==='export'){const info=inspectSceneFeatures(d);fields.innerHTML=`<h3>${info.runtime==='illustration'?'Physics-free illustration':'Full scene player'}</h3><p class="note">${esc(info.features.join(', '))}</p><p class="note">${esc(info.reasons.join(' '))} The HTML contains your scene and loads only its selected runtime from this website. Use the compiler for a self-hosted folder.</p>`+button('behavior-export','Download website HTML');click('behavior-export',exportWebsite);return;}
+  if(page==='export'){const info=inspectSceneFeatures(d);fields.innerHTML=`<h3>${info.runtime==='illustration'?'Physics-free illustration':'Full scene player'}</h3><p class="note">${esc(info.features.join(', '))}</p><p class="note">${esc(info.reasons.join(' '))} The HTML contains your scene and loads only its selected runtime from this website. Use the compiler for a self-hosted folder.</p>`+button('behavior-export','Download website HTML')+runtimeEmbedHTML(d);click('behavior-export',exportWebsite);click('runtime-embed-scene',()=>downloadSceneJSON(d));click('runtime-embed-copy',()=>copyEmbed(d));return;}
   if(page==='water'){
    const f=d.fluid;fields.innerHTML='<h3>Contained water</h3>'+input('fluid-fill','Water fill',f.fill,'number','min=".1" max=".65" step=".01"')+input('fluid-damping','Slosh damping',f.damping,'number','min=".1" max="3" step=".05"')+input('fluid-wind','Wind strength / direction',f.wind,'number','min="-2" max="2" step=".05"')+input('fluid-mass','Ship mass',f.ship.mass,'number','min=".1" max="10" step=".1"')+input('fluid-scale','Ship size',f.ship.scale,'number','min=".35" max="1" step=".05"')+button('fluid-nudge','Swirl water')+button('fluid-phone','Enable phone motion')+'<p class="note">Drag the bottle with one finger to let it hang. Two fingers hold its rotation. Shift-drag gives a second grip with a mouse. Water and ship continue moving after release. Arrow keys nudge a focused bottle.</p><p class="note">These settings are saved with the scene and included in website exports. This is a bounded 2D slosh and buoyancy model.</p>';
    for(const key of ['fill','damping','wind'])on('fluid-'+key,v=>change(d=>d.fluid[key]=+v));for(const key of ['mass','scale'])on('fluid-'+key,v=>change(d=>d.fluid.ship[key]=+v));click('fluid-nudge',()=>{getController().fluidInput({type:'nudge',ax:1100,ay:-350});play();});click('fluid-phone',async()=>{const controls=getBottleControls();if(controls?.motionEnabled){controls.disableMotion();$('fluid-phone').textContent='Enable phone motion';}else{play();if(await controls?.enableMotion())$('fluid-phone').textContent='Motion off';}});return;

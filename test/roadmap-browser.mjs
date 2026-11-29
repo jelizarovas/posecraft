@@ -1,4 +1,5 @@
 import {chromium} from '@playwright/test';
+import {demoCatalog,demoGroups} from '../examples/showcase.js';
 import {createServer} from 'vite';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ const report=await page.evaluate(async()=>{
  full.dispose();lite.dispose();worker.dispose();return samples;
 });
 await page.screenshot({path:'test-results/catch-acceptance.png',fullPage:true});await writeFile('test-results/catch-acceptance.json',JSON.stringify(report,null,2));
-await page.goto('http://127.0.0.1:5188/demos.html#game-of-catch');await page.locator('#demo-art [data-object="ball"]').waitFor();await page.locator('#catch-nudge').click();await page.screenshot({path:'test-results/catch-gallery.png'});assert.equal(await page.locator('.demo-group').count(),3);assert.equal(await page.locator('.demo-card').count(),14);
+await page.goto('http://127.0.0.1:5188/demos.html#game-of-catch');await page.locator('#demo-art [data-object="ball"]').waitFor();await page.locator('#catch-nudge').click();await page.screenshot({path:'test-results/catch-gallery.png'});assert.equal(await page.locator('.demo-group').count(),demoGroups.length);assert.equal(await page.locator('.demo-card[data-demo]').count(),demoCatalog.length);
 await page.setViewportSize({width:390,height:844});await page.screenshot({path:'test-results/catch-mobile.png'});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile horizontal overflow');
 assert.deepEqual(errors,[]);console.log('Catch full/lite/worker, preview editing, gallery and mobile checks pass.',report.map(s=>({time:s.time,phase:s.phase,catches:s.catches,misses:s.misses})));
 }finally{await browser.close();await server.close();}

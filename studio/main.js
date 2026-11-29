@@ -28,6 +28,7 @@ import { DocumentStore } from '../src/commands.js';
 import { SceneController } from '../src/scene.js';
 import {createIllustrationController, supportsIllustration} from '@posecraft/runtime';
 import { WorkerSceneController } from '../src/worker.js';
+import {previewFeatures} from './illustration-features.js';
 import { mountSVG, renderSVG } from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
 import { SoundEffects } from '../src/audio.js';
@@ -94,7 +95,7 @@ function rebuild(){
  if(pack()&&!pack().joints.some(j=>j.id===joint))joint=pack().joints[0].id;
  if(pack()&&!pack().clips[clip])clip=Object.keys(pack().clips)[0];
  if(pack())previewTime=Math.min(previewTime,pack().clips[clip].duration);
- controller=supportsIllustration(store.document)?createIllustrationController(store.document,{reducedMotion:reduced()}):new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()});controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+ controller=supportsIllustration(store.document,previewFeatures)?createIllustrationController(store.document,{...previewFeatures,reducedMotion:reduced()}):new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()});controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
  $('stage').style.aspectRatio=`${store.document.bounds.width}/${store.document.bounds.height}`;
  $('undo').disabled=!store.past.length;$('redo').disabled=!store.future.length;
  $('delete').disabled=$('duplicate').disabled=!actor();

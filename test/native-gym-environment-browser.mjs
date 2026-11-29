@@ -4,7 +4,7 @@ import {chromium} from '@playwright/test';
 const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5232',browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));await page.routeWebSocket('**',socket=>socket.close());
 try{
- await page.goto(base+'/demos.html#gym-routine');await page.waitForFunction(()=>window.posecraftWorkout?.view?.frame,null,{timeout:60000});
+ await page.goto(base+'/demos.html?native=1#gym-routine');await page.waitForFunction(()=>window.posecraftWorkout?.view?.frame,null,{timeout:60000});
  await page.evaluate(()=>window.posecraftWorkout.pause());
  const canvas=page.locator('#demo-art canvas'),rect=await canvas.boundingBox();
  const before=await page.evaluate(()=>({environment:window.posecraftWorkout.view.environmentState(),camera:window.posecraftWorkout.view.cameraState()}));
@@ -20,7 +20,7 @@ try{
  await fs.mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/native-gym-environment.png'});
  await page.locator('[data-demo="corner-shop"]').click();
  await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>!!window.posecraftWorkout),false);
- const mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});mobile.on('pageerror',error=>errors.push(error.message));await mobile.routeWebSocket('**',socket=>socket.close());await mobile.goto(base+'/demos.html#gym-routine');await mobile.waitForFunction(()=>window.posecraftWorkout?.view?.frame,null,{timeout:60000});await mobile.evaluate(()=>window.posecraftWorkout.pause());
+ const mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});mobile.on('pageerror',error=>errors.push(error.message));await mobile.routeWebSocket('**',socket=>socket.close());await mobile.goto(base+'/demos.html?native=1#gym-routine');await mobile.waitForFunction(()=>window.posecraftWorkout?.view?.frame,null,{timeout:60000});await mobile.evaluate(()=>window.posecraftWorkout.pause());
  const mr=await mobile.locator('#demo-art canvas').boundingBox(),ms=await mobile.evaluate(()=>({environment:window.posecraftWorkout.view.environmentState(),camera:window.posecraftWorkout.view.cameraState()})),ml=ms.environment.lamps[1],mx=mr.x+(ml.screen[0]+1)*mr.width/2,my=mr.y+(1-ml.screen[1])*mr.height/2,cdp=await mobile.context().newCDPSession(mobile);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:mx,y:my}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:mx-25,y:my+10}]});
  const md=await mobile.evaluate(()=>({environment:window.posecraftWorkout.view.environmentState(),camera:window.posecraftWorkout.view.cameraState()}));assert.equal(md.environment.dragging,1);assert.notDeepEqual(md.environment.lamps[1].position,ml.position);assert.deepEqual(md.camera,ms.camera);

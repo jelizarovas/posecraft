@@ -4,7 +4,7 @@ import {chromium} from '@playwright/test';
 const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5231').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/demos.html#gym-routine');await page.waitForFunction(()=>window.posecraftWorkout?.view?.frame);
+ await page.goto(base+'/demos.html?native=1#gym-routine');await page.waitForFunction(()=>window.posecraftWorkout?.view?.frame);
  const report=await page.evaluate(async()=>{
   const w=posecraftWorkout;w.pause();let beats;
   for(let i=0;i<4;i++){beats=w.view.action.beats;if(beats.some(b=>b.id==='one-hand-entry'))break;w.view.render(beats.at(-1).end+.001);}

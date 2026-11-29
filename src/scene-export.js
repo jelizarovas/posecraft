@@ -72,3 +72,61 @@ try {
 </script></body></html>`;
   return {html,manifest};
 }
+
+const graphEvents=graph=>{
+  if(!graph)return {inputs:[],emitted:new Set()};
+  const emitted=new Set(),inputs=new Set();
+  const visit=value=>{if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object'){if(value.type==='event'&&typeof value.event==='string')emitted.add(value.event);Object.values(value).forEach(visit);}};
+  visit(graph.states);visit(graph.handlers);visit(graph.activities);
+  for(const h of graph.handlers||[])inputs.add(h.event);
+  for(const e of graph.edges||[])if(e.event)inputs.add(e.event);
+  return {inputs:[...inputs],emitted};
+};
+
+/**
+ * Events and variables a host page can send to a scene. Events the graph only
+ * raises internally (for example completion events) are excluded.
+ */
+export function sceneHostInputs(document){
+  const scene=assertDocument(document),graphs=[scene.presentation==='sequence'?null:scene.behaviorGraph,...(scene.actorBehaviors||[]).map(spec=>spec.graph)].filter(Boolean);
+  const emitted=new Set(),events=new Set();
+  for(const graph of graphs){const found=graphEvents(graph);found.emitted.forEach(e=>emitted.add(e));found.inputs.forEach(e=>events.add(e));}
+  return {events:[...events].filter(event=>!emitted.has(event)),variables:{...(scene.presentation==='sequence'?{}:scene.behaviorGraph?.variables)}};
+}
+
+const packageProviders=[['contacts','contactSolver'],['motionLayers','motionLayerSolver'],['actorBehaviors','actorBehaviorFactory']];
+/**
+ * Integration for a website that installs `@posecraft/runtime` and serves the
+ * scene JSON itself. Reports what the package cannot play yet instead of
+ * silently producing an embed that fails.
+ */
+export function createRuntimeEmbed(document,{label=document.name,elementId='posecraft-illustration',sceneURL}={}){
+  const scene=assertDocument(document),inspection=inspectSceneFeatures(scene),file=`${scene.id}.scene.json`,url=sceneURL||`/illustrations/${file}`;
+  const missing=[
+    ...scene.actors.filter(actor=>(actor.behavior?.mode||'animated')!=='animated').map(actor=>`${actor.name||actor.id} uses ${actor.behavior.mode} physics.`),
+    ...(scene.game?['Game commands need the full player.']:[]),
+    ...(scene.ensemble?['The campfire ensemble director is not packaged yet.']:[]),
+    ...(scene.fluid?['Bottle fluid is not packaged yet.']:[]),
+    ...(scene.objects?.length?['Shared scene objects are not packaged yet.']:[]),
+    ...(scene.objectGames?.length?['Prop games are not packaged yet.']:[]),
+  ];
+  const features=packageProviders.some(([key])=>scene[key]?.length),canvas=scene.renderer==='canvas',inputs=sceneHostInputs(scene);
+  const imports=[`import { mountIllustration, assertDocument } from '@posecraft/runtime';`];
+  if(features)imports.push(`import { illustrationFeatures } from '@posecraft/runtime/features';`);
+  if(canvas)imports.push(`import { mountRenderer } from '@posecraft/runtime/canvas';`);
+  const options=[...(features?['...illustrationFeatures']:[]),...(canvas?['mountRenderer']:[]),`label: ${JSON.stringify(String(label))}`,'onError: error => console.error(error)'];
+  const dispatch=inputs.events.slice(0,3).map(event=>`// player.dispatch(${JSON.stringify(event)});`);
+  const code=`${imports.join('\n')}
+
+const response = await fetch(${JSON.stringify(url)});
+if (!response.ok) throw new Error(\`Scene request failed: \${response.status}\`);
+const scene = assertDocument(await response.json());
+const player = mountIllustration(document.getElementById(${JSON.stringify(elementId)}), scene, {
+  ${options.join(',\n  ')},
+});
+${dispatch.length?dispatch.join('\n')+'\n':''}// Call player.dispose() when the host element is removed.
+`;
+  const css=`#${elementId} { width: 100%; aspect-ratio: ${scene.bounds.width} / ${scene.bounds.height}; }
+#${elementId} svg, #${elementId} canvas { display: block; width: 100%; height: 100%; }`;
+  return {supported:missing.length===0,reasons:missing,file,packageEntries:['@posecraft/runtime',...(features?['@posecraft/runtime/features']:[]),...(canvas?['@posecraft/runtime/canvas']:[])],features:inspection.features,html:`<div id="${elementId}" aria-label="${escapeHTML(label)}"></div>`,css,code,events:inputs.events,variables:inputs.variables};
+}

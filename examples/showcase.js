@@ -104,6 +104,8 @@ export function createDemo(id){
  }
  if(id==='drop-lab'){
   const actors=[actor('dummy','loose',160,175,.8,{shell:'#b7c5df'}),actor('dummy','protect',400,175,.8,{shell:'#d9ac9c'}),actor('dummy','brace',640,175,.8,{shell:'#b7caa0'})];
+  // The lab's physical behavior is part of the scene, so exports and Studio load the physics runtime too.
+  for(const a of actors)a.behavior={mode:a.id==='loose'?'ragdoll':'protective',strategy:a.id==='brace'?'brace':'protect',resistance:.75,gravity:1,autoRecover:true};
   return scene(id,'The drop lab',actors,[rect('backdrop',400,225,800,450,'#f1e8da'),rect('platform-a',160,370,180,26,'#c5b7a2',true),rect('platform-b',400,353,180,26,'#c5b7a2',true,-8),rect('platform-c',640,370,180,26,'#c5b7a2',true,8),rect('floor',400,443,800,14,'#a19a92',true)]);
  }
  if(id==='zero-gravity'){
