@@ -2,7 +2,7 @@
 
 Posecraft is an MIT-licensed 2D animation library and browser studio. Build a reusable character scene, edit its keyframes and states, export JSON, and embed it in a web app. No account, paid editor, or AI service is required.
 
-**[Open Studio](https://jelizarovas.github.io/posecraft/) · [React demo](https://jelizarovas.github.io/posecraft/react-demo.html) · [wwwzard demo](https://jelizarovas.github.io/posecraft/wwwzard.html)**
+**[Open Studio](https://jelizarovas.github.io/posecraft/) · [Showcase](https://jelizarovas.github.io/posecraft/demos.html) · [Wwwzard at work](https://jelizarovas.github.io/posecraft/wwwzard.html) · [Embed the runtime](https://jelizarovas.github.io/posecraft/embed.html)** — every page shares one site menu; see [the site map](docs/demos.md).
 
 ## Run locally
 

@@ -1,29 +1,59 @@
-# Demo gallery
+# Showcase and site map
 
-Every demo has a fullscreen button beside the playback controls. Native browser fullscreen is used when available; unsupported browsers get a full-viewport player. Playback and scene controls remain available, maps resize without resetting, and the exit button returns to the gallery. Escape also exits the full-viewport fallback. Mobile layouts account for safe areas and orientation changes.
+Every Posecraft page has the same site menu (the **posecraft** button at the top left). It is a native popover, grouped by what you came to do, and it marks the page you are on. Links resolve in the combined site and in the split `dist/studio` and `dist/demos` builds. The menu lives in `studio/site-nav.js`.
 
-Open [Posecraft demos](https://jelizarovas.github.io/posecraft/demos.html), or choose **Demos** in the Studio toolbar. Each demo has a live preview, focused controls, a downloadable project and a link to its editor where supported.
-
-| Demo | What to try | Editable project |
+| Group | Page | Purpose |
 | --- | --- | --- |
-| Wwzard at work (`wwzard.html`, gallery `#wwzard-desk`) | Typing, visitor attention, familiar responses, frustration and rest; normal/quarter-speed motion study | [Editable 2D scene, reusable character and website export](wwzard.md) |
-| [Littlelands map](https://jelizarovas.github.io/posecraft/demos.html#littlelands-map) | Click to move, drag/pinch camera, approach the chest and inn, save/restore | Map SDK JSON; map editing is not yet supported in Studio |
-| [Ship in a bottle](https://jelizarovas.github.io/posecraft/demos.html#ship-in-a-bottle) | Calm, breeze and gust; rocking hull, articulated canvas, waves and layered glass | Studio scene |
-| [One more flight](https://jelizarovas.github.io/posecraft/demos.html#loveseat-stairs) | Two dummies carrying a loveseat up endless stairs; alternating arm rests and partner compensation | Studio scene |
-| [The corner shop](https://jelizarovas.github.io/posecraft/demos.html#corner-shop) | Repair quest, direct scene clicks, dialogue, exploration and interruptible reactions | Studio scene |
-| [One more rep](https://jelizarovas.github.io/posecraft/demos.html#gym-routine) | Native grips/supports, equipment-relative actions, fatigue/thirst, recovery and water breaks | [Native workout Studio](https://jelizarovas.github.io/posecraft/native-studio.html?demo=gym-routine) |
-| [Campfire night](https://jelizarovas.github.io/posecraft/demos.html#campfire-night) | Four friends around a flickering fire, attention-driven cooking, conversations, shared meteor reactions and occasional food handoffs | Studio scene |
-| [Light & shade](https://jelizarovas.github.io/posecraft/demos.html#light-and-shade) | Move the light, adjust highlights and reflections, compare warm/cool/flat treatments, and jump to see contact shadows fade | Studio scene |
-| [Turn & pose](https://jelizarovas.github.io/posecraft/demos.html#turn-and-pose) | Turn heads/bodies, send limbs behind the torso, blend Ona's arm shape and lift Dummy's knees in depth | Studio scene |
-| [Shake & settle](https://jelizarovas.github.io/posecraft/demos.html#shake-and-settle) | Enable phone motion or press Shake scene; the cast falls, gets up and returns to its marks. Select a character and tap the stage to walk, or use Walk around | Studio scene |
-| [WWW after hours](https://jelizarovas.github.io/posecraft/demos.html#www-after-hours) | wwwzard, Ona and Rusty in a three-shot studio scene; timed expressions and camera cuts | Director episode |
-| [Neon rehearsal](https://jelizarovas.github.io/posecraft/demos.html#neon-rehearsal) | Four performers, staggered actions, keyed placement and camera motion, then a backstage set | Director episode |
-| [Rusty in the park](https://jelizarovas.github.io/posecraft/demos.html#rusty-in-the-park) | Ona and Rusty exchange gestures, with closer reaction shots | Director episode |
-| [The drop lab](https://jelizarovas.github.io/posecraft/demos.html#drop-lab) | Drop, toss and catch three dummies; compare loose, head protection and bracing against collision platforms, followed by assisted recovery | Studio scene |
-| [Zero gravity](https://jelizarovas.github.io/posecraft/demos.html#zero-gravity) | Drag the container, nudge the cast, curl up or float freely | Studio scene |
-| [The expression lineup](https://jelizarovas.github.io/posecraft/demos.html#expression-ensemble) | Direct everyone or one actor; try 14 facial expressions, greeting, celebration, settling and optional sounds | Studio scene |
+| Make | Character Studio (`index.html`) | Rig, animate, author behavior, compose scenes and export them |
+| Make | Draw & Rig (`draw.html`) | Import or draw artwork and build its rig |
+| Make | Sprite puppets (`puppet.html`) | Painted part puppets with drawing tracks and collision shapes |
+| Make | Director (`director.html`) | Shots, cameras and episode sequencing |
+| Make | Map editor (`map-editor.html`) | Paint Littlelands terrain, place props, then play the draft |
+| Make | Native 3D Studio (`native-studio.html`) | The native 3D workout branch, kept compatible |
+| See | Showcase (`demos.html`) | Every demo below |
+| See | Wwwzard at work (`wwwzard.html`) | The living website illustration; `wwzard.html` redirects here |
+| See | Littlelands (`play.html`) | Full-window town: villagers, swimming, ledges, audio and settings |
+| See | Atlas in 3D (`atlas-3d.html`) | GPU-rendered comparison pilot |
+| See | Original wwwzard (`wwwzard-legacy.html`) | The first React character demo, archived |
+| Embed | Embed the runtime (`embed.html`) | `@posecraft/runtime` in plain JS, React and several embeds |
+| Embed | Engine playground (`react-demo.html`) | The older full-engine React demo: ragdoll, crowds, props |
 
-Neon rehearsal is a silent choreography demonstration. It does not include an audio timeline or music-video encoding. Physics is independent for each character; avatars do not collide with each other. Protective behaviors are bounded pose/torque responses, not learned intelligence or full balance control.
+A `?demo=<id>` link opens the workspace that edits that entry. Studio forwards episodes to Director and maps to the map editor, and Director forwards scenes to Studio.
+
+## Showcase sections
+
+Open [the showcase](https://jelizarovas.github.io/posecraft/demos.html). Sections come from `demoGroups` and each catalog entry's `group` in `examples/showcase.js`. Each demo has a live preview, focused controls, a downloadable project and a link to its editor.
+
+**Runtime** says what plays the demo in the showcase. *Package* is `@posecraft/runtime`'s illustration controller. The showcase uses it whenever `supportsIllustration` accepts the scene with the providers an export would load (`studio/illustration-features.js`); Studio's preview makes the same choice. *Worker* is the full physics player, used for scenes with physical actors. **npm embed** says whether `createRuntimeEmbed` can produce an install-and-mount embed for a website that installs the package. Studio shows that embed under **Scene → Behaviors → Export**.
+
+| Section | Demo (id) | Runtime | npm embed |
+| --- | --- | --- | --- |
+| Living illustrations | Wwwzard reads (`wwwzard-stories`) | Package | Yes, with `features` |
+| Living illustrations | Wwwzard at the workbench (`wwwzard-projects`) | Package | Yes, with `features` |
+| Living illustrations | A message for Wwwzard (`wwwzard-contact`) | Package | Yes, with `features` |
+| Living illustrations | Wwwzard at work (`wwzard-desk`) | Package | Yes, with `features` |
+| Littlelands | Littlelands, full window · Map editor · Sprite puppets | Their own pages | n/a |
+| Littlelands | Woodland map (`littlelands-map`) | Map SDK | n/a (map document) |
+| Interactive scenes | The corner shop (`corner-shop`) | Game demo | No: game commands |
+| Interactive scenes | A little handoff (`a-little-handoff`) | Package | No: shared objects |
+| Interactive scenes | A game of catch (`game-of-catch`) | Package | No: objects, prop games |
+| Interactive scenes | Campfire night (`campfire-night`) | Package | No: ensemble director |
+| Interactive scenes | Ship in a bottle (`ship-in-a-bottle`) | Package | No: bottle fluid |
+| Interactive scenes | One more flight (`loveseat-stairs`) | Package | Yes, with `features` |
+| Interactive scenes | One more rep (`gym-routine`) | Package (2D) | Yes, with `features` |
+| Character studies | Light & shade (`light-and-shade`) | Package | Yes |
+| Character studies | Turn & pose (`turn-and-pose`) | Package | Yes |
+| Character studies | The expression lineup (`expression-ensemble`) | Package | Yes |
+| Physics labs | Shake & settle (`shake-and-settle`) | Worker | No: physics |
+| Physics labs | The drop lab (`drop-lab`) | Worker | No: physics |
+| Physics labs | Zero gravity (`zero-gravity`) | Worker | No: physics |
+| Director episodes | WWW after hours · Neon rehearsal · Rusty in the park | Episode worker | n/a (episodes) |
+
+"No" in the npm embed column means the showcase plays the scene through the package controller with extra providers from this repository, which are not published in the package yet. Studio's **Download website HTML** still exports these scenes with the hosted full player. `test/runtime-embed.test.js` checks that `createRuntimeEmbed` agrees with the package's `supportsIllustration` for every scene.
+
+One more rep opens its 2D scene. **Native 3D version** (`demos.html?native=1#gym-routine`) opens the native workout player, and the 3D Studio and Atlas comparison links stay beside it. The drop lab authors its ragdoll and protective modes in the scene data, so Studio and exports load the physics player it needs. The woodland map honors `?renderer=webgl2`, plays the Littlelands audio mix behind the showcase's opt-in sound button, and accepts W A S D after the map has focus.
+
+Every demo has a fullscreen button beside the playback controls. Native browser fullscreen is used when available; unsupported browsers get a full-viewport player. Escape also exits the fallback, and mobile layouts account for safe areas and orientation changes.
 
 ## Opening and sharing
 
@@ -31,15 +61,15 @@ Episode demos have play/pause, a time slider and direct shot buttons. Interactiv
 
 **Edit in Director** and **Edit in Studio** open a separate local copy. Demo drafts use storage keys ending in `.demo.<id>`, so they do not overwrite your regular Studio or Director draft. Reopening that demo's editor restores your edited copy. Export it to a file to keep or share it. The regular editor link in the gallery header opens your ordinary draft.
 
-On phones the demo cards form a horizontal strip. The preview and controls remain on one page without vertical scrolling at the tested 390×844 layout. On desktop the library scrolls within its column so every card stays readable. Thumbnails are static; only the selected demo runs a worker. Switching demos terminates the old worker. Hidden pages stop advancing and mute interaction sounds. Reduced-motion preference starts previews paused; Play explicitly starts them. No demo requests camera or microphone access.
+On phones the demo cards form a horizontal strip. The preview and controls remain on one page without vertical scrolling at the tested 390×844 layout. On desktop the library scrolls within its column so every card stays readable. Thumbnails are static, and only the selected demo plays. Package-controller scenes run on the main thread, and worker scenes run one worker that is terminated when you switch demos. Hidden pages stop advancing and mute interaction sounds. Reduced-motion preference starts previews paused; Play explicitly starts them. No demo requests camera or microphone access.
 
 ## Reusable examples
 
-`examples/showcase.js` exports `demoCatalog`, `findDemo(id)` and `createDemo(id)`. The factory returns a fresh scene or episode containing the required character packs. The `littlelands-map` entry has catalog kind `map` and returns a separate `format: 'posecraft-map'` document. Consume it with `mountMap` from `posecraft/map-browser`, not `SceneController` or the scene schema. Existing schema, episode, SVG, browser and React APIs consume the scene data. The factory does not share mutable actor inputs or artwork between calls.
+`examples/showcase.js` exports `demoCatalog`, `findDemo(id)` and `createDemo(id)`. The factory returns a fresh scene or episode containing the required character packs. The `littlelands-map` entry (shown as Woodland map) has catalog kind `map` and returns a separate `format: 'posecraft-map'` document. Consume it with `mountMap` from `posecraft/map-browser`, not `SceneController` or the scene schema. Existing schema, episode, SVG, browser and React APIs consume the scene data. The factory does not share mutable actor inputs or artwork between calls.
 
 The scenes reuse the existing owner-provided characters. Their original provenance remains inside the packs. Background sets and choreography are authored here as MIT example data. No assets or dialogue from an existing TV episode are included.
 
-`npm test` validates all seventeen project round trips, samples finite poses within joint limits, verifies factory isolation and proves all three lab dummies contact their platforms. `npm run test:demos` checks actual browser playback, shot/set changes, independent facial inputs, live physics, container dragging, opt-in sound, exports, a single active worker, separate editor storage and desktop/mobile layouts. Existing Studio and Director browser suites cover their entry points after adding the gallery links.
+`npm test` validates every catalog project round trip, samples finite poses within joint limits, verifies factory isolation and proves all three lab dummies contact their platforms. `npm run test:demos` checks actual browser playback, shot/set changes, independent facial inputs, live physics, container dragging, opt-in sound, exports, a single active worker, separate editor storage and desktop/mobile layouts. Existing Studio and Director browser suites cover their entry points after adding the gallery links.
 
 ## Campfire night
 
@@ -120,4 +150,4 @@ The map demo creates a seeded 128 by 128 world with painted grass, paths, water 
 
 Click or tap to walk, drag to pan, and use the wheel, pinch gesture or zoom control. Center hero returns the camera to the character. Find chest and Visit inn use semantic object destinations; the runtime routes to an accessible interaction cell. Save stores the entire generated map and its runtime snapshot on this device. Restore restores that saved map even after generating another seed. Download project exports the map document for the map SDK, not a Studio scene.
 
-Map generation and map editing are distinct from character Studio authoring. This preview does not expose an Edit in Studio link. The map is an SDK example and uses a lightweight map character, not the native gym rig.
+Map generation and map editing are distinct from character Studio authoring. The preview's editor link opens the map editor, not Studio. The map is an SDK example and uses a lightweight map character, not the native gym rig.
