@@ -1,5 +1,7 @@
 # Littlelands NPC and animal asset production brief
 
+Scope clarification, September 26, 2026: the [current product direction](product-direction.md) favors authored 2D artwork and living website illustrations. Distinct identities, appropriate anatomy/motion, clean contacts and measured asset cost remain requirements. The Blender/mesh production route and frame inventories below are an earlier proposal, not a mandatory pipeline or the active studio milestone. Choose a 2D production method against the approved artwork and performance budget; preserve existing source assets.
+
 Status: instructions only. No new images, models, animations or runtime features are delivered by this document. Counts below define a proposed production scope, not assets that already exist. Preserve existing NPC IDs so authored routines can be rebound later.
 
 ## Requirements and planning assumptions
@@ -49,6 +51,17 @@ public/assets/map/equipment/<tool-id>/<state>-page-00.webp
 ```
 
 Large working renders belong in the source-art store or Git LFS, not the deployed website. Deploy only approved runtime derivatives. Record provenance, source files and reuse rights alongside each asset before putting it in the public repository.
+
+## Asset selection and approval provenance
+
+A selected candidate, an agent-reviewed result and a user-approved design are different facts. Record them separately in the asset's source metadata. Selection alone says which reference is being used; it does not approve the resulting rig, animation or export.
+
+- Use `selected_candidate` for the chosen reference filename. Preserve the original selection when clarifying an older record.
+- Keep `approval_provenance.selection`, `agent_review` and `user_approval` separate. Each records status, actor, date, scope and evidence when known. Evidence should identify a review record or user message and the exact asset revision or file reviewed.
+- Use `not_recorded` and null values when evidence is missing. That means the record is incomplete, not that the user rejected the asset or never reviewed it. Never infer approval from a filename, a passing test, a commit or an inherited label.
+- Existing Littlelands records inherited `approved_candidate` without approval evidence. Their selected filenames are retained; unknown reviewer, date and approval remain explicitly unrecorded. Later reviews should add evidence, not retroactively invent it.
+
+This is provenance tracking, not a new approval gate. Continue authorized production and technical review. Ask for a user decision only when the task calls for one or an unresolved artistic choice needs their judgment.
 
 ## Art direction to paste into every brief
 

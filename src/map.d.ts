@@ -24,7 +24,9 @@ export interface MapProp extends MapRect {
 }
 export interface MapActor extends MapPoint {
  id:string;name?:string;speed:number;color?:string;stride?:number;
- appearance?:{kind:'livestock';image:string;scale?:number}|{kind:'villager';palette:string;skin?:string;hat?:'none'|'straw'|'cap'|'hood';scale?:number};
+ appearance?:({kind:'livestock';image:string}|{kind:'villager';palette:string;skin?:string;hat?:'none'|'straw'|'cap'|'hood'})&{
+  scale?:number;authentic?:boolean;authenticId?:string;
+ };
  npc?:{species:'human'|'child'|'sheep'|'cow'|'chicken';role?:'farmer'|'carrier'|'herder'|'villager';home:MapRect};
 }
 export interface MapBird {id:string;species:'crow'|'eagle';home:MapPoint&{z:number};radius:number;seed?:number;roost?:'nest'|'branch'|'rock'}

@@ -7,8 +7,8 @@ test('baked character frames use the saved gait and facing without solving proce
   const sheet={complete:true,naturalWidth:512},spec={width:60,height:82,anchorX:.5,anchorY:.8};
   const actions=['idle','walk','run','jump','roll','vault','climbDown'];
   const clips=Object.fromEntries(actions.map(image=>[image,{image,directions:4,frames:8,frameWidth:64,frameHeight:88}]));
-  const map={tileSize:{width:64,height:32},art:{actors:{sprite:clips},images:Object.fromEntries(actions.map(name=>[name,spec]))}};
-  const actor={id:'sprite',x:4,y:4,z:0,facing:-Math.PI/2,phase:Math.PI,walking:true,
+  const map={tileSize:{width:64,height:32},art:{actors:{'npc-farmer':clips},images:Object.fromEntries(actions.map(name=>[name,spec]))}};
+  const actor={id:'npc-farmer',x:4,y:4,z:0,facing:-Math.PI/2,phase:Math.PI,walking:true,
     get travelFacing(){throw Error('Sprite rendering sampled the procedural stride');}};
   const requests=[],draws=[];
   const art={image:id=>{requests.push(id);return sheet;}};
@@ -27,6 +27,9 @@ test('baked character frames use the saved gait and facing without solving proce
   drawMapNpc(ctx,map,actor,{appearance:{kind:'villager',hat:'none'}},false,{art,shadow:false});
   assert.equal(requests.at(-1),'walk');
   assert.deepEqual(draws.at(-1),[64*4,88*3]);
+  drawMapNpc(ctx,map,actor,{appearance:{authenticId:'npc-farmer'}},false,{art,shadow:false});
+  assert.equal(requests.at(-1),'npcs/npc-farmer/walk');
+  assert.deepEqual(draws.at(-1),[128*6,176*12]);
 });
 
 test('map feet advance along world travel, including vertical and diagonal screen directions',()=>{

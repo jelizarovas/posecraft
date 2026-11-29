@@ -1,0 +1,3 @@
+.portfolio-character,.portfolio-character-runtime{position:absolute;inset:0;}
+.portfolio-character-runtime>svg{display:block;width:100%;height:100%;}
+.portfolio-character[data-posecraft-ready="false"] .portfolio-character-runtime{visibility:hidden;}

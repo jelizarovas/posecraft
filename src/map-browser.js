@@ -329,7 +329,20 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
   function moveTo(actorId,target,options){if(disposed)return Promise.reject(Error('Map view is disposed.'));dirty=true;schedule();try{return Promise.resolve(controller.moveTo(actorId,target,options)).finally(invalidate);}catch(error){return Promise.reject(error);}}
   const pointers=new Map();let gesture=null,lastTap=null;
   const local=e=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
-  function pointerDown(e){if(e.button!==0&&e.pointerType!=='touch')return;canvas.focus({preventScroll:true});const p=local(e);pointers.set(e.pointerId,p);canvas.setPointerCapture(e.pointerId);gesture={time:performance.now(),point:p,start:p,camera:{...camera},moved:pointers.size>1};if(pointers.size===2){lastTap=null;const [a,b]=[...pointers.values()];gesture.pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),zoom,world:toWorld((a.x+b.x)/2,(a.y+b.y)/2)};}}
+  function pointerDown(e){
+    if(e.button!==0&&e.pointerType!=='touch')return;
+    canvas.focus({preventScroll:true});
+    const p=local(e);
+    pointers.set(e.pointerId,p);
+    canvas.setPointerCapture(e.pointerId);
+    // Input timestamps preserve the press duration when rendering delays a handler.
+    gesture={time:e.timeStamp,point:p,start:p,camera:{...camera},moved:pointers.size>1};
+    if(pointers.size===2){
+      lastTap=null;
+      const [a,b]=[...pointers.values()];
+      gesture.pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),zoom,world:toWorld((a.x+b.x)/2,(a.y+b.y)/2)};
+    }
+  }
   function pointerMove(e){if(!pointers.has(e.pointerId)||!gesture)return;const p=local(e);pointers.set(e.pointerId,p);if(pointers.size===2&&gesture.pinch){const[a,b]=[...pointers.values()],pinch=gesture.pinch;const nextZoom=clamp(pinch.zoom*Math.hypot(a.x-b.x,a.y-b.y)/Math.max(1,pinch.distance),.45,5);if(nextZoom!==zoom){zoom=nextZoom;markZoomGesture();}camera={x:pinch.world.x-((a.x+b.x)/2-width/2)/zoom,y:pinch.world.y-((a.y+b.y)/2-height/2)/zoom};gesture.moved=true;lastTap=null;stopFollowing();}else{const dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;if(Math.hypot(dx,dy)>4){gesture.moved=true;lastTap=null;stopFollowing();}if(!gesture.moved)return;camera={x:gesture.camera.x-dx/zoom,y:gesture.camera.y-dy/zoom};}invalidate();}
   const hitCanvas=doc.createElement('canvas');hitCanvas.width=hitCanvas.height=1;const hitContext=hitCanvas.getContext('2d',{willReadFrequently:true});
   function hitsDrawing(world,draw){
@@ -392,7 +405,23 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
     }
     return entry.item;
   }return null;}
-  function pointerUp(e){if(!pointers.has(e.pointerId))return;if(e.type==='pointercancel'||e.type==='lostpointercapture')lastTap=null;const click=gesture&&!gesture.moved&&pointers.size===1&&e.type==='pointerup',p=local(e);pointers.delete(e.pointerId);if(click&&map.actors[0]){const actor=controller.actorPosition(map.actors[0].id),now=performance.now(),doubleTap=lastTap&&now-lastTap.time<340&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<28,run=movementMode==='run'||movementMode==='auto'&&(e.shiftKey||doubleTap||actor.gait==='run');const animal=hitAnimal(p),prop=animal?null:hitProp(p),target=animal?animalApproach(animal,actor):screenToMap(p.x,p.y),destination=doubleTap&&movementMode==='auto'?lastTap.target:prop?.id||(map.navigation?.mode==='continuous'?target:{x:Math.floor(target.x),y:Math.floor(target.y)});lastTap=run?null:{...p,time:now,target:destination};const turn=e.altKey||now-gesture.time>=400||(!prop&&!run&&map.navigation?.mode==='continuous'&&Math.hypot(target.x-actor.x,target.y-actor.y)<.3);(turn?controller.faceTo(actor.id,target):moveTo(actor.id,destination,{gait:run?'run':'walk'})).catch(report);}if(pointers.size){const point=[...pointers.values()][0];gesture={point,start:point,camera:{...camera},moved:true};}else gesture=null;}
+  function pointerUp(e){
+    if(!pointers.has(e.pointerId))return;
+    if(e.type==='pointercancel'||e.type==='lostpointercapture')lastTap=null;
+    const click=gesture&&!gesture.moved&&pointers.size===1&&e.type==='pointerup',p=local(e);
+    pointers.delete(e.pointerId);
+    if(click&&map.actors[0]){
+      const actor=controller.actorPosition(map.actors[0].id);
+      const doubleTap=lastTap&&e.timeStamp-lastTap.time<340&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<28;
+      const run=movementMode==='run'||movementMode==='auto'&&(e.shiftKey||doubleTap||actor.gait==='run');
+      const animal=hitAnimal(p),prop=animal?null:hitProp(p),target=animal?animalApproach(animal,actor):screenToMap(p.x,p.y);
+      const destination=doubleTap&&movementMode==='auto'?lastTap.target:prop?.id||(map.navigation?.mode==='continuous'?target:{x:Math.floor(target.x),y:Math.floor(target.y)});
+      lastTap=run?null:{...p,time:e.timeStamp,target:destination};
+      const turn=e.altKey||e.timeStamp-gesture.time>=400||(!prop&&!run&&map.navigation?.mode==='continuous'&&Math.hypot(target.x-actor.x,target.y-actor.y)<.3);
+      (turn?controller.faceTo(actor.id,target):moveTo(actor.id,destination,{gait:run?'run':'walk'})).catch(report);
+    }
+    if(pointers.size){const point=[...pointers.values()][0];gesture={point,start:point,camera:{...camera},moved:true};}else gesture=null;
+  }
   function wheel(e){e.preventDefault();const p=following?{x:width/2,y:height/2}:local(e),before=toWorld(p.x,p.y);const nextZoom=clamp(zoom*Math.exp(-e.deltaY*.001),.45,5);if(nextZoom!==zoom){zoom=nextZoom;markZoomGesture();}camera={x:before.x-(p.x-width/2)/zoom,y:before.y-(p.y-height/2)/zoom};invalidate();}
   function notifyCamera(){try{onCameraChange?.(cameraTracking());}catch(error){report(error);}}
   function followActor(id){controller.actorPosition(id);trackedActor=id;following=true;notifyCamera();invalidate();}

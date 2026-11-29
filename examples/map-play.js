@@ -7,8 +7,10 @@ import {assertMap} from '../src/map.js';
 import {upgradeStockBranches} from './map-editor-catalog.js';
 import {readPlaySettings,mountPlaySettings,rendererResumeKey} from './map-play-settings.js';
 import {mountMapAudio} from '../src/map-audio.js';
+import {applyAuthenticCast} from './village-cast.js';
 
 const draftKey='posecraft-map-editor-draft-v1';
+const query=new URLSearchParams(location.search);
 /** Add new visual-only wheat behavior to the bundled town artwork in old drafts. */
 function upgradeStockWheatOcclusion(map){
  if(map?.art?.images?.wheat?.src!=='./assets/map/town/wheat.webp')return map;
@@ -20,13 +22,14 @@ function upgradeStockWheatOcclusion(map){
  return changed?{...map,props}:map;
 }
 function editorDraft(){
-  if(!new URLSearchParams(location.search).has('draft'))return null;
+  if(!query.has('draft'))return null;
   try{const value=upgradeStockWheatOcclusion(upgradeStockBranches(upgradeWoodlandArt(JSON.parse(localStorage.getItem(draftKey)||''))));assertMap(value);if(!value.actors.length)throw Error('The draft has no player actor.');return value;}
   catch(error){console.warn('Map editor draft is unavailable. Opening the generated map instead.',error);return null;}
 }
 const map = editorDraft() || createTownMap();
+if(query.get('cast')==='prototype'&&!query.has('draft'))applyAuthenticCast(map);
 const settings=readPlaySettings();
-const requestedRenderer=new URLSearchParams(location.search).get('renderer');
+const requestedRenderer=query.get('renderer');
 if(['canvas2d','webgl2'].includes(requestedRenderer))settings.renderer=requestedRenderer;
 const view = mountMap(document.querySelector('#game'), map, {
   ...settings,
@@ -40,13 +43,13 @@ const loading=showLoading(view);
 view.zoomTo(2.5);
 view.focusActor(map.actors[0].id);
 // A local review link opens directly at the waterfall valley, with no extra UI.
-if(new URLSearchParams(location.search).get('view')==='cliffs'&&map.terraces?.length){
+if(query.get('view')==='cliffs'&&map.terraces?.length){
  const ledge=map.terraces.find(t=>t.id==='middle-falls')??map.terraces[0];
  view.zoomTo(window.innerWidth<600?.85:1.5);view.panTo(ledge.x+ledge.width/2,ledge.y+ledge.height*.6);
 }
 try{
  const resume=JSON.parse(sessionStorage.getItem(rendererResumeKey)||'null');sessionStorage.removeItem(rendererResumeKey);
- if(resume?.renderer===settings.renderer&&resume.path===location.pathname&&resume.draft===new URLSearchParams(location.search).has('draft'))await view.restore(resume.snapshot);
+ if(resume?.renderer===settings.renderer&&resume.path===location.pathname&&resume.draft===query.has('draft'))await view.restore(resume.snapshot);
 }catch(error){console.warn('Could not restore the renderer-switch position.',error);}
 const routes=townNpcRoutes(map);
 const townLife=map.actors.some(actor=>actor.npc)?startVillageLife(view,{seed:map.seed,onError:error=>console.warn('Village routine:',error.message)}):map.id.startsWith('town-')&&Object.keys(routes).every(id=>map.actors.some(a=>a.id===id))
