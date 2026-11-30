@@ -37,6 +37,8 @@ export interface MountIllustrationOptions extends IllustrationProviders {
    * the mount's effective stepRate (default 120), and must be fresh: not stepped, paused, mounted or disposed.
    * Otherwise the mount throws `Invalid options.controller.` and leaves it untouched. The mount applies its
    * reducedMotion policy to it, owns it and disposes it with the player, or immediately if the mount then fails.
+   * Calls made on it before mounting are kept, unless the controller or the mount uses reduced motion: then a
+   * controller with recorded calls is refused, so make those calls on the player after mounting instead.
    * An invalid scroll config or source throws before anything renders, leaving the host and controller untouched. */
   controller?:CoreController;
   /** Pass `mountRenderer` from `@posecraft/runtime/canvas` when mounting Canvas scenes. */

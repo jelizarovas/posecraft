@@ -278,7 +278,7 @@ test('createIllustrationController ignores mount-only options, so the same optio
   });
 });
 
-test('pre-mount calls of every type give the first frame of a fresh mount followed by the same calls',async()=>{
+test('pre-mount calls match a fresh mount without reduced motion and are refused with it',async()=>{
   const {scene,providers}=await wwwzard(),wz=scene.actors.find(a=>scene.packs[a.pack].inputs?.night)||scene.actors[0];
   const [inputName,spec]=Object.entries(scene.packs[wz.pack].inputs).find(([,s])=>s.type==='number');
   const calls={
@@ -291,11 +291,15 @@ test('pre-mount calls of every type give the first frame of a fresh mount follow
   };
   for(const [name,call] of Object.entries(calls))for(const [built,reduced] of [[false,true],[false,false],[true,false],[true,true]])withFakeDom(({renderer})=>{
     const fresh=mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,reducedMotion:reduced});call(fresh);
-    const controller=new IllustrationController(scene,{...providers,reducedMotion:built}),events=[];controller.subscribe(e=>events.push(e.type));call(controller);const seen=events.length;
-    mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,reducedMotion:reduced,controller});
-    const label=`${name}: built reduced=${built}, mount reduced=${reduced}`;
+    const controller=new IllustrationController(scene,{...providers,reducedMotion:built}),events=[];controller.subscribe(e=>events.push(e.type));call(controller);const seen=events.length,log=JSON.stringify(controller.log);
+    const label=`${name}: built reduced=${built}, mount reduced=${reduced}`,mount=()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,reducedMotion:reduced,controller});
+    if(built||reduced){
+      // Reduced motion settles pre-mount calls differently, so a controller with recorded calls is refused and left untouched.
+      assert.throws(mount,INVALID,label);assert.equal(controller.source,scene,`${label}: still adoptable state`);assert.equal(JSON.stringify(controller.log),log,`${label}: log untouched`);assert.equal(events.length,seen);return;
+    }
+    mount();
     assert.deepEqual(strip(renderer.last.frames[0]),strip(fresh.controller.frame()),label);
-    assert.equal(events.length,seen,`${label}: pre-mount listeners do not receive replayed events twice`);
+    assert.equal(events.length,seen,`${label}: pre-mount listeners do not receive events twice`);
     assert.deepEqual(strip(controller.log),strip(fresh.controller.log),`${label}: the log matches the player's`);
   });
 });
@@ -307,6 +311,7 @@ test('input set before mount settles under the mount\'s reduced-motion policy',a
     for(const reduced of [true,false])withFakeDom(({renderer})=>{
       const fresh=mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false});fresh.setInput(night,'night',1);const freshRenderer=renderer.last;
       const controller=new IllustrationController(scene,providers);controller.setInput(night,'night',1);
+      if(reduced){assert.throws(()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,controller}),INVALID,name);return;}
       mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,controller});
       assert.deepEqual(strip(renderer.last.frames[0]),strip(freshRenderer.frames.at(-1)),`${name} reduced=${reduced}`);
     },{reduced});

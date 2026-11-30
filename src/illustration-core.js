@@ -126,6 +126,8 @@ export class IllustrationController {
 const adopt=(c,document,{stepRate=120,checkpoints,mountRenderer,...p})=>{const k=c?.providers;if(!(c instanceof IllustrationController)||c.source!==document||c.stepRate!==stepRate||c.time||c.accumulator||!c.playing||Object.keys({...p,...k}).some(x=>p[x]!==k[x]))throw Error('Invalid options.controller.');return c;};
 export function mountIllustrationWithRenderer(element,document,renderMount,{host=element,hostMotion=true,reducedMotion='system',onEvent,onError,label,autoplay=true,scroll,mountPointers,mountBottleControls,controller:prebuilt,...providers}={}){
   const controller=prebuilt!==undefined?adopt(prebuilt,document,providers):new IllustrationController(document,providers),media=matchMedia('(prefers-reduced-motion: reduce)'),reduced=reducedMotion==='system'?media.matches:!!reducedMotion;
+  // Reduced motion settles recorded calls differently, so a controller with calls is refused (untouched) rather than replayed.
+  if(controller.log.length&&(reduced||controller.reducedMotion))throw Error('Invalid options.controller.');
   if(scroll===undefined)scroll=controller.document.scroll;if(scroll)checkScrollOptions(controller.document,scroll);
   let renderer,unsubscribe,disposed=false,raf=0,last=null,visible=true,scrollBinding,bottle,pointers,observer,size;
   function dispose(){scrollBinding?.dispose();disposed=true;cancelAnimationFrame(raf);observer?.disconnect();size?.disconnect();media.removeEventListener('change',policy);globalThis.document.removeEventListener('visibilitychange',visibility);if(typeof pointers==='function')pointers();else pointers?.dispose?.();bottle?.dispose();unsubscribe?.();renderer?.dispose();controller.dispose();}
@@ -144,7 +146,7 @@ export function mountIllustrationWithRenderer(element,document,renderMount,{host
   try{
     // Calls made on a prebuilt controller before mount are replayed under the mount's reduced-motion policy, stepping after
     // each recorded input as player.setInput does, so the first frame equals a fresh mount followed by the same calls.
-    const {log,listeners,reducedMotion:was}=controller;controller.source=null;controller.reducedMotion=reduced;if(log.length&&(reduced||was)){controller.listeners=new Set();controller.reset();for(const e of log){controller.replay(e);if(reduced&&e.type==='input')controller.tick();}controller.listeners=listeners;}
+    controller.source=null;controller.reducedMotion=reduced;
     renderer=renderMount(element,controller.document,controller.frame(),{label,validated:true});
     unsubscribe=onEvent&&controller.subscribe(onEvent);
     bottle=mountBottleControls?.(element,controller.document,controller,{isEnabled:()=>!disposed,onUpdate:()=>renderer.update(controller.frame())});

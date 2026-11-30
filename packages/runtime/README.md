@@ -91,7 +91,7 @@ Optional capabilities ship as separate subpath entries so sites only download wh
 | `@posecraft/runtime/compose` | — | Resolve a scene overlay and its shared, content-hashed libraries into a full scene before mounting | `resolveScene`, `isSceneOverlay`, `libraryHash`, `contentHash` | 1,842 B / 1,900 B |
 | `@posecraft/runtime/sprite-puppet` | — | Standalone sprite-puppet playback with shared decoded atlases | `mountSpritePuppet`, `validateSpritePuppet`, `compileSpritePuppet`, `sampleSpritePuppet`, `drawSpritePuppet`, `drawSpriteFrame`, `spriteAtlasDimensions`, `spriteAtlasCacheStats`, `createSpritePuppetEmbed` and lower-level draw-list helpers | 10,729 B / 12,000 B |
 
-**Added gzip** is the gzip size an entry adds on top of the root entry, as measured by `npm run test:runtime-consumer` (`packages/runtime/test/consumer.mjs`), which fails above the limit. Figures are for this release build. The root entry plus `features` and the reference Wwwzard scene must stay within 100 KiB gzip; it measured 102,303 of 102,400 B.
+**Added gzip** is the gzip size an entry adds on top of the root entry, as measured by `npm run test:runtime-consumer` (`packages/runtime/test/consumer.mjs`), which fails above the limit. Figures are for this release build. The root entry plus `features` and the reference Wwwzard scene must stay within 100 KiB gzip; it measured 102,265 of 102,400 B.
 
 ```js
 import { mountIllustration, supportsIllustration } from '@posecraft/runtime';
