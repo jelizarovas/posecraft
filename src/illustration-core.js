@@ -115,8 +115,10 @@ export function mountIllustrationWithRenderer(element,document,renderMount,{host
   const refresh=()=>{renderer.update(controller.frame());resetClock();schedule();};
   // Host input while playing renders on the next scheduled frame, which advances by the real
   // elapsed time. Rendering synchronously and resetting the clock here dropped a frame of
-  // animation for every input, so a 30 Hz host tween starved the pose.
-  const invalidate=()=>{if(!disposed&&visible&&!globalThis.document.hidden&&controller.playing&&!controller.reducedMotion)schedule();else renderer.update(controller.frame());};
+  // animation for every input, so a 30 Hz host tween starved the pose. Before that frame
+  // (last===null: it steps 0) or when not playing, input renders synchronously, so inputs a
+  // host sets right after mount are already in the first painted frame.
+  const invalidate=()=>{if(last===null||disposed||!visible||globalThis.document.hidden||!controller.playing||controller.reducedMotion)renderer.update(controller.frame());schedule();};
   const bottle=mountBottleControls?.(element,controller.document,controller,{isEnabled:()=>!disposed,onUpdate:()=>renderer.update(controller.frame())});
   const pointers=mountPointers?.(element,controller.document,controller,{isEnabled:()=>!disposed,onUpdate:()=>renderer.update(controller.frame())});
   const policy=()=>{controller.reducedMotion=reducedMotion==='system'?media.matches:!!reducedMotion;scrollBinding?.refresh();refresh();},visibility=()=>{resetClock();schedule();};

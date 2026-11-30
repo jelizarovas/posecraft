@@ -5,7 +5,7 @@ Pre-alpha playback for authored 2D living illustrations. The package contains th
 ## Install the local pre-alpha
 
 ```sh
-npm install ./posecraft-runtime-0.1.0-alpha.6.tgz
+npm install ./posecraft-runtime-0.1.0-alpha.7.tgz
 ```
 
 The archive is the installable release artifact. It does not require this repository, Vite, a hosted service or an account at playback time. No npm registry release has been made yet.
@@ -84,7 +84,7 @@ Game bindings, physical actor modes, ensembles, bottle fluid, shared scene objec
 
 `@posecraft/runtime/animation` preserves the low-level `AnimationController`, interpolation, forward kinematics and two-bone IK exports for existing custom rigs. It contains the same shared implementation, with no Studio or scene assets.
 
-Scene documents use schema version 1. Pin runtime version `0.1.0-alpha.6` and test scene playback before upgrading.
+Scene documents use schema version 1. Pin runtime version `0.1.0-alpha.7` and test scene playback before upgrading.
 
 ## Material lighting
 

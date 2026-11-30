@@ -36,7 +36,7 @@ export interface MountIllustrationOptions extends IllustrationProviders {
   mountRenderer?:typeof import('./types/render-mount.js').mountRenderer;
 }
 export const runtimeCapabilities:Readonly<{
-  packageVersion:'0.1.0-alpha.6';schemaVersion:1;
+  packageVersion:'0.1.0-alpha.7';schemaVersion:1;
   renderers:readonly ('svg'|'canvas')[];features:readonly string[];
 }>;
 export class IllustrationController extends CoreController {
