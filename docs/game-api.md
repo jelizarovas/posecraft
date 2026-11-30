@@ -2,7 +2,7 @@
 
 Little Lands owns quests, learning, rewards and saved world state. Posecraft owns the visible performance. The semantic API lets game code request actions without selecting animation tracks or joint coordinates.
 
-This first adapter supports Posecraft's existing illustrated 2D/2.5D scene documents, in both main-thread and worker execution. The native workout has a separate [mechanism-backed adapter](workout.md) with named actions and safe completion. Try the [corner shop example](https://jelizarovas.github.io/posecraft/demos.html#corner-shop).
+This first adapter supports Posecraft's existing illustrated 2D/2.5D scene documents, in both main-thread and worker execution. The native workout has a separate [mechanism-backed adapter](workout.md) with named actions and safe completion. The [corner shop example](https://jelizarovas.github.io/posecraft/demos.html#corner-shop) used this adapter until it moved to authored behavior graphs on `@posecraft/runtime`; see [actor decision graphs](actor-behaviors.md#graph-command-kernel).
 
 ## Browser and React
 
@@ -150,7 +150,7 @@ Sleep freezes an actor's evaluated pose, animation and scoped behavior clock. Wa
 ## Agent discovery
 
 ```sh
-npx posecraft describe corner-shop.posecraft.json
+npx posecraft describe scene.posecraft.json
 ```
 
 Or use `scene.describe()`, `actor.capabilities()` or `describeGameScene(document)` from `posecraft/game-bindings`. The manifest reports action aliases, reactions, declared speech/gaze support, locomotion, targets, object properties and available event names. A speech binding also requires a host speech handler. Unsupported capabilities are not inferred from a character's appearance.

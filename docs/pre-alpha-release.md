@@ -7,7 +7,7 @@ The website release is `@posecraft/runtime@0.1.0-alpha.6`. The root project is t
 - The combined build writes the installable archive into `dist/releases/`. [Download the runtime](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.6.tgz)
 - The four portfolio scene exports, React adapters and stylesheets ship under `dist/releases/portfolio/`. [Portfolio downloads and setup](../releases/portfolio/characters-README.md)
 - `dist/studio`: standalone editor and offline PWA, with direct local-file saving where the browser supports it.
-- `dist/demos`: demonstrations and their assets. Wwwzard uses the runtime package. Existing map, physics and 3D demonstrations still use their established internal APIs and are not part of the illustration pre-alpha.
+- `dist/demos`: demonstrations and their assets. Most showcase scenes play on the runtime package; [the showcase guide](demos.md#showcase-sections) lists each demo's runtime and the package entries a website export needs. The map, physics labs, Director episodes and native 3D demonstrations still use their established internal APIs and are not part of the illustration pre-alpha.
 
 `wwwzard.html` is the current illustration. `wwzard.html` remains a compatibility URL; `wwwzard-legacy.html` preserves the previous character demo. Internal saved actor/pack IDs remain unchanged to keep existing projects compatible.
 

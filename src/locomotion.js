@@ -46,16 +46,16 @@ export class LocomotionRuntime {
  }
  plan(actor,w,frame){const from=this.position(actor),to=this.destination(actor,w,frame,from);if(!to){w.reason='lost-target';return false;}const path=this.route(this.entries.get(actor),frame,from,to);if(!path){w.reason='blocked';return false;}Object.assign(w,{path,seg:1,pos:from,length:path.slice(1).reduce((n,p,i)=>n+dist(path[i],p),0),traveled:0});return true;}
  command(actor,a,frame,time,gen,reduced){const events=[],old=this.state.walks[actor];delete this.state.walks[actor];if(old?.id)events.push({type:'actor.command.cancelled',actor,id:old.id,gen:old.gen});
-  const e=this.entries.get(actor),f=frame.actors.find(f=>f.id===actor),w={id:a.id??null,gen,target:a.target,stop:a.stopDistance??0,speed:a.speed??e.speed,timeout:a.timeout??e.timeout??null,start:time,v:0,clip:0,retargets:0};
+  const e=this.entries.get(actor),f=frame.actors.find(f=>f.id===actor),w={id:a.id??null,gen,target:a.target,stop:a.stopDistance??0,speed:a.speed??e.speed,timeout:a.timeout??e.timeout??null,start:time,v:0,clip:0,retargets:0,...(a.face==='keep'?{keep:1}:{})};
   if(!f||f.physics||f.recovery||f.sleeping)w.reason='unavailable';else if(this.plan(actor,w,frame)){this.state.walks[actor]=w;
    // Facing starts from the yaw on screen, so a turn never snaps.
    // `rest` is the authored yaw the actor turns back to once home.
-   if(e.turn){const away=this.state.away||={},s=away[actor]??={weight:0,yaw:null,rest:null},root=rootJoint(this.document.packs[this.document.actors.find(v=>v.id===actor).pack]);if(s.yaw===null||s.weight<=0)s.yaw=s.rest=this.bands.get(actor).face(f.pose[root+'.yaw']??0);}
+   if(e.turn){const away=this.state.away||={},s=away[actor]??={weight:0,yaw:null,rest:null},root=rootJoint(this.document.packs[this.document.actors.find(v=>v.id===actor).pack]);if(s.yaw===null||s.weight<=0)s.yaw=s.rest=this.bands.get(actor).face(f.pose[root+'.yaw']??0);if(w.keep)delete s.goal;}
    if(reduced){events.push(...this.advance(actor,w,0,true,()=>frame));this.ease(actor,0,true);}return events;}
   events.push({type:'actor.command.failed',actor,id:w.id,gen,reason:w.reason});return events;
  }
  cancel(actor){const w=this.state.walks[actor];delete this.state.walks[actor];return w?[{type:'actor.command.cancelled',actor,id:w.id,gen:w.gen}]:[];}
- advance(actor,w,dt,reduced,frame){const e=this.entries.get(actor),end=reason=>{if(e.turn&&w.heading!==undefined&&w.length>=SHORT){const s=(this.state.away||={})[actor]??={weight:0,yaw:null,rest:null},band=this.bands.get(actor);if(reduced||s.yaw===null)s.yaw=band.face(facingFor(w.heading,s.yaw===null?w.heading:band.show(s.yaw)));}delete this.state.walks[actor];return [{type:reason?'actor.command.failed':'actor.arrived',actor,id:w.id,gen:w.gen,...(reason?{reason}:{})}];};
+ advance(actor,w,dt,reduced,frame){const e=this.entries.get(actor),end=reason=>{if(e.turn&&!w.keep&&w.heading!==undefined&&w.length>=SHORT){const s=(this.state.away||={})[actor]??={weight:0,yaw:null,rest:null},band=this.bands.get(actor);if(reduced||s.yaw===null)s.yaw=band.face(facingFor(w.heading,s.yaw===null?w.heading:band.show(s.yaw)));}delete this.state.walks[actor];return [{type:reason?'actor.command.failed':'actor.arrived',actor,id:w.id,gen:w.gen,...(reason?{reason}:{})}];};
   for(let pass=0;pass<4;pass++){const accel=w.speed*4,remaining=w.length-w.traveled;w.v=reduced?0:Math.min(w.speed,w.v+accel*dt,Math.sqrt(2*accel*remaining));w.clip+=dt;let travel=reduced?remaining:Math.min(remaining,Math.max(1,w.v)*dt);
    while(w.seg<w.path.length){const to=w.path[w.seg];if(this.document.objects?.length&&!reduced&&!this.clear(e,frame(),w.pos,to))return end('blocked');const d=dist(w.pos,to),step=Math.min(d,travel);if(d>1e-6)w.heading=Math.atan2(to.x-w.pos.x,to.y-w.pos.y)/rad;if(d)w.pos={x:w.pos.x+(to.x-w.pos.x)*step/d,y:w.pos.y+(to.y-w.pos.y)*step/d};w.traveled+=step;travel-=step;if(d-step<1e-6){w.pos={...to};w.seg++;}else break;}
    const b=this.base(actor);this.state.offsets[actor]={x:w.pos.x-b.x,y:w.pos.y-b.y};if(w.seg<w.path.length)return [];
@@ -77,7 +77,9 @@ export class LocomotionRuntime {
  ease(actor,dt,reduced){const e=this.entries.get(actor);if(!e.posture&&!e.turn)return;const state=this.state.away||={},w=this.state.walks[actor],o=this.state.offsets[actor],away=!!w||!!o&&Math.hypot(o.x,o.y)>1e-6;let s=state[actor];if(!s&&!away)return;s??=state[actor]={weight:0,yaw:null,rest:null};
   const band=this.bands.get(actor),step=reduced?360:(e.turn??0)*dt/(band?.k??1),steer=goal=>{const y=wrapAngle(s.yaw),g=wrapAngle(goal);let d=wrapAngle(g-y);if(Math.abs(d)>160)d=g-y;s.yaw=wrapAngle(y+clamp(d,-step,step));};
   // Standing away from home, the actor finishes turning toward its last walking heading.
-  if(e.turn&&w?.heading!==undefined&&w.length>=SHORT)s.goal=band.face(facingFor(w.heading,band.show(s.yaw??band.face(w.heading))));if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
+  if(e.turn&&!w?.keep&&w?.heading!==undefined&&w.length>=SHORT)s.goal=band.face(facingFor(w.heading,band.show(s.yaw??band.face(w.heading))));if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
+  // A `keep` walk holds the facing the actor left home with: one that a cancelled activity left turned elsewhere turns back first.
+  if(e.turn&&w?.keep&&s.yaw!==null&&s.rest!==null)steer(s.rest);
   const turning=!away&&e.turn&&s.yaw!==null&&s.rest!==null&&Math.abs(wrapAngle(s.rest-s.yaw))>.5;if(turning)steer(s.rest);
   s.weight=reduced?away?1:0:clamp(s.weight+(away||turning?1:-1)*dt/POSTURE_BLEND,0,1);
   if(!away)delete s.goal;if(!away&&!turning&&s.weight<=0)delete state[actor];}

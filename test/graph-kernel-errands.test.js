@@ -92,3 +92,62 @@ test('removing an actor prunes it from reserve pools in states, handlers and rec
  const removed=removeSceneEntity(d,'actor','c'),g=removed.behaviorGraph,r=g.activities.greet,pools=[g.states.idle.actions[0],g.handlers.find(h=>h.event==='pick').actions[0],r.onStart[0],r.onSuccess[0],r.onFailure[0],r.variants[0].onSuccess[0]].map(a=>a.pool);
  assert.deepEqual(pools,Array(6).fill(['a','b']));assert.equal(errors(removed),'');assert.deepEqual(d.behaviorGraph.handlers[0].actions[0].pool,['c','a','b'],'the source document is untouched');
 });
+
+test('a held recipe keeps its last pose after completion until the next perform or cancelActivity, in both controllers',()=>{
+ const recipe={actor:'a',hold:true,variants:[{id:'once',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]};
+ const d=scene({requiredFeatures:['graph-commands'],behaviorGraph:graph({activities:{wave:recipe},handlers:[{event:'w',actions:[{type:'perform',activity:'wave',id:'w'}]},{event:'x',actions:[{type:'cancelActivity',actor:'a'}]}]})});d.packs.rig=inputRig();assert.equal(errors(d),'');
+ const bad=structuredClone(d);bad.behaviorGraph.activities.wave.hold=1;assert.match(errors(bad),/hold/);
+ for(const c of both(d)){const seen=listen(c);c.dispatch('w');step(c,1.5);assert.ok(seen.some(e=>e.type==='actor.action.completed'&&e.id==='w'),'completion is routed');let a=c.frame().actors[0];assert.equal(a.activity,'wave','held after completion');near(a.pose['lower.rotation'],40,1e-6);
+  step(c,2);near(c.frame().actors[0].pose['lower.rotation'],40,1e-6);c.dispatch('x');step(c,.1);a=c.frame().actors[0];assert.equal(a.activity,undefined,'cancelActivity releases it');c.dispose();}
+ // Without hold a finished perform releases its actor in kernel scenes.
+ const free=structuredClone(d);delete free.behaviorGraph.activities.wave.hold;for(const c of both(free)){c.dispatch('w');step(c,1.5);assert.equal(c.frame().actors[0].activity,undefined);c.dispose();}
+});
+
+test('moveTo with face keep is plain walk data in checkpoints and semantic saves',()=>{
+ const d=placedScene();d.behaviorGraph.handlers[0].actions[0].face='keep';assert.equal(errors(d),'');const bad=structuredClone(d);bad.behaviorGraph.handlers[0].actions[0].face='turn';assert.notEqual(errors(bad),'');
+ const s=new SceneController(d);s.dispatch('go');step(s,.2);const save=captureGameState(s);assert.equal(save.kernel.locomotion.walks.a.keep,1);validateGameState(d,save);const wrong=structuredClone(save);wrong.kernel.locomotion.walks.a.keep=2;assert.throws(()=>validateGameState(d,wrong),/locomotion/);
+ const t=new SceneController(d);restoreGameState(t,save);assert.equal(t.kernel.locomotion.state.walks.a.keep,1);step(s,.5);step(t,.5);assert.deepEqual(t.frame().actors[0].placement,s.frame().actors[0].placement);s.dispose();t.dispose();
+});
+
+test('graph contacts settle under reduced motion: an activation is faded in at once and an unreachable one fails at once',async()=>{
+ const {contactScene}=await import('./helpers/kernel-scenes.js'),d=contactScene();
+ const live=new SceneController(d),a=listen(live);live.dispatch('reach');assert.ok(!a.some(e=>e.type==='contact.satisfied'),'with a clock the activation fades in first');step(live,.5);assert.ok(a.some(e=>e.type==='contact.satisfied'&&e.id==='r1'));live.dispose();
+ const still=new SceneController(d,{reducedMotion:true}),b=listen(still);still.dispatch('reach');assert.ok(b.some(e=>e.type==='contact.satisfied'&&e.id==='r1'),'satisfied when the input arrives');
+ still.dispatch('far');assert.ok(b.some(e=>e.type==='actor.command.failed'&&e.id==='r2'&&e.reason==='unreachable'),'an unreachable target fails without waiting for a timeout');still.dispose();
+});
+
+const holdScene=(features=['graph-commands'])=>{const recipe={actor:'a',hold:true,variants:[{id:'once',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]};
+ const d=scene({requiredFeatures:['action-variations',...features],behaviorGraph:graph({activities:{wave:recipe},handlers:[{event:'w',actions:[{type:'perform',activity:'wave'}]},{event:'x',actions:[{type:'cancelActivity',actor:'a'}]}]})});d.packs.rig=inputRig();return d;};
+
+test('a held recipe needs graph-commands in the full and lite validators (it would otherwise hold forever on the plain runtime)',()=>{
+ assert.equal(errors(holdScene()),'');
+ const plain=holdScene([]);assert.match(errors(plain),/hold|graph-commands/);
+ const problems=[];lite.kernelGraphCheck(plain,plain.behaviorGraph,(ok,p,m)=>{if(!ok)problems.push(m);});assert.ok(problems.some(m=>/graph-commands/.test(m)),'lite: '+problems.join('; '));
+ const off=holdScene([]);off.behaviorGraph.activities.wave.hold=false;assert.match(errors(off),/graph-commands/,'hold:false is a kernel field too');
+});
+
+test('cancelActivity cancels a running perform but only releases a held pose whose perform already completed',()=>{
+ const d=holdScene();d.behaviorGraph.handlers[0].actions[0].id='w';
+ for(const c of both(d)){const seen=listen(c),cancelled=()=>seen.filter(e=>e.type==='actor.command.cancelled');
+  c.dispatch('w');step(c,.3);c.dispatch('x');assert.equal(cancelled().length,1,'a running perform is cancelled');assert.equal(cancelled()[0].id,'w');
+  c.dispatch('w');step(c,1.5);assert.equal(c.frame().actors[0].activity,'wave','held');c.dispatch('x');step(c,.05);
+  assert.equal(cancelled().length,1,'releasing a completed hold cancels nothing');assert.equal(c.frame().actors[0].activity,undefined,'the entry is removed');c.dispose();}
+});
+
+test('semantic saves keep a completed held pose and restore it until the next cancelActivity',()=>{
+ const d=holdScene(),s=new SceneController(d);s.dispatch('w');step(s,1.5);const save=captureGameState(s);assert.deepEqual(save.behavior.held,{a:['wave','once']});
+ const json=JSON.parse(JSON.stringify(save));validateGameState(d,json);const wrong=structuredClone(json);wrong.behavior.held.a[1]='nope';assert.throws(()=>validateGameState(d,wrong),/held/);
+ const t=new SceneController(d);restoreGameState(t,json);assert.equal(t.frame().actors[0].activity,'wave');near(t.frame().actors[0].pose['lower.rotation'],40,1e-6);step(t,1);near(t.frame().actors[0].pose['lower.rotation'],40,1e-6);
+ t.dispatch('x');step(t,.05);assert.equal(t.frame().actors[0].activity,undefined);
+ // Running performs are still not resumable: a save mid-perform restores no activity.
+ s.dispatch('x');s.dispatch('w');step(s,.3);assert.equal(captureGameState(s).behavior.held,undefined);s.dispose();t.dispose();
+});
+
+test('reduced-motion settling runs until quiescent and reports a graph that keeps feeding itself',()=>{
+ const d=errandScene({actorBehaviors:scopes(['a','b']).map(s=>({...s,graph:{...s.graph,handlers:[...s.graph.handlers,{event:'ping',actions:[{type:'event',event:'pong'}]}]}})),behaviorGraph:graph({handlers:[{event:'go',actions:[{type:'broadcast',event:'ping',target:['a']}]},{event:'loop',actions:[{type:'broadcast',event:'loop-back',target:['a']}]}]})});
+ // A loop: the actor graph answers every delivery with a new scene event, which broadcasts again.
+ d.actorBehaviors[0].graph.handlers.push({event:'loop-back',actions:[{type:'broadcast',event:'loop-back',target:['a']}]});
+ assert.equal(errors(d),'');
+ for(const c of both(d,{reducedMotion:true})){const seen=listen(c);c.dispatch('go');assert.ok(!seen.some(e=>e.type==='behavior.settle-limit'),'a finite cascade settles');assert.ok(seen.some(e=>e.type==='pong'),'the delivery was handled without a tick');
+  c.dispatch('loop');const limit=seen.find(e=>e.type==='behavior.settle-limit');assert.ok(limit&&limit.rounds===32&&limit.waiting>0,'diagnostic: '+JSON.stringify(limit));c.dispose();}
+});

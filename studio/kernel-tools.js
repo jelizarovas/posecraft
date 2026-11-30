@@ -265,7 +265,8 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
    +select('action-actor-'+i,'Actor',actorOpts,a.actor)
    +renderTargetPicker(sceneDoc,'action-target-'+i,a.target,['point','home','anchor','actor','prop','object'],{label:'Destination',allowStandOff:true,owner})
    +`<div class="two-col">${input('action-stop-'+i,'Stop distance',a.stopDistance??'','number','min="0" max="500" step="any" placeholder="0"')}${input('action-speed-'+i,'Speed override',a.speed??'','number','min="1" max="1000" step="any" placeholder="Profile"')}</div>`
-   +input('action-timeout-'+i,'Timeout (s)',a.timeout??'','number','min=".1" max="600" step="any" placeholder="Profile"');
+   +input('action-timeout-'+i,'Timeout (s)',a.timeout??'','number','min=".1" max="600" step="any" placeholder="Profile"')
+   +select('action-face-'+i,'Facing',[['heading','Turn toward the walk'],['keep','Keep the current facing']],a.face||'heading');
  }
  if(a.type==='cancelMotion'){
   const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>walkers.has(id)});
@@ -392,6 +393,7 @@ export function wireKernelActionFields(root,sceneDoc,g,a,i,mutate,{owner=null,st
   for(const [suffix,key,msg] of [['stop','stopDistance','Stop distance must be 0..500.'],['speed','speed','Speed must be 1..1000.'],['timeout','timeout','Timeout must be 0.1..600.']]){
    on('action-'+suffix+'-'+i,el=>{if(el.value.trim()==='')return mutate(list=>{delete list[i][key];});if(!numValid(el))return notify(msg);mutate(list=>{list[i][key]=Number(el.value);});});
   }
+  on('action-face-'+i,el=>mutate(list=>{if(el.value==='keep')list[i].face='keep';else delete list[i].face;}));
  }else if(a.type==='contact'){
   on('action-contact-'+i,el=>mutate(list=>{list[i].contact=el.value;}));
   on('action-enabled-'+i,el=>mutate(list=>{list[i].enabled=el.value==='true';}));

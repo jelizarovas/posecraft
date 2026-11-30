@@ -47,7 +47,7 @@ export function currentPreviewFeatures(scene){
 export async function loadPreviewFeatures(scene){
  const tasks=[];
  if(scene?.ensemble&&!cachedEnsemble){
-  ensemblePromise??=import('../src/ensemble.js').then(m=>(cachedEnsemble={ensembleFactory:m.CampfireEnsemble}),error=>{ensemblePromise=null;throw error;});
+  ensemblePromise??=import('../src/ensemble-legacy.js').then(m=>(cachedEnsemble={ensembleFactory:m.AnyCampfireEnsemble}),error=>{ensemblePromise=null;throw error;});
   tasks.push(ensemblePromise);
  }
  if(scene?.fluid&&!cachedFluid){

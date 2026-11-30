@@ -6,10 +6,10 @@ import {SceneController} from '../src/scene.js';
 import {IllustrationController} from '../src/illustration.js';
 import {BehaviorRuntime} from '../src/behaviors.js';
 import {ActorBehaviorRuntime} from '../src/actor-behaviors.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
+import {AnyCampfireEnsemble as CampfireEnsemble} from '../src/ensemble-legacy.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
 import {validateDocument} from '../src/schema.js';
-import {createCampfire,convertCampfireSocial,convertCampfireCooking} from '../examples/campfire.js';
+import {createCampfire,convertCampfireSocial,convertCampfireCooking,convertCampfireSharing} from '../examples/campfire.js';
 import {kernelProviders,legacyCampfire,campers,observeCampfire,trigger,douse,throwFood,retire,fireState} from './helpers/choreography.js';
 
 const illustration=(d,options={})=>new IllustrationController(d,{...kernelProviders,behaviorFactory:BehaviorRuntime,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,pointerFactory:ScenePointerInteraction,...options});
@@ -64,7 +64,8 @@ test('dousing during a conversation ends it and everyone huddles; a startle ends
 test('a dozing camper wakes on the timer, on noise from a neighbour and on its own burning snack',()=>{
  const doze=(c)=>{trigger(c,'doze');c.step(.05);return campers(c.document).find(id=>focus(c,id)===2);};
  const a=new SceneController(createCampfire());
- try{const id=doze(a);assert.ok(id);assert.equal(social(a,id),'dozing');const at=a.time;until(a,c=>focus(c,id)!==2,20);assert.ok(a.time-at>=9-1e-6,'sleeps at least nine seconds');assert.equal(social(a,id),'none');}finally{a.dispose();}
+ // Fresh snacks, so the timer (not a burning snack, checked below) ends this doze.
+ try{for(const m of campers(a.document))a.setActorVariable(m,'heat',0);const id=doze(a);assert.ok(id);assert.equal(social(a,id),'dozing');const at=a.time;until(a,c=>focus(c,id)!==2,20);assert.ok(a.time-at>=9-1e-6,'sleeps at least nine seconds');assert.equal(social(a,id),'none');}finally{a.dispose();}
  const b=new SceneController(createCampfire());
  try{const id=doze(b),other=campers(b.document).find(v=>v!==id);b.step(1);throwFood(b,{actor:other,x:390,y:160});until(b,c=>focus(c,id)!==2,1);assert.equal(social(b,id),'roused','woken with a start');until(b,c=>social(c,id)==='none',2);}finally{b.dispose();}
  // Doze during cooking: the dozer misses its ready snack, it burns, and the startle wakes it.
@@ -146,8 +147,8 @@ test('Fire-1 campfires open unchanged with the built-in director and convert exp
  const c=new SceneController(next);try{assert.equal(c.ensemble.graphSocial,true);trigger(c,'conversation');until(c,chatting,5);trigger(c,'meteor');until(c,c=>!!roles(c).noticer,2);}finally{c.dispose();}
  // Pre-cooking files: cooking converts, social life stays with the ensemble because the fire graph is left as authored.
  const pre=convertCampfireCooking(legacyCampfire()),p=new SceneController(pre);try{assert.equal(p.ensemble.graphSocial,false);trigger(p,'conversation');trigger(p,'meteor');p.step(2);const types=p.ensemble.recent.map(e=>e.type);assert.ok(types.includes('conversation')&&types.includes('meteor'));}finally{p.dispose();}
- // The current document is what a Fire-1 conversion produces.
- const fresh=createCampfire();for(const key of ['behaviorGraph','actorBehaviors','gaze','anchors'])assert.deepEqual(next[key],fresh[key],key);assert.deepEqual(new Set(next.requiredFeatures),new Set(fresh.requiredFeatures));
+ // The current document is what a Fire-1 conversion followed by the sharing conversion produces.
+ const fresh=createCampfire(),shared=convertCampfireSharing(next);for(const key of ['behaviorGraph','actorBehaviors','gaze','anchors','objects','objectPhysics','contacts','packs'])assert.deepEqual(shared[key],fresh[key],key);assert.deepEqual(new Set(shared.requiredFeatures),new Set(fresh.requiredFeatures));
 });
 
 function step(c,seconds){for(let t=0;t<seconds-1e-9;t+=.05)c.step(.05);}

@@ -1,6 +1,6 @@
 import type {SceneDocument} from './schema.js';
 export interface ObjectOwner {actor:string;joint:string;offsetX?:number;offsetY?:number;breakDistance?:number}
-export interface SceneObject {id:string;name:string;shape:'circle'|'box';x:number;y:number;radius?:number;width?:number;height?:number;rotation?:number;fill:string;mass:number;restitution?:number;friction?:number;damping?:number;category?:number;mask?:number;depth?:number;enabled?:boolean;owner?:ObjectOwner}
+export interface SceneObject {id:string;name:string;shape:'circle'|'box';x:number;y:number;radius?:number;width?:number;height?:number;rotation?:number;fill:string;/** Artwork in object space drawn instead of the circle or box (the collider keeps its shape). */path?:string;/** Outline color (default #454451). */stroke?:string;mass:number;restitution?:number;friction?:number;damping?:number;category?:number;mask?:number;depth?:number;enabled?:boolean;owner?:ObjectOwner}
 export interface ObjectPhysics {gravity?:number;floorY?:number;actorCollisions?:boolean}
 export interface ObjectCommand {type:'attach'|'transfer'|'release'|'impulse'|'place'|'enable';object:string;actor?:string;joint?:string;from?:string;vx?:number;vy?:number;x?:number;y?:number;offsetX?:number;offsetY?:number;maxDistance?:number;enabled?:boolean}
 export function validateSceneObjects(document:SceneDocument,check:(valid:unknown,path:string,message:string)=>void):void;

@@ -16,13 +16,13 @@ The September 18 [engine quality reset](engine-quality-reset.md) established cha
 
 ## What is already usable
 
-Posecraft has reusable character packs, constrained joints, numeric keyframes, expressions and looks, experimental depth rigs, scene lighting, fifteen demos, assisted physical responses, and browser/React embeds. Director adds scenes, shots, camera and placement keys, reference-frame comparison, seeded motion and webcam takes. Project JSON can be saved and reopened. See [Director](director.md), [rigs](spatial.md), [lighting](lighting.md) and [capture](capture.md).
+Posecraft has reusable character packs, constrained joints, numeric keyframes, expressions and looks, experimental depth rigs, scene lighting, a [demo showcase](demos.md), assisted physical responses, and browser/React embeds. Director adds scenes, shots, camera and placement keys, reference-frame comparison, seeded motion and webcam takes. Project JSON can be saved and reopened. See [Director](director.md), [rigs](spatial.md), [lighting](lighting.md) and [capture](capture.md).
 
 ## Little Lands integration
 
-The first [game-facing API](game-api.md) is implemented for illustrated scenes: actor/object handles, awaitable action/move/look/reaction commands, cancellable data sequences, host speech hooks, saved named targets and machine-readable manifests. The corner shop example keeps its quest and dialogue in host code and shares the same main/worker command implementation.
+The first [game-facing API](game-api.md) is implemented for illustrated scenes: actor/object handles, awaitable action/move/look/reaction commands, cancellable data sequences, host speech hooks, saved named targets and machine-readable manifests. The corner shop example has since moved its quest, dialogue, walking and gaze into authored behavior graphs on `@posecraft/runtime` (kernel, locomotion, objects and state entries); the host only shows speech and acknowledges it.
 
-The illustrated SDK candidate now adds independent motion/gaze/speech channels with priorities, bounded floating/planar navigation, versioned semantic saves, acknowledged object interactions, per-actor sleep/wake, and a Studio bindings inspector. Saved semantic scenes retain the game API in compiled exports. An isolated consumer test installs the actual tarball and checks TypeScript, production worker loading, lifecycle cleanup and React StrictMode. The corner shop can save and restore host quest progress alongside engine state.
+The illustrated SDK candidate now adds independent motion/gaze/speech channels with priorities, bounded floating/planar navigation, versioned semantic saves, acknowledged object interactions, per-actor sleep/wake, and a Studio bindings inspector. Saved semantic scenes retain the game API in compiled exports. An isolated consumer test installs the actual tarball and checks TypeScript, production worker loading, lifecycle cleanup and React StrictMode. The corner shop saves and restores quest progress through the package controller's `snapshot()`/`restore()`.
 
 Remaining release gates are real-phone street performance and art/motion review. The full player includes Planck even for a minimal animated scene; the measured package-consumer application plus worker is roughly 337 KB gzip before artwork. Quality tiers, richer named object properties, crowd avoidance, save migrations across changed scenes and general native 3D parity remain planned. See [Littlelands integration](littlelands-integration.md). A physics profile alone does not establish good locomotion artwork.
 
@@ -92,7 +92,7 @@ The gym and staircase now include action review, slow playback, looping and fram
 
 Studio now separates live illustrations from sequenced scenes. Its behavior inspector edits saved states, typed variables, random delays, conditional weighted branches, global event handlers and pointer bindings. Campfire demonstrates fire/cooking dependencies, cold recovery and resistant drags. The website compiler selects a physics-free illustration runtime or the physical runtime, and can build a self-hosted folder with only the selected dependency graph. See [live scenes](live-scenes.md).
 
-The behavior editor is a form-based state machine, not a node canvas or a general algorithm editor. Campfire cooking, social behavior and movement still use reusable built-in ensemble mechanics. Complete dependency pruning of every rendering feature, physical simulation baking and arbitrary user-authored locomotion algorithms remain future work.
+The behavior editor is a form-based state machine, not a node canvas or a general algorithm editor. Campfire cooking, conversation, dozing, meteors, sharing and walking now run on authored scene and camper graphs over the shared graph kernel ([actor decision graphs](actor-behaviors.md#graph-command-kernel)); the campfire ensemble only draws and narrates. Complete dependency pruning of every rendering feature, physical simulation baking and arbitrary user-authored locomotion algorithms remain future work.
 
 
 ## September 17 engine and authoring implementation

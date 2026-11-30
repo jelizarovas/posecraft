@@ -369,7 +369,8 @@ const entryIncrementalGzipLimits={
   // Fire-2 review: locomotion-profile validation moved here from the kernel entry (src/locomotion-validation.js),
   // so only walking scenes pay for it; about 7.0 KB gzip with the same ~10% headroom.
   'locomotion.js':7700,
-  'state.js':5750,
+  // Fire-3 review: semantic saves keep completed held activity poses (game-state `held`), about 5.8 KB gzip.
+  'state.js':6000,
   'react.js':650,
   'animation.js':250,
   'sprite-puppet.js':12000,

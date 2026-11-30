@@ -14,7 +14,7 @@ Every Posecraft page has the same site menu (the **posecraft** button at the top
 | See | Wwwzard at work (`wwwzard.html`) | The living website illustration; `wwzard.html` redirects here |
 | See | Littlelands (`play.html`) | Full-window town: villagers, swimming, ledges, audio and settings |
 | See | Atlas in 3D (`atlas-3d.html`) | GPU-rendered comparison pilot |
-| See | Original wwwzard (`wwwzard-legacy.html`) | The first React character demo, archived |
+| See | Original wwwzard (`wwwzard-legacy.html`) | The first React character demo, archived; the only page that still uses the original SVG wwwzard |
 | Embed | Embed the runtime (`embed.html`) | `@posecraft/runtime` in plain JS, React and several embeds |
 | Embed | Engine playground (`react-demo.html`) | The older full-engine React demo: ragdoll, crowds, props |
 
@@ -24,34 +24,100 @@ A `?demo=<id>` link opens the workspace that edits that entry. Studio forwards e
 
 Open [the showcase](https://jelizarovas.github.io/posecraft/demos.html). Sections come from `demoGroups` and each catalog entry's `group` in `examples/showcase.js`. Each demo has a live preview, focused controls, a downloadable project and a link to its editor.
 
-**Runtime** says what plays the demo in the showcase. *Package* is `@posecraft/runtime`'s illustration controller. The showcase uses it whenever `supportsIllustration` accepts the scene with the providers an export would load (`studio/illustration-features.js`); Studio's preview makes the same choice. *Worker* is the full physics player, used for scenes with physical actors. **npm embed** says whether `createRuntimeEmbed` can produce an install-and-mount embed for a website that installs the package. Studio shows that embed under **Scene → Behaviors → Export**.
+The columns mean:
 
-| Section | Demo (id) | Runtime | npm embed |
-| --- | --- | --- | --- |
-| Living illustrations | Wwwzard reads (`wwwzard-stories`) | Package | Yes, with `features` |
-| Living illustrations | Wwwzard at the workbench (`wwwzard-projects`) | Package | Yes, with `features` |
-| Living illustrations | A message for Wwwzard (`wwwzard-contact`) | Package | Yes, with `features` |
-| Living illustrations | Wwwzard at work (`wwzard-desk`) | Package | Yes, with `features` |
-| Littlelands | Littlelands, full window · Map editor · Sprite puppets | Their own pages | n/a |
-| Littlelands | Woodland map (`littlelands-map`) | Map SDK | n/a (map document) |
-| Interactive scenes | The corner shop (`corner-shop`) | Game demo | No: game commands |
-| Interactive scenes | A little handoff (`a-little-handoff`) | Package | No: shared objects |
-| Interactive scenes | A game of catch (`game-of-catch`) | Package | No: objects, prop games |
-| Interactive scenes | Campfire night (`campfire-night`) | Package | No: ensemble director |
-| Interactive scenes | Ship in a bottle (`ship-in-a-bottle`) | Package | No: bottle fluid |
-| Interactive scenes | One more flight (`loveseat-stairs`) | Package | Yes, with `features` |
-| Interactive scenes | One more rep (`gym-routine`) | Package (2D) | Yes, with `features` |
-| Character studies | Light & shade (`light-and-shade`) | Package | Yes, with `features` |
-| Character studies | Turn & pose (`turn-and-pose`) | Package | Yes |
-| Character studies | The expression lineup (`expression-ensemble`) | Package | Yes |
-| Physics labs | Shake & settle (`shake-and-settle`) | Worker | No: physics |
-| Physics labs | The drop lab (`drop-lab`) | Worker | No: physics |
-| Physics labs | Zero gravity (`zero-gravity`) | Worker | No: physics |
-| Director episodes | WWW after hours · Neon rehearsal · Rusty in the park | Episode worker | n/a (episodes) |
+- **Runtime** is what plays the demo in the showcase:
+  - *Package* is `@posecraft/runtime`'s illustration controller on the main thread. The gallery chooses it whenever `supportsIllustration` accepts the scene with the providers from `studio/illustration-features.js`. Kernel, locomotion and state entries load lazily, only for scenes that declare `graph-*` capabilities. Studio's preview makes the same choice.
+  - *Physics worker* is the full player (`WorkerSceneController`, `simulation-worker.js`).
+- **Website entries** lists the `@posecraft/runtime` subpaths that `createRuntimeEmbed` imports for an install-and-mount website embed. `root` is `@posecraft/runtime`. Studio shows that embed under **Scene → Behaviors → Export**. "Not packaged" means `createRuntimeEmbed` reports the scene unsupported. Studio's **Download website HTML** still exports such a scene with the hosted full player.
+- **Edit in** is the workspace that the demo's editor link opens. It uses a separate local copy; see [Opening and sharing](#opening-and-sharing).
 
-"No" in the npm embed column means the showcase plays the scene through the package controller with extra providers from this repository, which are not published in the package yet. Studio's **Download website HTML** still exports these scenes with the hosted full player. `test/runtime-embed.test.js` checks that `createRuntimeEmbed` agrees with the package's `supportsIllustration` for every scene.
+`test/runtime-embed.test.js` checks that `createRuntimeEmbed` agrees with the package's `supportsIllustration` for every scene. For the measured cost of each entry, see [the runtime README](../packages/runtime/README.md#opt-in-feature-entries).
+
+### Living illustrations
+
+| Demo (id) | Demonstrates | Runtime | Website entries | Edit in |
+| --- | --- | --- | --- | --- |
+| Wwwzard reads (`wwwzard-stories`) | Page deformation, reading, thinking, visitor response | Package | root, `features` | Studio |
+| Wwwzard at the workbench (`wwwzard-projects`) | Pencil contact, inspecting a model, quiet intervals | Package | root, `features` | Studio |
+| A message for Wwwzard (`wwwzard-contact`) | Form-activity signals, immediate transitions, submission reactions | Package | root, `features` | Studio |
+| Wwwzard at work (`wwzard-desk`) | Desk work, noticing a visitor, laptop interruptions, returning to work | Package | root, `features` | Studio |
+
+These are the portfolio scenes. See [portfolio scenes](portfolio-scenes.md), [Wwwzard at work](wwzard.md) and its [performance check](wwzard-performance.md). Known limitations: they are tuned for one character, and a separately designed second character has not yet reused them. Physical-phone performance is unverified.
+
+### Littlelands
+
+The section also links three pages: **Littlelands, full window** (`play.html`), **Map editor** and **Sprite puppets** ([guide](sprite-puppets.md)).
+
+| Demo (id) | Demonstrates | Runtime | Website entries | Edit in |
+| --- | --- | --- | --- | --- |
+| Woodland map (`littlelands-map`) | Seeded terrain, viewport culling, click-to-walk, save/restore | Map SDK (`mountMap`, map worker) | n/a (map document) | Map editor |
+
+See [Littlelands map](#littlelands-map) below. Known limitation: the map character is a lightweight map sprite, not a Studio rig.
+
+### Interactive scenes
+
+| Demo (id) | Demonstrates | Runtime | Website entries | Edit in |
+| --- | --- | --- | --- | --- |
+| The corner shop (`corner-shop`) | A quest, dialogue, walking, gaze and prop clicks authored as behavior graphs, with save/restore | Package (kernel, locomotion, objects, state) | root, `objects`, `kernel`, `locomotion`; add `state` for `snapshot()`/`restore()` | Studio |
+| A little handoff (`a-little-handoff`) | Object-target contacts and a graph-driven transfer of one shared parcel | Package | root, `features`, `objects` | Studio |
+| A game of catch (`game-of-catch`) | Shared ball ownership, interception, misses and retrieval | Package | root, `prop-games` | Studio |
+| Ship in a bottle (`ship-in-a-bottle`) | Contained water, buoyancy, wind, touch and phone motion | Package | root, `fluid` | Studio |
+| One more flight (`loveseat-stairs`) | Shared hand contacts, planted steps, an arm rest | Package | root, `features` | Studio |
+| One more rep (`gym-routine`) | Stat-driven action variations, fatigue, water breaks | Package (2D) | root, `features` | Studio |
+| Campfire night (`campfire-night`) | Four campers on authored scene and camper graphs: cooking, conversation, dozing, meteors, sharing | Package, plus the repository's campfire drawing provider | Not packaged: the `CampfireEnsemble` drawing provider is not published | Studio |
+
+Known limitations:
+
+- **Corner shop.** Restore cancels interrupted dialogue. Older v1 saves in the `scene.game` format cannot be restored into the graph scene.
+- **Handoff and loveseat.** These are authored exchanges and choreography. They are not a social planner or a shared rigid-body simulation.
+- **Bottle.** The glass is layered vector artwork, not refraction.
+- **Gym.** The workout is a deterministic authored sequence, not a physiological model. `demos.html?native=1#gym-routine` opens the separate native 3D player.
+- **Campfire.** See [Campfire night](#campfire-night).
+
+### Character studies
+
+| Demo (id) | Demonstrates | Runtime | Website entries | Edit in |
+| --- | --- | --- | --- | --- |
+| Light & shade (`light-and-shade`) | Material lighting on Ona and Dummy in three saved looks, with cast shadows and floor reflections | Package | root, `features` | Studio |
+| Turn & pose (`turn-and-pose`) | Depth rigs: yaw, pitch, depth order, shape morphs | Package | root | Studio |
+| The expression lineup (`expression-ensemble`) | One direction across four performers: the new seated Wwwzard, Ona, Dummy and Rusty, with 14 expressions each | Package | root | Studio |
+
+See [Light & shade](#light--shade) and [Wwwzard in the cast](#wwwzard-in-the-cast) below. Turn & pose has the visual limits recorded in [the depth-rig guide](spatial.md).
+
+### Physics labs
+
+| Demo (id) | Demonstrates | Runtime | Website entries | Edit in |
+| --- | --- | --- | --- | --- |
+| Shake & settle (`shake-and-settle`) | Phone motion, assisted get-up, walking back to marks (Ona, Rusty, Dummy) | Physics worker | Not packaged: physics | Studio |
+| The drop lab (`drop-lab`) | A loose dummy and two protective rigs on collision platforms | Physics worker | Not packaged: physics | Studio |
+| Zero gravity (`zero-gravity`) | Ona, Dummy and Rusty floating in a moving frame | Physics worker | Not packaged: physics | Studio |
+
+Physical actor modes are outside `@posecraft/runtime`. The cast members do not collide with each other.
+
+### Director episodes
+
+| Demo (id) | Demonstrates | Runtime | Website entries | Edit in |
+| --- | --- | --- | --- | --- |
+| WWW after hours (`www-after-hours`) | Three shots: the new Wwwzard at his desk, with Ona and Rusty | Episode worker | n/a (episode) | Director |
+| Neon rehearsal (`neon-rehearsal`) | Staggered choreography on two sets: Wwwzard, Ona, Dummy and Rusty | Episode worker | n/a (episode) | Director |
+| Rusty in the park (`rusty-in-the-park`) | Reaction shots with Ona and Rusty | Episode worker | n/a (episode) | Director |
+
+Episodes sample authored clips. They do not run live behavior graphs.
 
 One more rep opens its 2D scene. **Native 3D version** (`demos.html?native=1#gym-routine`) opens the native workout player, and the 3D Studio and Atlas comparison links stay beside it. The drop lab authors its ragdoll and protective modes in the scene data, so Studio and exports load the physics player it needs. The woodland map honors `?renderer=webgl2`, plays the Littlelands audio mix behind the showcase's opt-in sound button, and accepts W A S D after the map has focus.
+
+## Wwwzard in the cast
+
+The cast Wwwzard (`examples/wwzard-cast.js`) is the approved seated character with his desk, keyboard and laptop as one unit. His hat conceals his face, so posture, hands and hat carry each of the 14 expressions. They are saved clips, states and additive expression offsets, editable in Studio and Director. His actions are `work`, `notice`, `curious`, `greet`, `frustrated`, `rest`, `celebrate` and `feel`. The lineup maps the shared action buttons onto these actions.
+
+He appears in **The expression lineup**, **WWW after hours** and **Neon rehearsal**. The physics labs cast Ona, Dummy and Rusty. The original SVG wwwzard appears only on `wwwzard-legacy.html`. Studio's library no longer offers it, but it keeps the pack to upgrade older documents (`examples/library.js`).
+
+Known limitations:
+
+- The blends from excited to angry and from excited to scared still separate visibly at the wrist and forearm.
+- The lit forearm briefly dips mid-blend into relieved or hurt.
+- As stills, neutral, happy and focused look alike, and so do sad and angry.
 
 Every demo has a fullscreen button beside the playback controls. Native browser fullscreen is used when available; unsupported browsers get a full-viewport player. Escape also exits the fallback, and mobile layouts account for safe areas and orientation changes.
 
@@ -73,15 +139,43 @@ The scenes reuse the existing owner-provided characters. Their original provenan
 
 ## Campfire night
 
-Maple, Juniper, Ember and Clover stand around the fire at different depths and viewing angles. A seeded event controller tracks each camper's attention and roasting heat. They chat, watch the fire, stargaze and doze; missing the right cooking moment can burn a snack. A meteor's first observer briefly raises a hand, lowers it, and keeps following with their head. The others look after a delay. There is no added finger. Occasionally one camper offers another a treat. The giver presents it and waits for a response. A distant recipient notices, turns and walks over before reaching; the marshmallow transfers only when the projected hands meet. They eat and return to their original place. An unnoticed offer can end in disappointment and a throw into the fire, or another friend can call attention to it before it is too late. Burned snacks trigger a brief startled hop, wide eyes and drawn reaction marks. The evening continues beyond the first minute with new event times; it is not a repeated 24-second scene.
+Maple, Juniper, Ember and Clover stand around the fire at different depths and viewing angles. They cook, chat, doze, stargaze and watch meteors. A missed cooking moment burns a snack. Now and then a camper shares a treat with the neighbour on the same side of the fire. The evening keeps going with new event times; it is not a repeating loop.
 
-**Conversation**, **Daydream**, **Meteor** and **Share a treat** request events immediately. **More reactions** lets you inspect **Missed offer**, **Friend calls out** and **Burned treat**. **Sound on** adds short synthesized reaction cues; the callout is a visual gesture, without spoken dialogue. **New evening** changes the seed. Reset replays the same seed, and the slider replays its first minute, including requested events. Play/pause and hiding the page pause scene time. Sharing temporarily occupies both participants; another sharing request is ignored until they finish. The request button makes sharing easy to inspect; spontaneous sharing is much less frequent.
+All of this choreography is authored scene and camper behavior-graph data, built on the shared graph kernel: roles, reservations, broadcasts, timers, gaze, locomotion, switchable contacts and object transfer. The ensemble no longer decides anything. `CampfireEnsemble` only draws cooking, cold and reaction poses, faces and the meteor streak, and it narrates events for captions and sound. [Actor decision graphs](actor-behaviors.md) document the graphs: [cooking](actor-behaviors.md#campfire-cooking), [social life](actor-behaviors.md#campfire-social-life) and [sharing](actor-behaviors.md#campfire-sharing). The graphs and clips are editable in Studio. Studio's convert buttons migrate older campfire files, and files saved before the migration keep `LegacyCampfireEnsemble`.
 
-The cast uses separate two-segment arms with hand contact, a planted roasting stick, snack removal, biting and replacement clips. Near-side campers show rear-quarter views. Draw order puts the fire between the far and near characters. Each camper has a ground line for contact shadows. Meteor paths and streak angles use the same straight trajectory, with a tapered, fading trail.
+**Controls.**
 
-Download includes the seed, ensemble descriptor, artwork and editable clips. `SceneController` and the browser/React worker path run the same ensemble, so the downloaded scene retains live behavior when played with this runtime. Studio's explicit clip preview overrides the selected camper for key editing. Director currently samples authored clips and does not run this live director; movie baking remains future work. Opening the editor restores its existing separate draft, so older edited campfire drafts retain their earlier scene data.
+- **Conversation**, **Daydream**, **Meteor** and **Share a treat** become scene-graph events.
+- **More reactions** offers **Missed offer**, **Friend calls out** and **Burned treat**.
+- **Sound on** adds short synthesized cues.
+- **New evening** changes the seed. Reset replays the same seed.
+- You can click the fire to put it out, drag a treat, or tug a head or hand.
 
-This is an example-specific rules controller with visual conversation and authored gestures. It does not generate spoken dialogue, reason with a language model, simulate gripping, or implement general crowd behavior. See [the ensemble API](api.md#campfire-ensemble).
+Download includes the seed, graphs, artwork and editable clips.
+
+Known limitations:
+
+- `createRuntimeEmbed` cannot package the scene, because the drawing provider is not published. Studio's website HTML uses the hosted player.
+- Campfire scenes do not support semantic saves.
+- Director samples the clips without the live graphs.
+- The campfire JSON is about 2.1 MB raw and 484 KB gzip.
+- Some acting is open for review:
+  - The toss barely reads at 400 px.
+  - An aborted share makes the snack vanish.
+  - Front-row walkers are drawn larger than their partners.
+  - Back-row faces turned from the fire go dark under the point light.
+
+The visual conversation uses authored gestures. It is not spoken dialogue or a language model.
+
+## Light & shade
+
+Light & shade (`examples/light-and-shade.js`) is a study of material lighting. The scene's `materialLighting` relights Ona's and Dummy's own authored colors and gradients. Receiver lighting adds only cast shadows, contact shadows and the floor reflection.
+
+There are three saved looks: **Warm key**, **Moonlight** and **Desk lamp**, a point light with flicker. The `studio-light` actor's `key.bend` channel drives the light weight. **Unlit** dims to daylight colors, and **Jump** and **Turn** show the contact shadow and the relit turn.
+
+The chosen look is ordinary scene data and is included in the download. Edit it in Studio under **Lighting → Authored material lighting**.
+
+See [authored material lighting](material-lighting.md) for the model, its two-source limit and form shading on flat-fill rigs.
 
 ## Phone motion and returning to a mark
 
@@ -89,13 +183,13 @@ Open **Shake & settle** on your phone and tap **Enable phone**, then allow motio
 
 The browser needs a secure page and device support. Permission is requested only from the enable button. Denied access, missing sensors or no readings leave the desktop control available. Pause, reset, changing demos and hiding the page turn sensors off; enable them again to resume. Readings stay in the browser. See [MDN's motion permission reference](https://developer.mozilla.org/en-US/docs/Web/API/DeviceMotionEvent/requestPermission_static).
 
-**Walk around** moves the selected cast between random destinations on the floor. Tap the stage for a specific destination. A shake interrupts the walk; recovery returns to the original mark, not the last clicked destination. The caption identifies each character's phase. These are assisted get-up and walk animations with a straight-route support/obstacle check. They do not implement physical balance, foot planting, steps, climbing, crowd avoidance or dynamic pathfinding. Ona has a small shuffle; wwwzard and Dummy have articulated walk cycles. Characters can overlap each other.
+**Walk around** moves the selected cast between random destinations on the floor. Tap the stage for a specific destination. A shake interrupts the walk; recovery returns to the original mark, not the last clicked destination. The caption identifies each character's phase. These are assisted get-up and walk animations with a straight-route support/obstacle check. They do not implement physical balance, foot planting, steps, climbing, crowd avoidance or dynamic pathfinding. Ona samples her saved `walk` clip; Dummy swings its legs and Rusty its paws procedurally. Characters can overlap each other.
 
 `npm run test:motion` covers shaking, recovery, walking, sensor permission and synthetic readings, lifecycle cleanup and compact layouts. These checks do not replace testing on a physical phone.
 
 The **Turn & pose** study adds rotation clips and manual controls to the same Ona and Dummy depth rigs used by the library. Existing saved scenes keep their authored data. **Edit in Studio** exposes keyable pose channels. Read [the depth-rig guide](spatial.md) for the data format and current visual limits.
 
-Campfire gaze changes use a damped turn sampled between fixed simulation steps. Each eye has its own curved placement on the head. Hair is an opaque projected cap with hidden geometry clipped away; it does not use the optional front/back fade.
+Campfire gaze uses the graph kernel's critically damped head turn (see [gaze](actor-behaviors.md#gaze)). Each eye has its own curved placement on the head. Hair is an opaque projected cap with hidden geometry clipped away; it does not use the optional front/back fade.
 
 ## Studio and the shared rigs
 

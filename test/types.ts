@@ -98,6 +98,8 @@ import {ScenePointerInteraction} from "posecraft/pointer-interactions";
 import {mountScenePointers} from "posecraft/pointer-browser";
 import {inspectSceneFeatures,createSceneExport} from "posecraft/scene-export";
 import {IllustrationController} from "posecraft/illustration";
+import {exportScenePoster,renderScenePoster,resolvePosterTheme,scenePosterPrefix,mergeScenePosterThemes} from "posecraft/scene-poster";
+void (async()=>{const poster=await exportScenePoster(scene,{idPrefix:"wwz-home",label:"Wwwzard",theme:{input:"night",lightSelector:"[data-theme=light]",darkSelector:"[data-theme=dark]"}});const prefix:string=poster.idPrefix||scenePosterPrefix(scene);mergeScenePosterThemes("<svg/>","<svg/>",{idPrefix:prefix}).mode;const svg:string|null=poster.svg;if(poster.mode==="css"&&svg)resolvePosterTheme(svg,"dark");renderScenePoster(scene,{providers:{},theme:false}).variants.light.length;})();
 void BehaviorRuntime;void ScenePointerInteraction;void mountScenePointers;void IllustrationController;
 inspectSceneFeatures(scene);createSceneExport(scene,{runtimeBase:"https://example.com/runtime/"});
 player.dispatch("scene-event",{actor:"ona",x:10,y:20});player.setVariable("enabled",true);
@@ -111,6 +113,7 @@ declare const website:import("posecraft/browser").Player;website.enableMotion();
 background.fluidInput({type:"motion",ax:10,ay:0,turn:15,gravityX:0,gravityY:1});
 
 import type {ActivityRecipe,ActionSummary} from "posecraft/action-variations";
+const heldRecipe:ActivityRecipe={actor:"ona",hold:true,variants:[{id:"wave",clip:"wave",weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]};void heldRecipe;
 const recipe:ActivityRecipe={actor:"ona",variants:[{id:"wave",clip:"wave",weight:1,speed:{min:.8,max:1.2}}],success:{base:.9,modifiers:[{variable:"fatigue",weight:-.005}]},onStart:[{type:"add",variable:"fatigue",value:2}],onSuccess:[],onFailure:[]};
 const summary:ActionSummary={activity:"wave",variant:"wave",speed:1,success:true,progress:.5,active:true};
 void recipe;void summary;
@@ -137,6 +140,7 @@ import {inspectScene} from 'posecraft/agent-authoring';
 import {evaluateDrawing} from 'posecraft/render-evaluation';
 import {mountRenderer} from 'posecraft/render-mount';
 const ball:SceneObject={id:'ball',name:'Ball',shape:'circle',x:100,y:100,radius:10,fill:'#ee8833',mass:1};
+const snackObject:SceneObject={id:'snack',name:'Snack',shape:'circle',x:0,y:0,radius:6,path:'M-8 -10L8 -10L8 10L-8 10Z',stroke:'#9c7b5c',fill:'#e8c9a0',mass:.05};void snackObject;
 scene.objects=[ball];scene.renderer='canvas';
 player.objectCommand({type:'release',object:'ball',vx:10,vy:-100});
 player.setActorVariable('ona','patience',.5);player.dispatchActor('ona','hello');
@@ -275,6 +279,7 @@ const kernelActionTypes: KernelAction[] = [
   { type: 'broadcast', id: 'notice', event: 'meteor-notice', target: 'one', assignRole: 'noticer', where: [{ variable: 'focus', op: 'neq', value: 2 }], delay: { min: .45, max: .45 } },
   { type: 'timer', id: 'meteor-clock', event: 'meteor', after: { min: 22, max: 48 }, keep: true },
   { type: 'cancelTimer', id: 'meteor-clock' },
+  { type: 'moveTo', id: 'share-walk', actor: '$actor', target: { type: 'actor', actor: 'camper-0', standOff: 90, side: 'left' }, face: 'keep', timeout: 8 },
 ];
 import type { BehaviorHandler } from 'posecraft/behaviors';
 const conditionalHandlers: BehaviorHandler[] = [

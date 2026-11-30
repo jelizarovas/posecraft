@@ -11,7 +11,7 @@ export async function illustrationProviders(document){
   if(document.objects?.length)providers.objectFactory=(await import('./scene-objects.js')).SceneObjects;
   if(document.objectGames?.length)providers.gameFactory=(await import('./prop-games.js')).PropGameRuntime;
   if(document.fluid){providers.fluidFactory=(await import('./bottle-fluid.js')).BottleFluid;providers.mountBottleControls=(await import('./bottle-browser.js')).mountBottleControls;}
-  if(document.ensemble)providers.ensembleFactory=(await import('./ensemble.js')).CampfireEnsemble;
+  if(document.ensemble){const {CampfireEnsemble,legacyCampfire}=await import('./ensemble.js');providers.ensembleFactory=legacyCampfire(document)?(await import('./ensemble-legacy.js')).LegacyCampfireEnsemble:CampfireEnsemble;}
   if(document.contacts?.length)providers.contactSolver=(await import('./contacts.js')).applyContacts;
   if(document.behaviorGraph&&document.presentation!=='sequence')providers.behaviorFactory=(await import('./behaviors.js')).BehaviorRuntime;
   if(document.interactions?.length){const pointer=await import('./pointer-interactions.js');providers.pointerFactory=pointer.ScenePointerInteraction;providers.mountPointers=(await import('./pointer-browser.js')).mountScenePointers;}

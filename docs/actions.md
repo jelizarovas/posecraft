@@ -84,7 +84,7 @@ Clips must exist in the actor's pack. A variant's optional `start` and `end` sel
 
 `frame.behavior.variables` contains current stats. `frame.behavior.actions[actorId]` reports activity, variant, sampled speed, outcome, progress, and whether it is still active. Actor frames expose the evaluated `clip`, `clipTime`, and `activity`. Use the ordinary `dispatch` and `setVariable` controller methods to control a scene from a website. Explicit clip preview takes precedence over live action poses. Sequence presentation disables the live graph.
 
-Graphs support up to 32 activities, 16 variants per outcome, 32 pose offsets per variant, and 32 success influences per activity. Numeric stats stay within authored bounds, or ±1,000,000 without bounds. Live playback stores current actions rather than an ever-growing action history. The self-hosted compiler includes these rules in the illustration runtime without requiring rigid-body physics.
+Graphs support up to 64 activities, 16 variants per outcome, 32 pose offsets per variant, and 32 success influences per activity. Numeric stats stay within authored bounds, or ±1,000,000 without bounds. Live playback stores current actions rather than an ever-growing action history. The self-hosted compiler includes these rules in the illustration runtime without requiring rigid-body physics.
 
 
 ## Remembering prop placement

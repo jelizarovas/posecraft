@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {IllustrationController} from '../src/illustration.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
+import {AnyCampfireEnsemble as CampfireEnsemble} from '../src/ensemble-legacy.js';
 import {BehaviorRuntime} from '../src/behaviors.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
 import {SceneController} from '../src/scene.js';
@@ -69,7 +69,7 @@ test('retiring a relighter releases their reservation and another camper can rec
 test('a second extinguishing cycle restarts autonomously while the social scene continues',()=>{
  const {trace}=runScenario('fire-out-twice'),again=trace.inputs.find(v=>v.step===1)?.t;assert.ok(again!==undefined,'the fire was doused a second time after the first recovery');
  const relit=firstOf(trace,'fire-lit',again),back=firstOf(trace,'fire-returned',again);assert.ok(relit&&back,'the second cycle recovers on its own');assert.ok(relit.t-again>=8-1e-9,'after the authored delay');
- const final=trace.fire.at(-1);assert.equal(final.lit,true);assert.equal(final.state,'warm');assert.ok(trace.events.some(e=>['conversation','meteor','stars','dozing'].includes(e.type)&&e.t>again),'social life continues during and after');
+ const final=trace.fire.at(-1);assert.equal(final.lit,true);assert.equal(final.state,'warm');assert.ok(trace.events.some(e=>['conversation','meteor','stars','dozing','doze'].includes(e.type)&&e.t>again),'social life continues during and after');
 });
 
 

@@ -24,33 +24,33 @@ The next engine milestone follows the [quality reset](docs/engine-quality-reset.
 
 - [Ship in a bottle](https://jelizarovas.github.io/posecraft/demos.html#ship-in-a-bottle), [One more flight](https://jelizarovas.github.io/posecraft/demos.html#loveseat-stairs), and [One more rep](https://jelizarovas.github.io/posecraft/demos.html#gym-routine): editable sailing, coordinated furniture carrying, and alternating pull-up/bench routines. Choose variations, scrub the whole scene, and open the same actors and clips in Studio.
 
-- [Campfire night](https://jelizarovas.github.io/posecraft/demos.html#campfire-night): four Ona looks, responsive sharing and eating, flickering point light, clouds and meteors. Download the editable scene.
-- [Light & shade](https://jelizarovas.github.io/posecraft/demos.html#light-and-shade): scene lighting, character gradients/highlights, floor and wall shadows, contact shadows and planar reflections. Edit in Studio�s Light panel. [Lighting guide and limits](docs/lighting.md).
+- [Campfire night](https://jelizarovas.github.io/posecraft/demos.html#campfire-night): four Ona-based campers cooking, chatting, dozing, watching meteors and sharing treats, all authored as [behavior graphs](docs/actor-behaviors.md#campfire-cooking), with a flickering point light. Download the editable scene.
+- [Light & shade](https://jelizarovas.github.io/posecraft/demos.html#light-and-shade): [material lighting](docs/material-lighting.md) relights the characters' own colors in three saved looks, with cast and contact shadows and a floor reflection. Edit it in Studio under **Lighting → Authored material lighting**.
 
 - [Turn & pose](https://jelizarovas.github.io/posecraft/demos.html#turn-and-pose), an Ona/Dummy depth-rig study with curved facial projection, front/back visibility, depth ordering, continuous soft arms, independent elbows/wrists and keyable yaw/pitch. [Rig guide and limits](docs/spatial.md).
 
-- [Fifteen demos](https://jelizarovas.github.io/posecraft/demos.html), including [Shake & settle](https://jelizarovas.github.io/posecraft/demos.html#shake-and-settle) with opt-in phone motion, assisted get-up, return to marks and click-to-walk. [Demo guide](docs/demos.md).
+- [The showcase](https://jelizarovas.github.io/posecraft/demos.html), including [Shake & settle](https://jelizarovas.github.io/posecraft/demos.html#shake-and-settle) with opt-in phone motion, assisted get-up, return to marks and click-to-walk. [Demo guide](docs/demos.md).
 
 - [Director](https://jelizarovas.github.io/posecraft/director.html) for reusable scenes, timed shots, camera/actor keys, seeded motion with baking, and local video-frame references. Read the [Director guide](docs/director.md).
 - One-screen Studio with Material icons, selectable body parts, draggable rotation handles, joint-limit arcs and editable limits, keyframes, transition blending, undo/redo, local recovery, and JSON open/save/export.
-- Ona (13 actions), wwwzard (10 actions), Rusty (8 seated actions), and an original jointed Dummy (6 actions), each with 14 expressions. Ona includes six hair options. Appearance and input settings are independent per character.
+- Ona (13 actions), the seated Wwwzard cast member (8 actions; hat, posture and hands carry the acting), Rusty (8 seated actions), and an original jointed Dummy (6 actions), each with 14 expressions. Ona includes six hair options. Appearance and input settings are independent per character.
 - [Contacts & grips](docs/contacts.md) for planted feet and moving handles, with clip windows, bend direction, strength, reach guides, undo and export. Gym and staircase demos include slow playback, action loops and frame stepping.
 - Shared portable scene compiler, SVG renderer, and fixed-step inertial response to a moving container.
 - Floating and falling ragdolls, contact-driven protective poses, adjustable muscle strength, automatic facial responses, and opt-in synthesized sound effects. Read the [reaction guide](docs/reactions.md) and [authored support versus physical muscle resistance](docs/support-balance.md).
 - Worker simulation with bounded queues and cancellable static-obstacle routing. The playground supports 1/4/8/16 avatars with timing diagnostics. Read [performance and routing](docs/performance.md).
 - React and plain browser adapters with input/events, automatic sizing, reduced motion, offscreen/hidden suspension, and disposal.
 - Agent SDK, CLI, [repo skill](skills/posecraft/SKILL.md), [API docs](docs/api.md), and TypeScript declarations for the new scene APIs.
-- Preserved wwwzard example with its original artwork, action layers, keyboard targets, and robe simulation.
+- The original wwwzard example, archived on `wwwzard-legacy.html` with its original artwork, action layers, keyboard targets, and robe simulation. Studio no longer offers it for new scenes.
 
 Use **Add Dummy** in the character library. Use **+** beside the Props selector to add a platform, then drag it into place. Its **Collision box** tab controls size, offset, friction, bounce, and whether it collides. Test falls through **Feel**. The React playground has a Platforms toggle.
 
-The Studio includes [connected skinned surfaces](docs/skinned-mesh.md) with editable joint weights and pose corrections, authored limb rotation, contact constraints, live event graphs, [action variations and stats](docs/actions.md), and a [ship-in-a-bottle slosh model](docs/fluids.md). General fluid dynamics, full physical balance and quadruped locomotion remain later milestones. See the [scope and requirements mapping](docs/mvp-status.md) and [full product brief](POSECRAFT_REQUIREMENTS.md). The portable wwwzard pack uses sampled actions, solid fills, and rigid sleeves; the original demo retains procedural cloth and typing. Ukis has not been migrated.
+The Studio includes [connected skinned surfaces](docs/skinned-mesh.md) with editable joint weights and pose corrections, authored limb rotation, contact constraints, live event graphs, [action variations and stats](docs/actions.md), and a [ship-in-a-bottle slosh model](docs/fluids.md). General fluid dynamics, full physical balance and quadruped locomotion remain later milestones. See the [scope and requirements mapping](docs/mvp-status.md) and [full product brief](POSECRAFT_REQUIREMENTS.md). The original wwwzard pack (`examples/characters/wwwzard.json`) remains only for older documents and the archived demo. Ukis has not been migrated.
 
 ## Game integration
 
-The [corner shop example](https://jelizarovas.github.io/posecraft/demos.html#corner-shop) demonstrates the first Little Lands integration: named actors and targets, awaitable actions, character-specific reactions, cancellable sequences and host-owned dialogue. Use `scene.actor(id)` from the browser/React player or `createGameScene` from `posecraft/game`. `posecraft describe scene.json` reports the actions and targets an agent can use.
+The [corner shop example](https://jelizarovas.github.io/posecraft/demos.html#corner-shop) authors its quest, dialogue, walking, gaze and prop clicks as [behavior graphs](docs/actor-behaviors.md#graph-command-kernel) played by `@posecraft/runtime`; the host shows speech and saves progress with `snapshot()`/`restore()`. For host-driven game code, use `scene.actor(id)` from the browser/React player or `createGameScene` from `posecraft/game`. `posecraft describe scene.json` reports the actions and targets an agent can use.
 
-Read the [game API and current limits](docs/game-api.md). This adapter uses existing illustrated scene documents with main-thread or worker execution. Native 3D integration, semantic save/restore and per-actor sleep/quality settings are separate follow-ups.
+Read the [game API and current limits](docs/game-api.md). This adapter uses existing illustrated scene documents with main-thread or worker execution. Semantic saves and per-actor sleep are available there; native 3D integration and quality tiers are separate follow-ups.
 
 ## Studio controls
 

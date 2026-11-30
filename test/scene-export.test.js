@@ -9,7 +9,7 @@ import {kernelProviders} from './helpers/choreography.js';
 import {inspectSceneFeatures,createSceneExport} from '../src/scene-export.js';
 import {IllustrationController} from '../src/illustration.js';
 import {SceneController} from '../src/scene.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
+import {AnyCampfireEnsemble as CampfireEnsemble} from '../src/ensemble-legacy.js';
 import {BehaviorRuntime} from '../src/behaviors.js';
 import {applyContacts} from '../src/contacts.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
