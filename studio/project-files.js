@@ -1,6 +1,8 @@
 const types=[{description:'Posecraft project',accept:{'application/json':['.json']}}];
 const serialize=doc=>JSON.stringify(doc,null,2);
 const canceled=error=>error?.name==='AbortError';
+// Studio opens and saves complete scenes. A scene overlay needs its shared libraries resolved first.
+const sceneOnly=doc=>{if(doc?.format==='posecraft-scene-overlay')throw new Error(`This is a scene overlay that uses shared libraries (${Object.keys(doc.libraries||{}).join(', ')}). Resolve it first: node tools/resolve-scene.mjs <overlay> <libraries...> --out <scene.json>.`);if(doc?.format==='posecraft-library')throw new Error('This is a shared scene library, not a scene. Studio cannot edit libraries yet.');return doc;};
 
 export function recentProjectStore(indexedDB=globalThis.indexedDB){
  async function access(mode,value){
@@ -20,7 +22,7 @@ export function createProjectFiles({getDocument,load,validate,backup,download,pi
  async function run(operation){if(busy)return false;busy=true;changed();try{return await operation();}catch(error){if(!canceled(error))notify(error.message);return false;}finally{busy=false;changed();}}
  async function remember(next){recentHandle=next;try{await recent.set(next);}catch{notify('Project saved on this device, but this browser could not remember its file permission.');}}
  async function permission(next,mode){if(!next.queryPermission)return;const opts={mode};if(await next.queryPermission(opts)==='granted')return;if(await next.requestPermission(opts)!=='granted')throw new Error('File access was not granted. Your draft is unchanged.');}
- async function read(next){const file=await next.getFile();if(file.size>5000000)throw new Error('Scene exceeds 5 MB.');const text=await file.text(),doc=JSON.parse(text);validate(doc);return {text,doc};}
+ async function read(next){const file=await next.getFile();if(file.size>5000000)throw new Error('Scene exceeds 5 MB.');const text=await file.text(),doc=sceneOnly(JSON.parse(text));validate(doc);return {text,doc};}
  async function openHandle(next){const before=serialize(getDocument());await permission(next,'read');const opened=await read(next);if(serialize(getDocument())!==before)throw new Error('The draft changed while the file was opening. Open it again when you are ready.');if(!confirmReplace())return false;backup(getDocument());load(opened.doc);handle=next;diskText=opened.text;savedText=serialize(getDocument());await remember(next);notify('Opened '+next.name+'. Changes also stay in your recovery draft.');return true;}
  const api={
   state,changed,
@@ -28,7 +30,7 @@ export function createProjectFiles({getDocument,load,validate,backup,download,pi
   detach(){generation++;handle=null;diskText=null;savedText=null;changed();},
   open:()=>supported?run(async()=>{const [next]=await environment.showOpenFilePicker({types,multiple:false});return next?openHandle(next):false;}):pickFallback(),
   reopen:()=>run(async()=>{if(!recentHandle)throw new Error('No recent local project.');return openHandle(recentHandle);}),
-  importFile:file=>run(async()=>{const before=serialize(getDocument());if(file.size>5000000)throw new Error('Scene exceeds 5 MB.');const doc=JSON.parse(await file.text());validate(doc);if(serialize(getDocument())!==before)throw new Error('The draft changed while opening. Please open the file again.');if(!confirmReplace())return false;backup(getDocument());load(doc);api.detach();notify('Project opened. Save downloads a copy in this browser.');return true;}),
+  importFile:file=>run(async()=>{const before=serialize(getDocument());if(file.size>5000000)throw new Error('Scene exceeds 5 MB.');const doc=sceneOnly(JSON.parse(await file.text()));validate(doc);if(serialize(getDocument())!==before)throw new Error('The draft changed while opening. Please open the file again.');if(!confirmReplace())return false;backup(getDocument());load(doc);api.detach();notify('Project opened. Save downloads a copy in this browser.');return true;}),
   save:(as=false)=>run(async()=>{
    const text=serialize(getDocument()),name=getDocument().id+'.posecraft.json',started=generation;
    if(!supported){download(name,text);notify('Project downloaded. Your recovery draft stays on this device.');return true;}

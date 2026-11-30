@@ -24,9 +24,13 @@ export function applyScrollSample(controller,document,config,sample,{reducedMoti
  return sample;
 }
 /** One coalesced RAF sampler per embed. No physics replay is performed. */
+/** Validates scroll options (config and source) without side effects; mounts call it before rendering. */
+export function checkScrollOptions(document,options){
+ const {source=globalThis,...data}=options,config=assertScrollConfig(document,data),isWindow=source===globalThis||source===globalThis.window;
+ if(!source?.addEventListener||!isWindow&&!(source instanceof HTMLElement))throw Error('Scroll source must be a window or scrollable element.');return [source,config,isWindow];
+}
 export function mountScrollBindings(element,document,controller,options,{onUpdate=()=>{},onError,getReducedMotion=()=>!!controller.reducedMotion}={}){
- const {source=globalThis,...data}=options,config=assertScrollConfig(document,data),signal=new ScrollSignal(config),lastValues=new Map(),isWindow=source===globalThis||source===globalThis.window;
- if(!source?.addEventListener||!isWindow&&!(source instanceof HTMLElement))throw Error('Scroll source must be a window or scrollable element.');let disposed=false,raf=0,lastSample=null;
+ const [source,config,isWindow]=checkScrollOptions(document,options),signal=new ScrollSignal(config),lastValues=new Map();let disposed=false,raf=0,lastSample=null;
  const sample=now=>{const root=isWindow?globalThis.document.scrollingElement:source,axis=config.axis||'y',offset=isWindow?(axis==='y'?globalThis.scrollY:globalThis.scrollX):root[axis==='y'?'scrollTop':'scrollLeft'],max=Math.max(0,root[axis==='y'?'scrollHeight':'scrollWidth']-(isWindow?(axis==='y'?innerHeight:innerWidth):root[axis==='y'?'clientHeight':'clientWidth']));lastSample=signal.sample({offset,max,time:now/1000});applyScrollSample(controller,document,config,lastSample,{reducedMotion:getReducedMotion(),lastValues});onUpdate(controller.frame(),lastSample);return lastSample;};
  const schedule=()=>{if(!disposed&&!raf&&!globalThis.document.hidden)raf=requestAnimationFrame(tick);};
  const tick=now=>{raf=0;if(disposed||globalThis.document.hidden)return;try{const s=sample(now);if(Math.abs(s.velocity)>.1)schedule();}catch(error){onError?.(error);if(!onError)throw error;}};
