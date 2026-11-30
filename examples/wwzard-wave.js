@@ -1,13 +1,14 @@
 // The near sleeve folds at the body, then its forearm swings while the elbow
 // stays tucked. All three contours are saved as editable path morphs.
-const folded = [150, 231];
+export const foldedWaveWrist = [150, 231];
+const folded = foldedWaveWrist;
 const waved = [162, 227];
 const palm = 'M266 316Q261 310 265 303L274 299Q283 297 288 304L291 312L288 321L282 328Q275 332 270 325Q267 321 266 316Z';
 const thumb = 'M266 308Q258 297 255 302L258 310L266 321L272 320L271 315Z';
 // These contours retain the source paths' command topology. The third curve
 // cups below the elbow before rising to the wrist; a straight reach contour
 // folds over itself when the hand crosses to the viewer's left.
-function nearSleeve([x, y], shadow) {
+export function nearSleeve([x, y], shadow) {
   if (shadow) return `M186 279Q193 295 200 295L${x + 9} ${y - 5}L${x + 13} ${y + 3}L191 288Q188 285 186 279Z`;
   return `M181 244Q197 232 207 247Q218 268 204 298Q196 308 182 296L${x - 12} ${y + 8}L${x + 9} ${y - 5}Q${x + 15} ${y + 18} 185 276Q187 269 183 263Q171 256 181 244Z`;
 }

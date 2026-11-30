@@ -92,3 +92,56 @@ test('physics labs cast Ona, Dummy and Rusty; episodes cast the seated Wwwzard',
     }
   }
 });
+
+test('opacity channels are clamped where both renderers read them', async () => {
+  const {channelOpacity} = await import('../src/render-shared.js');
+  const {renderSVG} = await import('../src/svg.js');
+  const {evaluateDrawing} = await import('../src/render-evaluation.js');
+  assert.deepEqual([-.5, 0, .4, 1, 1.5, NaN, undefined].map(v => channelOpacity({'a.opacity': v}, 'a.opacity')), [0, 0, .4, 1, 1, 1, 1]);
+  assert.equal(channelOpacity({}, undefined), 1);
+  // A negative additive sum (clip 0.5 + expression -1) must hide the part in
+  // SVG and Canvas alike, not produce a negative or sign-flipped product.
+  const doc = createDemo('expression-ensemble'), c = new SceneController(doc), frame = c.frame();
+  frame.actors.find(a => a.id === 'wwzard').pose['waveNear.opacity'] = -.5;
+  const svg = renderSVG(doc, frame), match = svg.match(/data-source-part="left-forearm-lit"[^>]*?opacity="([^"]+)"|opacity="([^"]+)"[^>]*?data-source-part="left-forearm-lit"/);
+  assert.ok(match, 'forearm facet is rendered');
+  assert.equal(Number(match[1] ?? match[2]), 0);
+  const commands = evaluateDrawing(doc, frame).units.flatMap(u => u.commands).filter(cmd => cmd.pick?.part === 'left-forearm-lit');
+  assert.ok(commands.length && commands.every(cmd => cmd.opacity === 0));
+});
+
+test('expressions offset yaw, pitch, z and opacity channels on spatial packs', () => {
+  const doc = JSON.parse(JSON.stringify(createDemo('expression-ensemble')));
+  doc.packs.wwzard.expressions.happy = {'hat.yaw': 10, 'hat.pitch': -5, 'leftArm.z': -3, 'magic-1.opacity': -1};
+  assertDocument(doc);
+  for (const [key, value] of [['hat.yaw', 361], ['hat.pitch', 181], ['leftArm.z', 1001], ['magic-1.opacity', 1.01]]) {
+    const bad = structuredClone(doc); bad.packs.wwzard.expressions.happy[key] = value;
+    assert.ok(validateDocument(bad).errors.some(e => e.path === `packs.wwzard.expressions.happy.${key}`), key + ' bounded by its channel span');
+  }
+  const c = new SceneController(doc); advance(c, .2);
+  const before = wizard(c).pose;
+  c.setInput('wwzard', 'emotion', 'happy');
+  const after = c.frame().actors.find(a => a.id === 'wwzard').pose;
+  // Same simulation time: only the expression offsets differ.
+  assert.equal(after['hat.yaw'] - before['hat.yaw'], 10);
+  assert.equal(after['hat.pitch'] - before['hat.pitch'], -5);
+  assert.equal(after['leftArm.z'] - before['leftArm.z'], -3);
+  assert.equal(after['magic-1.opacity'] - before['magic-1.opacity'], -1);
+});
+
+test('settling from an action into a non-neutral emotion is continuous', () => {
+  const doc = createDemo('expression-ensemble'), c = new SceneController(doc);
+  c.setInput('wwzard', 'emotion', 'sad'); c.setInput('wwzard', 'action', 'celebrate'); advance(c, 1.2);
+  c.setInput('wwzard', 'action', 'feel');
+  let previous = wizard(c).pose, largest = 0;
+  for (let i = 0; i < Math.round(.6 / STEP); i++) {
+    c.step(STEP);
+    const pose = wizard(c).pose;
+    for (const key of ['leftHand.x', 'leftHand.y', 'torso.y', 'head.rotation', 'hat.rotation']) largest = Math.max(largest, Math.abs(pose[key] - previous[key]));
+    previous = pose;
+  }
+  assert.equal(wizard(c).state, 'feel-sad');
+  // The pass through feel-neutral lasts one tick and the next blend starts from
+  // the captured pose, so no channel jumps (hand travel peaks near 3 units/tick).
+  assert.ok(largest < 4, `largest per-tick change ${largest.toFixed(2)}`);
+});

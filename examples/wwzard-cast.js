@@ -1,5 +1,6 @@
 import {interpolate, sampleClip} from '@posecraft/runtime/animation';
 import {createWwzardIllustration} from './wwzard-illustration.js';
+import {foldedWaveWrist, nearSleeve} from './wwzard-wave.js';
 
 // Wwwzard as a cast member for shared scenes and Director episodes. He keeps
 // his desk, keyboard and laptop as one seated unit: there are no legs to
@@ -56,31 +57,69 @@ function poseLoop(duration, pose, accents = {}) {
   return loop(duration, tracks);
 }
 
-// Hands drawn back from the keys along the authored retraction path. Above
-// 0.5 the rest clip moves the sleeves behind the desk; here they stay in front,
-// so the hands rest on the desk top and every blend keeps one draw order.
+// Hands drawn back from the keys along the authored retraction path. Each
+// sleeve is depth-split: its shoulder side draws behind the robe. Beyond about
+// 0.35 the retracting forearm crosses that split while the hand stays in
+// front, so these poses stop well short of it and never change draw order.
+const maxWithdraw = .35;
 function withdrawn(rest, amount) {
-  const pose = heldPose(rest, amount <= .5 ? .3 * amount / .5 : .3 + .4 * (amount - .5) / .5);
-  return {...pose, 'leftArm.z': 0, 'rightArm.z': 0};
+  if (amount > maxWithdraw) throw new Error('Withdrawn hands must stay in front of their sleeves');
+  return heldPose(rest, .3 * amount / .5);
 }
-// The near sleeve reaches its folded wave contour at exactly 0.6 bend, where
-// the greet clip places the hand at its wrist. Holding raised poses there keeps
-// hand and sleeve aligned through any linear blend; swings beyond it follow
-// the authored folded-to-waved wrist travel.
-const raisedHand = greet => heldPose(greet, .78);
-const swing = values => ({
-  'waveNear.bend': values.map(([time, s]) => [time, .3 * s]),
-  'leftHand.x': values.map(([time, s]) => [time, 9 * s]),
-  'leftHand.y': values.map(([time, s]) => [time, -3 * s]),
-});
 // The far sleeve folds cleanly only to about half bend without a rotation.
 const farLift = y => ({'rightHand.y': y, 'rightArm.bend': Math.min(.5, -y / 10)});
 
+// The near arm's raise and lower follow greet's own keys (hand arc, sleeve
+// morph, fold depth and their easings); only the hold between them is new.
+const nearArm = /^(waveNear|leftHand|leftArm|leftGrip)\./;
+function segment(source, from, to, at) {
+  const tracks = {};
+  for (const [channel, values] of Object.entries(source.tracks)) {
+    if (!nearArm.test(channel)) continue;
+    const inner = values.filter(([time]) => time > from + 1e-6 && time < to - 1e-6);
+    tracks[channel] = [[at, interpolate(values, from)], ...inner.map(([time, value, easing]) => [at + time - from, value, ...(easing ? [easing] : [])]), [at + to - from, interpolate(values, to)]];
+  }
+  return tracks;
+}
+// Join timed pieces per channel. Later pieces must start after earlier ones.
+function join(...pieces) {
+  const tracks = {};
+  for (const piece of pieces) for (const [channel, values] of Object.entries(piece)) {
+    const track = tracks[channel] ??= [];
+    for (const key of values) {
+      const last = track.at(-1);
+      if (last && round(key[0]) <= round(last[0])) { if (round(key[0]) === round(last[0])) track[track.length - 1] = key; continue; }
+      track.push(key);
+    }
+  }
+  return tracks;
+}
+// A held raised hand. The sleeve's folded wave contour sits at exactly 0.6
+// bend with the wrist where greet places the hand; swings toward the waved
+// contour follow the authored wrist travel.
+function raisedHold(greet, from, to, swings = [[0, 0], [1, 0]]) {
+  const base = heldPose(greet, .78), tracks = {};
+  for (const [channel, value] of Object.entries(base)) if (nearArm.test(channel)) tracks[channel] = [[from, value], [to, value]];
+  const at = s => swings.map(([phase, amount]) => [from + phase * (to - from), amount]);
+  tracks['waveNear.bend'] = at().map(([time, s]) => [time, base['waveNear.bend'] + .3 * s]);
+  tracks['leftHand.x'] = at().map(([time, s]) => [time, base['leftHand.x'] + 9 * s]);
+  tracks['leftHand.y'] = at().map(([time, s]) => [time, base['leftHand.y'] - 3 * s]);
+  return tracks;
+}
+// Raise (greet 0–0.78 s), hold from `up` to `down`, lower (greet 1.56–2.2 s).
+function raiseHoldLower(greet, duration, down, swings, accents) {
+  const up = .78, lowered = down + .64;
+  const arm = join(segment(greet, 0, .78, 0), raisedHold(greet, up + .02, down - .02, swings), segment(greet, 1.56, 2.2, down), Object.fromEntries(Object.keys(greet.tracks).filter(c => nearArm.test(c)).map(c => [c, [[duration, interpolate(greet.tracks[c], 0)]]])));
+  if (lowered > duration) throw new Error('Clip too short for its lower');
+  return loop(duration, {...arm, ...accents(up, down)});
+}
+
 function feelingClips(clips) {
   const {work, curious, frustrated, greet, rest} = clips;
-  const raised = raisedHand(greet);
   const chin = heldPose(curious, 1);
-  const fists = heldPose(frustrated, 1.2);
+  // Earlier in the clench, so the near fist rests on the keys rather than at
+  // the keyboard's front corner, where the angry lean would push it into the desk.
+  const fists = heldPose(frustrated, .4);
   const nearOnly = amount => { const pose = withdrawn(rest, amount); for (const key of Object.keys(pose)) if (/^(right|farRetract)/.test(key)) delete pose[key]; return pose; };
   return {
     // His ordinary state is the work loop itself.
@@ -94,27 +133,29 @@ function feelingClips(clips) {
       'hatTip.bend': wave(4, .16, 4, -.9, .16),
       'head.rotation': wave(4, 2.5, 2, 0, -1),
     }),
-    // Near hand up off the keys and pumping, far hand bouncing; quick hat flop.
-    'feel-excited': poseLoop(1.2, {...raised, ...farLift(-5)}, {
-      'torso.y': [[0, 0], [.15, -5], [.3, 0], [.45, -4], [.6, 0], [.75, -5], [.9, 0], [1.05, -4], [1.2, 0]],
-      'hat.y': [[0, 0], [.2, -4], [.35, 0], [.5, -3], [.65, 0], [.8, -4], [.95, 0], [1.1, -3], [1.2, 0]],
-      'hatTip.bend': [[0, -.14], [.22, .3], [.45, -.14], [.65, .26], [.85, -.14], [1.05, .26], [1.2, -.14]],
-      ...swing([[0, 0], [.15, 1], [.3, 0], [.45, .8], [.6, 0], [.75, 1], [.9, 0], [1.05, .8], [1.2, 0]]),
-      'leftHand.rotation': [[0, 0], [.15, 10], [.45, -8], [.75, 10], [1.05, -8], [1.2, 0]],
-      'rightHand.y': [[0, 0], [.3, -2], [.6, 0], [.9, -2], [1.2, 0]],
-      'head.rotation': [[0, 0], [.3, -4], [.6, 0], [.9, -4], [1.2, 0]],
-    }),
-    // Forearms slump onto the desk; a slow sigh every few seconds.
-    'feel-sad': poseLoop(5.6, withdrawn(rest, .7), {
+    // Throws the near hand up and pumps it, far hand bouncing, then drops back
+    // to the keys for a beat before the next burst.
+    'feel-excited': raiseHoldLower(greet, 3.2, 2.4, [[0, 0], [.12, 1], [.25, 0], [.37, .8], [.5, 0], [.62, 1], [.75, 0], [.87, .8], [1, 0]], (up, down) => ({
+      'torso.y': [[0, 0], [up, -3], [up + .2, 0], [up + .4, -4], [up + .6, 0], [up + .8, -4], [up + 1, 0], [up + 1.2, -4], [up + 1.4, 0], [3.2, 0]],
+      'hat.y': [[0, 0], [up + .05, -3], [up + .25, 0], [up + .45, -3], [up + .65, 0], [up + .85, -3], [up + 1.05, 0], [up + 1.25, -3], [up + 1.45, 0], [3.2, 0]],
+      'hatTip.bend': [[0, 0], [up + .1, .3], [up + .3, 0], [up + .5, .26], [up + .7, 0], [up + .9, .26], [up + 1.1, 0], [up + 1.3, .26], [up + 1.5, 0], [3.2, 0]],
+      'rightHand.y': [[0, 0], [.4, -5], [up + .3, -7], [up + .6, -5], [up + .9, -7], [up + 1.2, -5], [down + .3, -5], [down + .6, 0], [3.2, 0]],
+      'rightArm.bend': [[0, 0], [.4, .5], [down + .3, .5], [down + .6, 0], [3.2, 0]],
+      'leftHand.rotation': [[0, 0], [up, 0], [up + .2, 10], [up + .5, -8], [up + .8, 10], [up + 1.1, -8], [down - .1, 0], [3.2, 0]],
+      'head.rotation': [[0, 0], [up, -4], [up + .4, 0], [up + .8, -4], [up + 1.2, 0], [3.2, 0]],
+    })),
+    // Hands slip back from the keys; a slow sigh every few seconds.
+    'feel-sad': poseLoop(5.6, withdrawn(rest, .3), {
       'torso.y': [[0, 0], [1.6, 0], [2.6, -2.5], [3.6, 2.5], [4.6, 0], [5.6, 0]],
       'head.rotation': [[0, 0], [1.6, 0], [2.6, -3], [3.8, 3], [5.6, 0]],
       'hat.rotation': [[0, 0], [2.6, -2], [3.9, 2], [5.6, 0]],
+      'leftHand.rotation': [[0, 6], [5.6, 6]],
     }),
-    // Clenched hands on the desk edge, a hard tremor and two knocks on the
-    // desk per cycle; the hat tip snaps with each.
+    // Clenched fists on the keyboard: a tremor and two hammering wrist beats
+    // per cycle. The fists rotate in place; they never press into the desk.
     'feel-angry': poseLoop(1.8, fists, {
-      'leftHand.y': [[0, 0], [.18, -7], [.3, 3], [.45, 0], [.9, 0], [1.08, -7], [1.2, 3], [1.35, 0], [1.8, 0]],
-      'rightHand.y': [[0, 0], [.5, 0], [.68, -6], [.8, 3], [.95, 0], [1.4, 0], [1.58, -6], [1.7, 3], [1.8, 0]],
+      'leftHand.rotation': [[0, 0], [.18, -9], [.3, 3], [.45, 0], [.9, 0], [1.08, -9], [1.2, 3], [1.35, 0], [1.8, 0]],
+      'rightHand.rotation': [[0, 0], [.5, 0], [.68, 9], [.8, -3], [.95, 0], [1.4, 0], [1.58, 9], [1.7, -3], [1.8, 0]],
       'torso.y': [[0, 0], [.3, 1.5], [.45, 0], [.8, 1.5], [.95, 0], [1.2, 1.5], [1.35, 0], [1.7, 1.5], [1.8, 0]],
       'hatTip.bend': [[0, 0], [.3, .35], [.5, 0], [.8, .3], [1, 0], [1.2, .35], [1.4, 0], [1.7, .3], [1.8, 0]],
       'torso.x': wave(1.8, .6, 6),
@@ -127,13 +168,15 @@ function feelingClips(clips) {
       'rightHand.rotation': wave(2.4, 3, 3, 1),
       'hatTip.bend': [[0, .35], [.6, .5], [1.2, .3], [1.8, .45], [2.4, .35]],
     }),
-    // Hands slack on the desk; the head sinks, catches itself, drifts again.
-    'feel-sleepy': poseLoop(4.6, withdrawn(rest, .8), {
+    // Hands slack; the head sinks, catches itself, drifts again.
+    'feel-sleepy': poseLoop(4.6, withdrawn(rest, .25), {
       'head.rotation': [[0, 2], [2.6, 12], [3, 16], [3.2, 4, 'smooth'], [3.6, 2], [4.6, 2]],
       'torso.bend': [[0, .2], [2.6, .55], [3, .7], [3.3, .25], [4.6, .2]],
       'torso.y': [[0, 1], [2.6, 3], [3, 4], [3.3, 0], [4.6, 1]],
       'hat.rotation': [[0, 1], [2.8, 6], [3.1, 8], [3.4, 2], [4.6, 1]],
       'hatTip.bend': [[0, .5], [2.8, .9], [3.2, .3], [3.6, .55], [4.6, .5]],
+      'leftHand.rotation': [[0, 8], [4.6, 8]],
+      'rightHand.rotation': [[0, -6], [4.6, -6]],
     }),
     // Hand at the chin; the hat tips toward the question and back.
     'feel-curious': poseLoop(3.2, chin, {
@@ -142,22 +185,21 @@ function feelingClips(clips) {
       'hatTip.bend': [[0, .3], [.5, .5], [1, .05], [1.6, .4], [2.2, .1], [3.2, .3]],
       'leftHand.rotation': [[0, 0], [1.2, 5], [2, -3], [3.2, 0]],
     }),
-    // Shrinks into the hat: hands clutched at the chest, a fast shiver.
-    'feel-scared': poseLoop(1.6, withdrawn(rest, .45), {
-      'leftHand.y': [[0, -6], [1.6, -6]],
-      'rightHand.y': [[0, -4], [1.6, -4]],
+    // Shrinks into the hat: hands drawn in, a fast shiver.
+    'feel-scared': poseLoop(1.6, withdrawn(rest, maxWithdraw), {
       'torso.x': wave(1.6, 1.2, 10),
       'hat.x': wave(1.6, .8, 10, 1.1),
       'torso.y': [[0, 0], [.8, 1], [1.6, 0]],
       'hatTip.bend': [[0, 0], [.4, .15], [.8, -.05], [1.2, .2], [1.6, 0]],
     }),
     // Near arm pulled in to the side; a sharp wince, then a slow recovery.
-    'feel-hurt': poseLoop(3.4, {...nearOnly(.6), 'rightHand.y': -2, 'rightArm.bend': .2}, {
+    'feel-hurt': poseLoop(3.4, {...nearOnly(.3), 'rightHand.y': -2, 'rightArm.bend': .2}, {
       'torso.y': [[0, 0], [.25, 4], [.6, 3], [2, 1], [3.4, 0]],
-      'torso.rotation': [[0, 0], [.25, 5], [.7, 4], [2.2, 1], [3.4, 0]],
+      'torso.rotation': [[0, 0], [.25, 4], [.7, 3], [2.2, 1], [3.4, 0]],
       'head.rotation': [[0, 0], [.25, 7], [.7, 5], [2.2, 2], [3.4, 0]],
       'hatTip.bend': [[0, 0], [.3, .5], [.8, .3], [2.2, .1], [3.4, 0]],
       'rightHand.y': [[0, 0], [.25, -4], [.7, -2], [2.2, 0], [3.4, 0]],
+      'rightArm.bend': [[0, 0], [.25, .2], [.7, .1], [2.2, 0], [3.4, 0]],
     }),
     // A wobbling orbit: torso leads, head and hat lag behind it.
     'feel-dizzy': loop(2.4, {
@@ -174,41 +216,39 @@ function feelingClips(clips) {
       'rightArm.bend': wave(2.4, .2, 1, 2, .2),
     }),
     // Hands off the keys, a long exhale, the hat settles.
-    'feel-relieved': poseLoop(4.4, withdrawn(rest, .6), {
+    'feel-relieved': poseLoop(4.4, withdrawn(rest, .3), {
       'torso.y': [[0, 0], [1.2, -3], [2.6, 3], [3.4, 2], [4.4, 0]],
       'head.rotation': [[0, 0], [1.2, -4], [2.6, 4], [3.4, 2], [4.4, 0]],
       'hat.rotation': [[0, 0], [1.3, -2], [2.8, 3], [4.4, 0]],
       'hatTip.bend': [[0, .1], [1.2, 0], [2.8, .4], [4.4, .1]],
     }),
-    // Tips the brim with the near hand: the hat dips over the hidden eye and
-    // comes back up, a beat of stillness, then again.
-    'feel-wink': loop(2.8, {
-      ...Object.fromEntries(Object.entries(greet.tracks).filter(([channel]) => /^(waveNear|leftHand|leftArm|leftGrip)\./.test(channel)).map(([channel]) => {
-        const at = t => round(interpolate(greet.tracks[channel], t));
-        return [channel, [[0, at(0)], [.6, at(.78)], [1.8, at(.78)], [2.4, at(0)], [2.8, at(0)]]];
-      })),
-      'leftHand.rotation': [[0, 0], [.6, -4], [.85, 10], [1.3, 10], [1.6, -2], [2.4, 0], [2.8, 0]],
-      'hat.rotation': [[0, 0], [.6, 0], [.85, 12], [1.3, 12], [1.6, 2], [2.4, 0], [2.8, 0]],
-      'hat.y': [[0, 0], [.6, 0], [.85, 2], [1.3, 2], [1.6, 0], [2.8, 0]],
-      'head.rotation': [[0, 0], [.6, -2], [.85, 4], [1.3, 4], [1.8, 0], [2.8, 0]],
-      'hatTip.bend': [[0, 0], [.7, 0], [.95, .45], [1.5, .2], [2.1, 0], [2.8, 0]],
-      'torso.rotation': [[0, 0], [.6, 3], [1.6, 3], [2.4, 0], [2.8, 0]],
-    }),
+    // Lifts the near hand to the brim and tips the hat down over the hidden
+    // eye with a small seated bow, then lowers the hand back to the keys.
+    'feel-wink': raiseHoldLower(greet, 3, 1.92, undefined, (up, down) => ({
+      'leftHand.rotation': [[0, 0], [up, -4], [up + .25, 10], [down - .4, 10], [down - .1, -2], [down + .64, 0], [3, 0]],
+      'hat.rotation': [[0, 0], [up, 0], [up + .25, 12], [down - .4, 12], [down - .1, 2], [3, 0]],
+      'hat.y': [[0, 0], [up, 0], [up + .25, 2], [down - .4, 2], [down - .1, 0], [3, 0]],
+      'head.rotation': [[0, 0], [up, -2], [up + .25, 8], [down - .4, 8], [down, 0], [3, 0]],
+      'torso.bend': [[0, 0], [up, 0], [up + .3, .45], [down - .4, .45], [down, 0], [3, 0]],
+      'torso.y': [[0, 0], [up, 0], [up + .3, 3], [down - .4, 3], [down, 0], [3, 0]],
+      'hatTip.bend': [[0, 0], [up + .1, 0], [up + .35, .45], [down - .3, .2], [down + .2, 0], [3, 0]],
+    })),
   };
 }
 
 // Small additive posture offsets. They color every action, including greet
-// and celebrate, the way a face would on another character.
+// and celebrate, the way a face would on another character. Torso rotation
+// moves both hands, so moods that keep the hands on the keys avoid it.
 const expressions = {
   neutral: {},
   happy: {'head.rotation': -3, 'hat.rotation': -2},
   excited: {'head.rotation': -5, 'hat.rotation': -3, 'torso.x': -1},
   sad: {'torso.y': 6, 'torso.bend': .8, 'head.rotation': 14, 'hat.rotation': 8, 'hatTip.bend': 1},
-  angry: {'torso.bend': .45, 'head.rotation': 5, 'hat.rotation': 7, 'torso.rotation': 4, 'hatTip.bend': .2},
+  angry: {'torso.bend': .45, 'head.rotation': 5, 'hat.rotation': 7, 'hatTip.bend': .2},
   surprised: {'torso.rotation': -6, 'head.rotation': -10, 'hat.rotation': -8},
   sleepy: {'torso.y': 4, 'torso.bend': .35, 'hat.rotation': 6, 'hatTip.bend': .45},
   curious: {'head.rotation': -6, 'hat.rotation': -5, 'torso.x': 2},
-  scared: {'torso.rotation': 7, 'head.rotation': 10, 'hat.rotation': 10, 'torso.bend': .6, 'torso.y': 4, 'hatTip.bend': .6},
+  scared: {'torso.rotation': 5, 'head.rotation': 10, 'hat.rotation': 10, 'torso.bend': .6, 'torso.y': 4, 'hatTip.bend': .6},
   hurt: {'torso.bend': .5, 'head.rotation': 6, 'hat.rotation': 4},
   dizzy: {'hatTip.bend': .2},
   focused: {'torso.bend': .4, 'head.rotation': 8, 'hat.rotation': 3, 'torso.x': 2},
@@ -216,17 +256,29 @@ const expressions = {
   wink: {'hat.rotation': 3},
 };
 
-// A seated celebration for ensemble cues: both hands up, two bounces.
+// A seated celebration for ensemble cues: near hand up, two big bounces.
 function celebrateClip(greet) {
-  return poseLoop(1.6, {...raisedHand(greet), ...farLift(-5)}, {
-    ...swing([[0, 0], [.2, 1], [.4, .2], [.6, 1], [.8, .2], [1.2, 0], [1.6, 0]]),
-    'torso.y': [[0, 0], [.2, -6], [.4, 0], [.6, -6], [.8, 0], [1.6, 0]],
-    'hat.y': [[0, 0], [.26, -5], [.46, 0], [.66, -5], [.86, 0], [1.6, 0]],
-    'hatTip.bend': [[0, -.14], [.3, .4], [.5, -.24], [.7, .4], [.95, -.24], [1.3, 0], [1.6, -.14]],
-    'leftHand.rotation': [[0, 0], [.2, 12], [.4, -10], [.6, 12], [.8, -10], [1.2, 0], [1.6, 0]],
-    'rightHand.y': [[0, 0], [.2, -2], [.4, 0], [.6, -2], [.8, 0], [1.6, 0]],
-    'torso.rotation': [[0, 0], [.4, -3], [.8, 3], [1.2, 0], [1.6, 0]],
-  });
+  return raiseHoldLower(greet, 2.6, 1.9, [[0, 0], [.2, 1], [.4, .2], [.6, 1], [.8, .2], [1, 0]], (up, down) => ({
+    'torso.y': [[0, 0], [up - .1, -2], [up + .15, -6], [up + .35, 0], [up + .55, -6], [up + .75, 0], [2.6, 0]],
+    'hat.y': [[0, 0], [up + .2, -5], [up + .4, 0], [up + .6, -5], [up + .8, 0], [2.6, 0]],
+    'hatTip.bend': [[0, 0], [up + .25, .4], [up + .45, 0], [up + .65, .4], [up + .9, 0], [2.6, 0]],
+    'leftHand.rotation': [[0, 0], [up, 0], [up + .15, 12], [up + .35, -10], [up + .55, 12], [up + .75, -10], [down - .1, 0], [2.6, 0]],
+    'rightHand.y': [[0, 0], [.4, -5], [up + .2, -7], [up + .4, -5], [up + .6, -7], [down + .3, -5], [down + .6, 0], [2.6, 0]],
+    'rightArm.bend': [[0, 0], [.4, .5], [down + .3, .5], [down + .6, 0], [2.6, 0]],
+    'torso.rotation': [[0, 0], [up, -3], [up + .4, 3], [down, 0], [2.6, 0]],
+  }));
+}
+
+// Static unit artwork with identical paint draws as one path per run: the
+// keyboard's 44 matching keys and 5 bottom keys become two parts.
+function mergeStatic(parts) {
+  const merged = [], paint = ({id, d, ...rest}) => JSON.stringify(rest);
+  for (const part of parts) {
+    const group = /^keyboard-key-bottom-/.test(part.id) ? 'keyboard-bottom-keys' : /^keyboard-key-/.test(part.id) ? 'keyboard-keys' : null, last = merged.at(-1);
+    if (group && last?.id === group && paint(last) === paint(part)) { last.d += part.d; continue; }
+    merged.push(group ? {...part, id: group} : {...part});
+  }
+  return merged;
 }
 
 /** One self-contained pack: the seated wizard plus his desk, keyboard and laptop. */
@@ -245,7 +297,36 @@ export function createWwzardCastPack() {
     spatial: {...(part.spatial || {}), sceneDepth: part.spatial?.sceneDepth || {value: depth}}}));
   const shadow = scene.packs.room.parts.filter(part => part.id === 'desk-shadow').map(part => ({...structuredClone(part), spatial: {sceneDepth: {value: propDepth.shadow}}}));
   hero.joints.push(...scene.packs.screen.joints.filter(joint => joint.id !== 'root'));
-  hero.parts = [...shadow, ...prop('desk', propDepth.desk), ...prop('keyboard', propDepth.keyboard), ...hero.parts, ...prop('screen', propDepth.screen)];
+  hero.parts = [...shadow, ...prop('desk', propDepth.desk), ...mergeStatic(prop('keyboard', propDepth.keyboard)), ...hero.parts, ...prop('screen', propDepth.screen)];
+  // The wave sleeve morphs from its resting contour straight to the folded
+  // one at 0.6, which collapses the forearm mid-raise while the hand travels
+  // in front of the chest. A halfway contour built by the same authored
+  // function keeps the sleeve's wrist on the hand at 0.3 as well.
+  const restWrist = [275, 317], mid = restWrist.map((value, i) => value + (foldedWaveWrist[i] - value) / 2);
+  for (const id of ['left-sleeve', 'left-sleeve-shadow']) {
+    const layer = hero.parts.find(part => part.id === id).spatial.morph.layers.find(item => item.channel === 'waveNear.bend');
+    layer.frames = [{value: .3, target: nearSleeve(mid, id.endsWith('shadow'))}, ...layer.frames.filter(frame => frame.value !== .3)];
+  }
+  // Raised in front of the chest, the sleeve shares the robe's magenta and its
+  // interpolated forearm thins out, so the hand reads as floating. A lit
+  // forearm facet runs from the tucked elbow to the wrist. Its morph frames put
+  // the wrist where greet places the hand at bend 0.3, 0.6 and 1, so the facet
+  // meets the palm through the raise and any blend. Opacity follows
+  // waveNear.bend (full at 0.12); at the keys it is invisible.
+  const sleeveIndex = hero.parts.findIndex(part => part.id === 'left-sleeve'), sleeve = hero.parts[sleeveIndex];
+  const handAt = bend => [275 + (bend <= .6 ? -8 + (bend - .04) / .56 * -122 : -130 + (bend - .6) / .4 * 12), 317 + (bend <= .6 ? -6 + (bend - .04) / .56 * -87 : -93 + (bend - .6) / .4 * -4)];
+  const forearm = ([wx, wy]) => {
+    const [ex, ey] = [192, 292], length = Math.hypot(wx - ex, wy - ey) || 1, [ux, uy] = [(wx - ex) / length, (wy - ey) / length], [px, py] = [-uy, ux];
+    const [tx, ty] = [wx - ux * 3, wy - uy * 3], point = (x, y) => `${round(x)} ${round(y)}`;
+    return `M${point(ex + px * 12, ey + py * 12)}L${point(tx + px * 8, ty + py * 8)}L${point(tx - px * 8, ty - py * 8)}L${point(ex - px * 12, ey - py * 12)}Z`;
+  };
+  hero.parts.splice(sleeveIndex + 1, 0, {id: 'left-forearm-lit', joint: sleeve.joint, transform: sleeve.transform, d: forearm(handAt(.04)), fill: '#b0408c',
+    gradient: {...structuredClone(sleeve.gradient), stops: [[0, '#7a2d6d'], [1, '#c957a2']]}, opacityChannel: 'waveNear.opacity',
+    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, morph: {channel: 'waveNear.bend', frames: [{value: .3, target: forearm(handAt(.3))}, {value: .6, target: forearm(handAt(.6))}], target: forearm(handAt(1))}}});
+  for (const clip of Object.values(clips)) {
+    const bend = clip.tracks['waveNear.bend'];
+    clip.tracks['waveNear.opacity'] = bend ? bend.map(([time, value, easing]) => [time, round(Math.min(1, value / .12)), ...(easing ? [easing] : [])]) : [[0, 0], [clip.duration, 0]];
+  }
   const actionStates = [...actions, 'celebrate'];
   const transition = (to, input, equals, duration) => ({to, duration, when: {input, equals}});
   const states = {};
