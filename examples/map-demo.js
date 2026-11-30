@@ -3,7 +3,6 @@ import {mountMap} from '../src/map-browser.js';
 import {mountMapAudio} from '../src/map-audio.js';
 
 // Gallery artwork does not construct a map, controller or hidden renderer.
-export const mapThumbnail = '<img src="./assets/map/thumbnail.webp" alt="Painted woodland map" width="120" height="76" loading="lazy" style="width:100%;height:100%;object-fit:cover">';
 
 /** Gallery host policy: map data and semantic runtime state are saved together. */
 export function mountMapDemo(documentData, {playing=true,renderer,sound=false,onPlayingChange=()=>{},onError=()=>{}}={}) {
