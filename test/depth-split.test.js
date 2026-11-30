@@ -100,3 +100,22 @@ test('depth split survives save/reopen, scene inspection, and compiled website J
   assert.deepEqual(JSON.parse(embedded).packs.drawing.parts[0].spatial.depthSplit,source.packs.drawing.parts[0].spatial.depthSplit);
   assert.ok(!manifest.files.flatMap(file=>file.modules).some(id=>/planck|scene-3d|physics\.js/.test(id)));
 });
+
+test('a part masked to a split contour draws above both host fragments in SVG and Canvas',()=>{
+  // A lit facet clipped to the host shares the high fragment's depth. Attached
+  // to the low fragment it sorted before the high one, which painted a hard
+  // seam across it at the split.
+  for(const [low,high,lit] of [[20,40,40],[30,30,30],[40,20,40]]){
+    const scene=fixture(),parts=scene.packs.drawing.parts;
+    parts[0].spatial.depthSplit.low={value:low};parts[0].spatial.depthSplit.high={value:high};
+    parts.splice(1,0,{id:'lit',joint:'root',d:'M0 0L40 0L40 20L0 20Z',fill:'#bc4c9f',spatial:{sceneDepth:{value:lit},mask:'host'}});
+    assertDocument(scene);
+    const {draw,svg}=drawing(scene),order=draw.units.flatMap(unit=>unit.commands.map(command=>command.pick?.fragment||command.pick?.part)).filter(Boolean);
+    const at=id=>order.indexOf(id),label=`${low}/${high}/${lit}`;
+    assert.equal(order.filter(id=>id.startsWith('lit')).length,1,`${label}: the masked part stays one unsplit fragment`);
+    for(const region of ['low','high'])assert.ok(at('lit')>at('host--depth-'+region),`${label}: lit draws under host--depth-${region} in Canvas (${order})`);
+    const svgAt=id=>svg.search(new RegExp(`data-(?:fragment-)?path="${id}"`));
+    assert.ok(svgAt('lit')>=0,`${label}: lit missing from SVG`);
+    for(const region of ['low','high'])assert.ok(svgAt('lit')>svgAt('host--depth-'+region),`${label}: lit draws under host--depth-${region} in SVG`);
+  }
+});

@@ -3,6 +3,7 @@ import {objectGrip} from './scene-objects.js';
 import {poseDefaults,spatialChannels} from './spatial.js';
 import {assertDocument} from './schema.js';
 import {sampleClip,interpolate,constrainPose,forwardKinematics} from './index.js';
+import {keyedExpressionOffsets} from './expression-blend.js';
 export const episodeCapabilities=Object.freeze({schemaVersion:1,kind:'episode',features:['reusable-scenes','ordered-shots','keyed-camera','actor-placement','pose-keys','seeded-motion','rotation-baking','local-reference-frames','expression-keys','performance-takes'],unavailable:['automatic-asset-extraction','motion-fitting','dialogue-tracks','movie-encoding','physics-baking']});
 const id=/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 const validId=value=>typeof value==='string'&&id.test(value);
@@ -62,14 +63,15 @@ export class EpisodeController {
    const pack=scene.packs[actor.pack],cue=shot.actors?.[actor.id],clip=cue?.clip||pack.states[pack.initial].clip;
    let pose={...this.defaults.get(shot.scene+':'+actor.pack),...sampleClip(pack.clips[clip],local*(cue?.speed??1)+(cue?.offset??0))};
    const inputs={...Object.fromEntries(Object.entries(pack.inputs).map(([k,v])=>[k,v.default])),...actor.inputs};if(pack.inputs.action?.options.includes(clip))inputs.action=clip;if(cue?.emotion)inputs.emotion=cue.emotion;
-   for(const key of cue?.expressions||[])if(key[0]<=local)inputs.emotion=key[1];else break;
-   for(const [key,value] of Object.entries(pack.expressions?.[inputs.emotion]||{}))pose[key]+=value;
+   const base=inputs.emotion;for(const key of cue?.expressions||[])if(key[0]<=local)inputs.emotion=key[1];else break;
+   // Keyed expression changes crossfade like the live controllers, as a pure function of shot time.
+   const expression=keyedExpressionOffsets(pack,base,cue?.expressions,local);for(const [key,value] of Object.entries(expression))pose[key]+=value;
    for(const [key,keys] of Object.entries(cue?.pose||{}))pose[key]=interpolate(keys,local);
    if(cue?.motion){const m=cue.motion;pose[m.joint+'.'+m.channel]+=motionValue(m,local);}
    pose=constrainPose(pack.joints,pose);
    const placement={...actor.transform,...Object.fromEntries(Object.entries(cue?.placement||{}).map(([key,keys])=>[key,interpolate(keys,local)]))};
    const clipTime=local*(cue?.speed??1)+(cue?.offset??0);
-   return {clip,clipTime:pack.clips[clip].loop?clipTime%pack.clips[clip].duration:Math.min(clipTime,pack.clips[clip].duration),id:actor.id,pose,world:forwardKinematics(pack.joints,pose),inputs,placement,state:clip,response:'calm',physics:null,spring:{x:0,y:0,vx:0,vy:0}};
+   return {clip,clipTime:pack.clips[clip].loop?clipTime%pack.clips[clip].duration:Math.min(clipTime,pack.clips[clip].duration),id:actor.id,pose,expression,world:forwardKinematics(pack.joints,pose),inputs,placement,state:clip,response:'calm',physics:null,spring:{x:0,y:0,vx:0,vy:0}};
   });
   const frame=declaredObjects(scene,{time,shot:shot.id,scene:shot.scene,localTime:local,shotIndex:located.index,camera,actors});
   return declaredObjects(scene,applyContacts(scene,frame));

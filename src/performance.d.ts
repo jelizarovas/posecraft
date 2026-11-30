@@ -10,3 +10,5 @@ export function assertTake(take:unknown,pack:CharacterPack):PerformanceTake;
 export function sampleTake(take:PerformanceTake,time:number):{pose:Record<string,number>;emotion:string};
 /** Mutates the selected shot. Validate and commit the result using your document transaction. Returns the applied duration. */
 export function applyTake(project:Episode,shot:string,actor:string,take:PerformanceTake,start?:number):number;
+/** Expression offsets a take review shows at take time `time` when applied from shot time `start`; equals the applied episode's offsets at `start+time`. */
+export function takeReviewOffsets(pack:CharacterPack,actor:{inputs?:Record<string,unknown>},cue:{emotion?:string;expressions?:ReadonlyArray<readonly [number,string]>}|undefined,start:number,take:PerformanceTake,time:number):Record<string,number>;

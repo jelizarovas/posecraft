@@ -1,4 +1,5 @@
 import {sampleClip,constrainPose,forwardKinematics} from './index.js';
+import {expressionOffsets} from './expression-blend.js';
 import {poseDefaults,spatialChannels} from './spatial.js';
 import {applyContacts} from './contacts.js';
 import {objectGrip} from './scene-objects.js';
@@ -11,20 +12,23 @@ const finiteTime=t=>Number.isFinite(t)&&Math.abs(t)<=1000000;
  * the supplied stage snapshot. Only the selected clip and its contacts change.
  * Physics, springs, graph actions, events and live motion layers are not replayed.
  * Recreate this sampler after an edit or stage change; its inputs are copied.
+ * Pass the actor's live `expression` blend state (as Studio does) so expression
+ * offsets match the paused controller mid-crossfade instead of popping to the
+ * target; without it the current emotion's offsets show settled.
  */
-export function createAnimationPreview(document,baseFrame,{actor:actorId,clip:clipId,overrides={},boundary='clamp'}={}){
+export function createAnimationPreview(document,baseFrame,{actor:actorId,clip:clipId,overrides={},boundary='clamp',expression=null}={}){
  if(!['clamp','wrap'].includes(boundary))throw Error('Preview boundary must be clamp or wrap.');
  const sourceActor=document.actors.find(a=>a.id===actorId),sourcePack=document.packs[sourceActor?.pack],sourceClip=sourcePack?.clips[clipId],sourceFrame=baseFrame?.actors?.find(a=>a.id===actorId);
  if(!sourceActor||!sourceClip||!sourceFrame||!Number.isFinite(sourceClip.duration)||sourceClip.duration<=0)throw Error('Preview needs an existing actor, clip and evaluated actor frame.');
  // Sampling uses joint transforms, not artwork or unrelated clip libraries.
  // Keep a private snapshot of that data so edits cannot change an existing guide.
  const selectedContacts=(document.contacts||[]).filter(c=>c.actor===actorId&&(!c.clip||c.clip===clipId));
- const doc=structuredClone({actors:document.actors,groups:document.groups,props:document.props,objects:document.objects,contacts:selectedContacts,packs:Object.fromEntries(Object.entries(document.packs).map(([id,p])=>[id,{joints:p.joints,spatial:p.spatial,...(id===sourceActor.pack?{clips:{[clipId]:sourceClip},expressions:p.expressions}:{})}]))}),captured=structuredClone({...baseFrame,contacts:undefined}),actor=doc.actors.find(a=>a.id===actorId),pack=doc.packs[actor.pack],clip=pack.clips[clipId],defaults=poseDefaults(pack),changes={...overrides},duration=clip.duration,visible=nodeVisible(doc,actor),contactDocument=doc;
+ const doc=structuredClone({actors:document.actors,groups:document.groups,props:document.props,objects:document.objects,contacts:selectedContacts,packs:Object.fromEntries(Object.entries(document.packs).map(([id,p])=>[id,{joints:p.joints,spatial:p.spatial,...(id===sourceActor.pack?{clips:{[clipId]:sourceClip},expressions:p.expressions,expressionBlend:p.expressionBlend}:{})}]))}),captured=structuredClone({...baseFrame,contacts:undefined}),actor=doc.actors.find(a=>a.id===actorId),pack=doc.packs[actor.pack],clip=pack.clips[clipId],defaults=poseDefaults(pack),changes={...overrides},duration=clip.duration,visible=nodeVisible(doc,actor),contactDocument=doc,blend=expression&&structuredClone(expression);
  for(const [key,value]of Object.entries(changes)){const range=spatialChannels[key.split('.')[1]];if(!Object.hasOwn(defaults,key)||!Number.isFinite(value)||range&&(value<range.min||value>range.max))throw Error('Invalid pose override.');}
  const normalize=time=>{if(!finiteTime(time))throw Error('Preview time must be finite and within +/-1000000 seconds.');return boundary==='wrap'?((time%duration)+duration)%duration:Math.max(0,Math.min(duration,time));};
  const attach=frame=>{const objects=frame.objects||doc.objects;if(!objects?.length)return frame;return {...frame,objects:objects.map(object=>{const owner=object.owner||null,point=owner?objectGrip(doc,frame,owner):null;return {...object,vx:object.vx||0,vy:object.vy||0,...(point||{}),owner:owner?{...owner}:null,visible:object.visible!==false&&object.enabled!==false&&nodeVisible(doc,object)&&(!owner||!!point)};})};};
  function sampleFrame(time,copy=true){const t=normalize(time),frame=copy?structuredClone(captured):{...captured,actors:captured.actors.slice()},index=frame.actors.findIndex(a=>a.id===actorId),current=frame.actors[index];let pose={...defaults,...sampleClip({...clip,loop:false},t),...changes};
-  for(const [key,value]of Object.entries(pack.expressions?.[current.inputs.emotion]||{}))if(Object.hasOwn(pose,key))pose[key]+=value;
+  for(const [key,value]of Object.entries(blend?expressionOffsets(pack,blend,current.inputs.emotion):pack.expressions?.[current.inputs.emotion]||{}))if(Object.hasOwn(pose,key))pose[key]+=value;
   pose=constrainPose(pack.joints,pose);frame.time=t;frame.effectsTime=captured.effectsTime??captured.time;delete frame.localTime;delete frame.contacts;
   frame.actors[index]={...current,clip:clipId,clipTime:t,state:clipId,pose,world:forwardKinematics(pack.joints,pose),physics:null,recovery:null,spring:{x:0,y:0,vx:0,vy:0}};delete frame.actors[index].activity;
   if(frame.fluid?.actor===actorId)delete frame.fluid;

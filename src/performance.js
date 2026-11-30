@@ -1,5 +1,6 @@
 import {clamp} from './index.js';
 import {EpisodeController} from './episode.js';
+import {keyedExpressionOffsets} from './expression-blend.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
@@ -54,6 +55,13 @@ export function sampleTake(take,time){
  const t=clamp(time,0,take.duration),frames=take.frames;let i=0;while(i<frames.length-1&&frames[i+1].time<=t)i++;
  const a=frames[i],b=frames[Math.min(i+1,frames.length-1)],mix=b.time===a.time?0:(t-a.time)/(b.time-a.time);
  return {pose:Object.fromEntries(Object.entries(a.pose).map(([k,v])=>[k,v+(b.pose[k]-v)*mix])),emotion:a.emotion};
+}
+/** Expression offsets while reviewing `take` from shot time `start`: the
+ * shot's keys before `start`, then the take's keys, as applyTake writes them,
+ * so a reviewed frame shows the expression the applied take will. */
+export function takeReviewOffsets(pack,actor,cue,start,take,time){
+ const base=cue?.emotion||actor.inputs?.emotion||pack.inputs.emotion?.default;
+ return keyedExpressionOffsets(pack,base,[...(cue?.expressions||[]).filter(k=>k[0]<start),...take.frames.map(f=>[start+f.time,f.emotion])],start+time);
 }
 export function applyTake(project,shotId,actorId,take,start=0){
  const shot=project.shots.find(s=>s.id===shotId),scene=project.scenes[shot?.scene],actor=scene?.actors.find(a=>a.id===actorId),pack=scene?.packs[actor?.pack];

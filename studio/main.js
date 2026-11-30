@@ -16,6 +16,7 @@ import {mountBottleControls} from '../src/bottle-browser.js';
 import {createBehaviorTools} from './behavior-tools.js';
 import {mountScenePointers} from '../src/pointer-browser.js';
 import {createContactTools} from './contact-tools.js';
+import {renderJointDrivers} from './driver-tools.js';
 import {lightingConfig} from '../src/lighting.js';
 import './style.css';
 import {createSceneTools} from './scene-tools.js';
@@ -85,7 +86,8 @@ document.querySelector('#app').innerHTML=`
 <footer class="footer"><span id="status"></span><span id="motion-status"></span><span class="desktop-only">Posecraft · MIT</span></footer><div id="toast" class="toast hidden" role="status"></div>`;
 function toast(message){$('toast').textContent=message;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),5000);}
 function persist(){try{localStorage.setItem(key,JSON.stringify(store.document));if(projectFiles)projectFiles.changed();else $('saved').textContent='Recovery draft saved';}catch{toast('Storage full. Save project to keep your changes.');}}
-function transact(commands,message){try{store.transact(commands);persist();rebuild();if(message)toast(message);}catch(e){toast(e.message);}}
+// A rejected edit rebuilds too, so inputs show the document's value again instead of the refused one.
+function transact(commands,message){try{store.transact(commands);persist();rebuild();if(message)toast(message);}catch(e){try{rebuild();}catch{}toast(e.message);}}
 function channel(){return pack()?.spatial||['x','y'].includes(poseChannel)?poseChannel:'rotation';}
 function channelRange(){return editChannels[channel()]||rigJoint();}
 function baseValue(){return overrides[joint+'.'+channel()]??sampleClip({...pack().clips[clip],loop:false},previewTime)[joint+'.'+channel()]??(channel()==='rotation'?rigJoint().rotation:channel()==='opacity'?1:0);}
@@ -185,6 +187,7 @@ function drawInspector(){
   $('morph-apply').onclick=()=>transact([set([...shapePath,'target'],$('morph-target').value.trim())]);
   $('morph-frames-apply').onclick=()=>{try{const frames=JSON.parse($('morph-frames').value);transact([set([...shapePath,'frames'],frames)]);}catch(error){toast('Invalid intermediate frames JSON: '+error.message);}};
  }
+ renderJointDrivers($('inspector'),{pack:p,packId:a.pack,joint:j,transact,set,esc,reject:message=>{toast(message);rebuild();}});
  const depthParts=p.spatial?p.parts.filter(part=>part.joint===joint):[];
  if(depthParts.length){
   const part=depthParts.find(part=>part.id===depthPartId)||depthParts[0],host=part.spatial?.surfaceOf;
@@ -223,9 +226,10 @@ function drawInspector(){
  $('reset-look').onclick=()=>transact([set(['actors',index,'appearance'],{}),set(['actors',index,'inputs'],{...a.inputs,...(p.inputs.hair?{hair:'none'}:{})})]);
  }else if(inspector==='motion'){
  const r=p.reaction;
- $('inspector').innerHTML=`<div class="inspector-heading">Motion response<small>${esc(a.name)}</small></div>${r?`<label class="field">Strength <output>${r.strength.toFixed(2)}</output><input id="strength" type="range" min="0" max="2" step=".05" value="${r.strength}"></label><label class="field">Stiffness <output>${r.stiffness}</output><input id="stiffness" type="range" min="10" max="200" step="1" value="${r.stiffness}"></label><label class="field">Damping <output>${r.damping}</output><input id="damping" type="range" min="2" max="40" step="1" value="${r.damping}"></label><p class="note">Acceleration adds visible lean and lag. Stopping reverses the response, then it settles. This is a spring response; feet are not physically planted.</p>`:'<p class="note">This character has no motion response configured.</p>'}<div class="section-label">Scene dimensions</div><div class="two-col">${field('Width','scene-width',store.document.bounds.width,'type="number" min="100" max="4096"')}${field('Height','scene-height',store.document.bounds.height,'type="number" min="100" max="4096"')}</div><button id="test-motion" class="text-button">${icon('gesture')}Move and stop</button><p id="motion-readout" class="note"></p>`;
+ $('inspector').innerHTML=`<div class="inspector-heading">Motion response<small>${esc(a.name)}</small></div>${r?`<label class="field">Strength <output>${r.strength.toFixed(2)}</output><input id="strength" type="range" min="0" max="2" step=".05" value="${r.strength}"></label><label class="field">Stiffness <output>${r.stiffness}</output><input id="stiffness" type="range" min="10" max="200" step="1" value="${r.stiffness}"></label><label class="field">Damping <output>${r.damping}</output><input id="damping" type="range" min="2" max="40" step="1" value="${r.damping}"></label><p class="note">Acceleration adds visible lean and lag. Stopping reverses the response, then it settles. This is a spring response; feet are not physically planted.</p>`:'<p class="note">This character has no motion response configured.</p>'}${p.expressions?`<div class="section-label">Expressions</div><label class="field">Expression blend (s)<input id="expression-blend" type="number" min="0" max="5" step=".05" value="${p.expressionBlend??.25}"></label><p class="note">Seconds each change of emotion crossfades its posture offsets, in playback, Director episodes and previews. 0 switches at once.</p>`:''}<div class="section-label">Scene dimensions</div><div class="two-col">${field('Width','scene-width',store.document.bounds.width,'type="number" min="100" max="4096"')}${field('Height','scene-height',store.document.bounds.height,'type="number" min="100" max="4096"')}</div><button id="test-motion" class="text-button">${icon('gesture')}Move and stop</button><p id="motion-readout" class="note"></p>`;
  for(const prop of ['strength','stiffness','damping'])if($(prop))$(prop).onchange=e=>transact([set(['packs',a.pack,'reaction',prop],Number(e.target.value))]);
  for(const prop of ['width','height'])$('scene-'+prop).onchange=e=>transact([set(['bounds',prop],Number(e.target.value))]);
+ if($('expression-blend'))$('expression-blend').onchange=e=>{const value=e.target.value===''?NaN:Number(e.target.value);if(!(value>=0&&value<=5)){toast('Expression blend must be 0 to 5 seconds.');drawInspector();return;}transact([set(['packs',a.pack,'expressionBlend'],value)],'Expression blend changed.');};
  $('test-motion').onclick=shake;
  }else drawFeel();
 }
@@ -323,7 +327,7 @@ const sceneTools=createSceneTools({game:gameTools,getFrame:()=>frame(),actorBeha
 function drawSceneSidebar(){document.querySelector('.sidebar.left').classList.toggle('scene-mode',sidebarView==='scene');$('scene-workspace').classList.toggle('active',sidebarView==='scene');$('character-workspace').classList.toggle('active',sidebarView==='character');sceneTools.tree($('scene-tree'));}
 function selectSceneItem(s){controller?.clearPreview(selected);sceneSelection=s;selectedProp=null;sidebarView='scene';overrides={};if(s.kind==='actor'){selected=s.id;if(pack()&&!pack().clips[clip])clip=Object.keys(pack().clips)[0];if(pack()&&!pack().joints.some(j=>j.id===joint))joint=pack().joints[0].id;}drawHierarchy();drawInspector();drawTimeline();mount();}
 $('scene-workspace').onclick=()=>{const item=sceneSelection||(store.document.groups?.length?{kind:'group',id:store.document.groups[0].id}:actor()?{kind:'actor',id:actor().id}:null);if(item)selectSceneItem(item);else{sidebarView='scene';drawSceneSidebar();}};$('character-workspace').onclick=()=>{pendingPause=false;controller?.play();sceneSelection=null;sidebarView='character';drawHierarchy();drawInspector();drawTimeline();mount();};
-const animationGuides=createAnimationPreviewTools({stage:$('stage'),host:document.querySelector('.viewport'),getContext:()=>({available:!!actor()&&!sceneSelection&&!selectedProp&&tab==='timeline'&&inspector!=='surface',playing:playing&&!reduced(),document:store.document,actor:selected,clip,joint,time:previewTime,overrides,frame}),pause:()=>{playing=false;pendingPause=true;controller?.pause();updateTime();}});
+const animationGuides=createAnimationPreviewTools({stage:$('stage'),host:document.querySelector('.viewport'),getContext:()=>({available:!!actor()&&!sceneSelection&&!selectedProp&&tab==='timeline'&&inspector!=='surface',playing:playing&&!reduced(),document:store.document,actor:selected,clip,joint,time:previewTime,overrides,frame,expression:controller?.actors?.find?.(a=>a.actor.id===selected)?.expression}),pause:()=>{playing=false;pendingPause=true;controller?.pause();updateTime();}});
 const timelineTools=createTimelineTools({
  getContext:()=>actor()?({packId:actor().pack,clipId:clip,clip:pack().clips[clip],name:actor().name,retimeSummary:`This pack is used by ${store.document.actors.filter(a=>a.pack===actor().pack).length} character(s). Matching contact windows, fades and markers move together.`,canUndo:!!store.past.length,canRedo:!!store.future.length}):null,
  commit:next=>{store.transact([set(['packs',actor().pack,'clips',clip],next)]);overrides={};playing=false;persist();rebuild();},

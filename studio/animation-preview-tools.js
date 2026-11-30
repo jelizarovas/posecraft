@@ -31,14 +31,14 @@ export function createAnimationPreviewTools({stage,host,getContext,pause}) {
  function update(){
   const c=getContext();panel.hidden=!c?.available;
   if(!c?.available||c.playing||!onion&&!path){overlay.replaceChildren();invalidate();if(c?.playing)status.textContent='Pause to inspect pose guides.';return;}
-  const key=JSON.stringify([c.actor,c.clip,c.joint,c.time,c.overrides,onion,path,step]);if(c.document===cachedDocument&&key===lastKey)return;
+  const key=JSON.stringify([c.actor,c.clip,c.joint,c.time,c.overrides,c.expression,onion,path,step]);if(c.document===cachedDocument&&key===lastKey)return;
   cachedDocument=c.document;lastKey=key;overlay.replaceChildren();status.textContent='Updating pose guides…';
   void build(c,++generation);
  }
  async function build(c,token){
   try{
    await yieldTurn();if(token!==generation)return;
-   const preview=createAnimationPreview(c.document,c.frame(),{actor:c.actor,clip:c.clip,overrides:c.overrides,boundary:'clamp'});
+   const preview=createAnimationPreview(c.document,c.frame(),{actor:c.actor,clip:c.clip,overrides:c.overrides,boundary:'clamp',expression:c.expression});
    if(onion)for(const item of preview.onion(c.time,{step,count:1})){await yieldTurn();if(token!==generation)return;overlay.append(ghost(c.document,item.frame,c.actor,item.side,item.time));}
    if(path){const points=[];for(let first=0;first<30;first+=5){await yieldTurn();if(token!==generation)return;const segment=preview.path(c.joint,{start:first/30*preview.duration,end:(first+5)/30*preview.duration,samples:6});points.push(...(first?segment.slice(1):segment));}
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox',`0 0 ${c.document.bounds.width} ${c.document.bounds.height}`);svg.setAttribute('data-guide-path',c.joint);

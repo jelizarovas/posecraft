@@ -109,6 +109,10 @@ function validateStructure(doc) {
       check(['x', 'y', 'rotation', 'min', 'max', 'length'].every(k => finite(j[k])) && j.length >= 0 && j.min <= j.rotation && j.rotation <= j.max && j.min >= -180 && j.max <= 180, `${p}.joints.${j.id}`, 'Invalid rest transform or joint limits.');
       joints.add(j.id);
     }
+    // Driven joint offsets read existing joint channels through increasing [value,x,y] stops.
+    const driverIds=new Set(pack.joints.filter(record).map(j=>j.id));
+    for(const j of pack.joints)if(record(j)&&j.drivers!==undefined){const q=`${p}.joints.${j.id}.drivers`;check(Array.isArray(j.drivers)&&j.drivers.length<=8&&j.parent!==null,q,'Expected at most 8 drivers on a non-root joint.');
+      for(const d of Array.isArray(j.drivers)?j.drivers:[]){const [joint,property]=String(d?.channel).split('.');check(record(d)&&Object.keys(d).every(k=>k==='channel'||k==='stops')&&driverIds.has(joint)&&d.channel===joint+'.'+property&&(['rotation','x','y'].includes(property)||pack.spatial===true&&Object.hasOwn(spatialChannels,property))&&Array.isArray(d.stops)&&d.stops.length>=2&&d.stops.length<=64&&d.stops.every((s,i)=>Array.isArray(s)&&s.length===3&&s.every(v=>finite(v))&&(!i||s[0]>d.stops[i-1][0])),q,'Expected an existing channel and 2..64 [value, x, y] stops with increasing values.');}}
     if(pack.spatial!==undefined)check(typeof pack.spatial==='boolean',p+'.spatial','Expected boolean.');
     const partIds = new Set(),meshJoints=new Map(pack.joints.filter(record).map(j=>[j.id,j]));
     for (const part of pack.parts) {
@@ -220,6 +224,7 @@ function validateStructure(doc) {
       }
       for(const [name,pose] of Object.entries(profile.responses)){check(['brace','protect','curl'].includes(name)&&record(pose),`${p}.physics.responses`,'Unknown response pose.');for(const [key,value] of Object.entries(pose)){const j=pack.joints.find(j=>key===j.id+'.rotation');check(j&&finite(value,j.min,j.max),`${p}.physics.responses.${name}`,'Response rotations must obey joint limits.');}}
     }
+    if (pack.expressionBlend !== undefined) check(finite(pack.expressionBlend, 0, 5), `${p}.expressionBlend`, 'Expected 0..5 seconds.');
     for (const [emotion, pose] of Object.entries(pack.expressions || {})) {
       check(pack.inputs.emotion?.options?.includes(emotion) && record(pose), `${p}.expressions.${emotion}`, 'Expression needs an emotion input.');
       // Expressions are additive offsets. Spatial packs may also offset their

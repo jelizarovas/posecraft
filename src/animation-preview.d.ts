@@ -1,8 +1,9 @@
 import type {SceneDocument} from './schema.js';
 import type {Frame} from './scene.js';
+import type {ExpressionState} from './expression-blend.js';
 export const ANIMATION_PREVIEW_LIMITS:Readonly<{ghostsPerSide:3;pathPoints:61}>;
 export type PreviewBoundary='clamp'|'wrap';
-export interface AnimationPreviewOptions {actor:string;clip:string;overrides?:Record<string,number>;boundary?:PreviewBoundary}
+export interface AnimationPreviewOptions {actor:string;clip:string;overrides?:Record<string,number>;boundary?:PreviewBoundary;/** The actor's live expression crossfade state, so offsets match a paused controller mid-blend. */expression?:ExpressionState|null}
 export interface OnionFrame {time:number;side:'before'|'after';frame:Frame}
 export interface MotionPathPoint {time:number;x:number;y:number}
 export interface AnimationPreview {actor:string;clip:string;duration:number;boundary:PreviewBoundary;sample(time:number):Frame;onion(time:number,options?:{step?:number;count?:number}):OnionFrame[];path(joint:string,options?:{start?:number;end?:number;samples?:number}):MotionPathPoint[]}

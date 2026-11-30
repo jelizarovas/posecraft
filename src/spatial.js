@@ -1,6 +1,6 @@
 import {evaluateSkinnedMesh} from './skinned-mesh.js';
 import {hairShellPath} from './hair-shell.js';
-import {clamp} from './index.js';
+import {clamp,jointOffset} from './index.js';
 import {partDepthSplit} from './scene-depth.js';
 export const spatialChannels={opacity:{min:0,max:1},yaw:{min:-180,max:180},pitch:{min:-90,max:90},z:{min:-500,max:500},bend:{min:0,max:1}};
 export function poseDefaults(pack){return Object.fromEntries(pack.joints.flatMap(j=>[[j.id+'.rotation',j.rotation],[j.id+'.x',0],[j.id+'.y',0],...(pack.spatial?Object.keys(spatialChannels).map(k=>[j.id+'.'+k,k==='opacity'?1:0]):[])]));}
@@ -20,7 +20,7 @@ export function setWorldOrientation(pose,jointId,ancestors,target){
 export function spatialKinematics(pack,pose){
  const world={};
  for(const j of pack.joints){const p=world[j.parent]||{x:0,y:0,z:0,m:I},r=(pose[j.id+'.rotation']??j.rotation)*rad,y=(pose[j.id+'.yaw']||0)*rad,t=(pose[j.id+'.pitch']||0)*rad,c=Math.cos,s=Math.sin;
-  const m=mul(mul(mul(p.m,[c(r),-s(r),0,s(r),c(r),0,0,0,1]),[c(y),0,s(y),0,1,0,-s(y),0,c(y)]),[1,0,0,0,c(t),-s(t),0,s(t),c(t)]),offset=apply(p.m,j.x+(pose[j.id+'.x']||0),j.y+(pose[j.id+'.y']||0),0);
+  const m=mul(mul(mul(p.m,[c(r),-s(r),0,s(r),c(r),0,0,0,1]),[c(y),0,s(y),0,1,0,-s(y),0,c(y)]),[1,0,0,0,c(t),-s(t),0,s(t),c(t)]),[ox,oy]=jointOffset(j,pose,pack.joints),offset=apply(p.m,ox,oy,0);
   world[j.id]={x:p.x+offset.x,y:p.y+offset.y,z:p.z+offset.z,layerDepth:(p.layerDepth||0)+(pose[j.id+'.z']||0),m};
  }
  return world;
@@ -130,6 +130,8 @@ function limbFragments(pack,part,pose,world,view){
  }));
 }
 
+// A mask child of a split contour follows its last (high) fragment, so no
+// fragment of the host it is clipped to can paint over it.
 function attachSurfaces(pack,parts,fragments){
  const children=new Map(),attached=new Set(),byPart=new Map();
  for(const [id,fragment]of fragments)(byPart.get(fragment.partId)||byPart.set(fragment.partId,[]).get(fragment.partId)).push(id);
@@ -138,7 +140,7 @@ function attachSurfaces(pack,parts,fragments){
   if(!hostId||!parts.has(hostId)||hostId===part.id)continue;
   const host=pack.parts[parts.get(hostId).index],skin=host.spatial?.softLimb;
   if(host.spatial?.mesh){parts.get(part.id).visible&&=parts.get(hostId).visible;continue;}
-  const split=host.spatial?.depthSplit,kind=skin?(part.joint===skin.hand?'palm':part.joint===skin.elbow?'forearm':'upper'):split?'depth-low':null,hostFragment=kind?hostId+'--'+kind:hostId;
+  const split=host.spatial?.depthSplit,kind=skin?(part.joint===skin.hand?'palm':part.joint===skin.elbow?'forearm':'upper'):split?'depth-'+(part.spatial.surfaceOf?'low':'high'):null,hostFragment=kind?hostId+'--'+kind:hostId;
   if(!fragments.has(hostFragment))continue;
   const view=parts.get(part.id),hostView=parts.get(hostId);view.depth=hostView.depth;view.visible&&=hostView.visible;
   for(const id of byPart.get(part.id)||[]){const fragment=fragments.get(id),target=(skin||split)&&fragment.kind!=='part'?hostId+'--'+fragment.kind:hostFragment;fragment.depth=fragments.get(target).depth;fragment.visible&&=fragments.get(target).visible;(children.get(target)||children.set(target,[]).get(target)).push(id);attached.add(id);}
