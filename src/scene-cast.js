@@ -14,8 +14,9 @@ export function isCharacterActor(actor){
 export function sceneCharacters(doc){
  return (Array.isArray(doc?.actors)?doc.actors:[]).filter(isCharacterActor);
 }
-/** The actor Studio and tools select first: the first character, else the first actor. */
+/** The actor Studio and tools select first: the first character, else the first actor on the characters layer
+ * (an articulated prop such as the ship in a bottle), else the first actor. */
 export function primaryActor(doc){
  const actors=Array.isArray(doc?.actors)?doc.actors:[];
- return actors.find(isCharacterActor)||actors[0];
+ return actors.find(isCharacterActor)||actors.find(a=>!a.layer||a.layer==='characters')||actors[0];
 }

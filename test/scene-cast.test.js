@@ -31,7 +31,8 @@ test('an articulated prop on the characters layer is not a character', ()=>{
  const bottle=createBottle(),loveseat=createLoveseat();
  assert.equal(bottle.actors.find(a=>a.id==='ship').role,'prop');
  assert.deepEqual(ids(bottle),[],'the ship in the bottle is a prop');
- assert.equal(primaryActor(bottle).id,'setting','with no characters the first actor is selected');
+ assert.equal(primaryActor(bottle).id,'ship','with no characters the first actor on the characters layer is selected');
+ assert.equal(primaryActor({actors:[{id:'bg',layer:'background'},{id:'fg',layer:'foreground'}]}).id,'bg','else the first actor');
  assert.deepEqual(ids(loveseat),['lower','upper'],'the loveseat is carried, not a carrier');
 });
 
