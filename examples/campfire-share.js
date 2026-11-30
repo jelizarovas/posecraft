@@ -42,8 +42,9 @@ function bake(c,duration,spec){
   add('root.yaw',t,s.yaw);add('root.x',t,0);add('root.y',t,s.rootY||0);add('root.rotation',t,s.lean||0);add('root.pitch',t,0);
   for(const foot of ['leftFoot','rightFoot']){add(foot+'.y',t,0);add(foot+'.rotation',t,0);}
   for(const [name,side,hand,bend] of [['hold',c.sign,s.hold,-c.sign],['take',-c.sign,s.take,c.sign]]){const a=armPose({x:side*27,y:0},hand,bend);add(name+'-upper.rotation',t,a.upper);add(name+'-elbow.rotation',t,a.lower);add(name+'-hand.rotation',t,a.hand);add(name+'-upper.z',t,42*depth);}
-  const k=s.stick;add('skewer.opacity',t,1);add('skewer.x',t,k.base.x);add('skewer.y',t,k.base.y);add('skewer.rotation',t,k.rotation);add('skewer.bend',t,k.bend||0);add('skewer.z',t,43*depth);
-  const d=s.food;add('food.x',t,d.x);add('food.y',t,d.y);add('food.z',t,44*depth);add('food.rotation',t,d.rotation||0);add('food.bend',t,0);add('food.opacity',t,d.opacity??1,'step');add('toast.opacity',t,s.toast??.3);add('snack-flame.opacity',t,s.flame||0);add('snack-flame.rotation',t,s.flame?Math.sin(t*12)*12:0);
+  // A stick carried behind the back (`behind`) passes behind the head while the camper turns, never across its face.
+  const k=s.stick,back=s.behind?-1:1;add('skewer.opacity',t,1);add('skewer.x',t,k.base.x);add('skewer.y',t,k.base.y);add('skewer.rotation',t,k.rotation);add('skewer.bend',t,k.bend||0);add('skewer.z',t,43*depth*back);
+  const d=s.food;add('food.x',t,d.x);add('food.y',t,d.y);add('food.z',t,44*depth*back);add('food.rotation',t,d.rotation||0);add('food.bend',t,0);add('food.opacity',t,d.opacity??1,'step');add('toast.opacity',t,s.toast??.3);add('snack-flame.opacity',t,s.flame||0);add('snack-flame.rotation',t,s.flame?Math.sin(t*12)*12:0);
   add('head.rotation',t,s.roll||0);add('head.yaw',t,0);add('head.pitch',t,s.pitch||0);
   face(add,t,{blink:(t+c.i*1.1)%3.1<.12,...s.face});
  }
@@ -66,14 +67,14 @@ export function shareClips(c,fire){
  const st=c.stance,cook=(t,yaw=c.yaw0)=>cookingPose(t,c.i,c.x,c.scale,c.ground,yaw),L=(p,yaw=st.yaw)=>({x:(p.x-st.x)/(c.scale*Math.cos(yaw*rad)),y:(p.y-st.y)/c.scale});
  const meet=L(c.meet),C={x:-c.sign*34,y:16},rest={x:-c.sign*39,y:30},mouth={x:-c.sign*4,y:-10},park=cook(16),parked={hold:park.holding,stick:stickOf(park)},carry=carryPose(c.sign,c.length);
  // What the hold arm does while the take hand shares: roasting at the seat, or the upright carry beside the partner.
- const holding=yaw=>{if(c.front)return {hold:carry.hold,stick:carryStick(carry),food:carry.food,rest:carry.take};const r=cook(0,yaw);return {hold:r.holding,stick:stickOf(r),food:r.end,rest:r.hand};};
+ const holding=yaw=>{if(c.front)return {hold:carry.hold,stick:carryStick(carry),food:carry.food,rest:carry.take,behind:true};const r=cook(0,yaw);return {hold:r.holding,stick:stickOf(r),food:r.end,rest:r.hand};};
  const turnIn=(t,a,b)=>turnYaw(c.yaw0,st.yaw,ramp(t,a,b));
  // Withdraw, nod, take a fresh marshmallow from the bag onto the parked stick and go back to roasting (seat) or carrying (spot).
  const after=t=>{const yaw=c.front?turnYaw(st.yaw,c.yaw0,ramp(t,2.5,2.95)):turnYaw(st.yaw,c.yaw0,ramp(t,.6,1.3)),nod=-5*Math.sin(Math.PI*ramp(t,.4,1));
   if(t<1)return {yaw,...parked,take:mix(meet,rest,ramp(t,0,.6)),food:{...rest,opacity:0},pitch:nod,toast:0};
   if(t<2.4){const p=cook(20+1.5*Math.min(1,(t-1)/1.4));return {yaw,...parked,take:p.hand,food:{...p.food,opacity:20+1.5*Math.min(1,(t-1)/1.4)>=20.7?1:0},toast:0};}
   if(!c.front){const p=cook(21.5+1.5*Math.min(1,(t-2.4)/1),c.yaw0);return {yaw:c.yaw0,hold:p.holding,stick:stickOf(p),take:p.hand,food:p.end,toast:0};}
-  const u=ramp(t,2.4,3);return {yaw,hold:mix(park.holding,carry.hold,u),stick:blendStick(parked.stick,carryStick(carry),u),take:mix(rest,carry.take,u),food:mix(park.end,carry.food,u),toast:0};};
+  const u=ramp(t,2.4,3);return {yaw,hold:mix(park.holding,carry.hold,u),stick:blendStick(parked.stick,carryStick(carry),u),take:mix(rest,carry.take,u),food:mix(park.end,carry.food,u),toast:0,behind:true};};
  const flame=fire.y-22,throwFrom={x:-c.sign*22,y:36};
  const clips={
   // Lower the stick, slide the marshmallow off into the take hand and hold it ready; at the last frame the
@@ -87,12 +88,12 @@ export function shareClips(c,fire){
   // moment closes cleanly), a questioning head tilt and a nudge of the head toward the partner, ending on the meeting point.
   'share-wait':bake(c,6,t=>{const nudge=Math.sin(Math.PI*ramp(t,3.6,4.6)),p={x:meet.x,y:meet.y-.8*Math.sin(t*1.7)*(1-ramp(t,5.4,6))};return {yaw:st.yaw,...parked,take:p,food:{...p,opacity:0},pitch:-3+3*nudge,roll:-6*Math.sin(Math.PI*ramp(t,1.6,2.8))*(c.dir)+4*nudge*c.dir,toast:0,face:{smile:t<1.4||t>4}};}),
   // Notice, turn and reach the open take hand to the meeting point; the hold arm keeps roasting or carrying.
-  'share-take':bake(c,1,t=>{const yaw=turnIn(t,0,.45),h=holding(yaw),u=ramp(t,.25,1),p=mix(h.rest,meet,u);p.y-=Math.sin(Math.PI*u)*4;return {yaw,hold:h.hold,stick:h.stick,take:p,food:h.food,face:{notice:Math.sin(Math.PI*Math.min(1,t/.7)),smile:t>.35}};}),
+  'share-take':bake(c,1,t=>{const yaw=turnIn(t,0,.45),h=holding(yaw),u=ramp(t,.25,1),p=mix(h.rest,meet,u);p.y-=Math.sin(Math.PI*u)*4;return {yaw,hold:h.hold,stick:h.stick,behind:h.behind,take:p,food:h.food,face:{notice:Math.sin(Math.PI*Math.min(1,t/.7)),smile:t>.35}};}),
   // Bring the snack to the mouth (the object follows the hand; the graph hides it as the bite lands).
-  'share-bite':bake(c,.9,t=>{const h=holding(st.yaw),u=ramp(t,0,.9),p=mix(meet,mouth,u);p.x+=-c.sign*6*Math.sin(Math.PI*u);return {yaw:st.yaw,hold:h.hold,stick:h.stick,take:p,food:h.food,pitch:-4*u,face:{oh:u>.75}};}),
+  'share-bite':bake(c,.9,t=>{const h=holding(st.yaw),u=ramp(t,0,.9),p=mix(meet,mouth,u);p.x+=-c.sign*6*Math.sin(Math.PI*u);return {yaw:st.yaw,hold:h.hold,stick:h.stick,behind:h.behind,take:p,food:h.food,pitch:-4*u,face:{oh:u>.75}};}),
   // Chew, nod thanks to the partner and settle back (seat: roasting; spot: carrying, facing the fire again).
   'share-chew':bake(c,2.6,t=>{const yaw=c.front?turnYaw(st.yaw,c.yaw0,ramp(t,2,2.45)):turnYaw(st.yaw,c.yaw0,ramp(t,1.8,2.6)),h=holding(yaw),chew=t<1.7?(Math.sin(t*21)+1)/2:null;
-   return {yaw,hold:h.hold,stick:h.stick,take:mix(mouth,h.rest,ramp(t,.3,1.2)),food:h.food,pitch:-6*Math.sin(Math.PI*ramp(t,1.6,2.2)),roll:Math.sin(t*3)*1.2,face:{chew,cheeks:.3}};}),
+   return {yaw,hold:h.hold,stick:h.stick,behind:h.behind,take:mix(mouth,h.rest,ramp(t,.3,1.2)),food:h.food,pitch:-6*Math.sin(Math.PI*ramp(t,1.6,2.2)),roll:Math.sin(t*3)*1.2,face:{chew,cheeks:.3}};}),
   'share-release':bake(c,3.4,t=>({...after(t),face:{smile:true}})),
   // Disappointment, then an underhand lob into the fire from the take side (below the chin), then reload.
   'share-toss':bake(c,5,t=>{
@@ -178,7 +179,8 @@ export function withCampfireSharing(scene){
  g.states.warm.actions.push({type:'timer',id:'share-clock',event:'share-beat',after:{min:30,max:50},keep:true});
  Object.assign(g.states,{
   'share-pick':{actions:[{type:'reserve',id:'share',roles:['giver'],pool:[...members],where:free,order:'random',onSuccess:'share-giver',onFailure:'share-none'}]},
-  'share-prep':{actions:[set('sharing',1),{type:'broadcast',event:'share-give',target:[role('giver')]}]},
+  // A share starts: the next unprompted one comes 45-90 s later.
+  'share-prep':{actions:[set('sharing',1),{type:'broadcast',event:'share-give',target:[role('giver')]},{type:'timer',id:'share-clock',event:'share-beat',after:{min:45,max:90}}]},
   // The giver holds its snack ready: from here the snack is the shared object in the giver's take hand.
   'share-carry':{actions:[object({type:'enable',enabled:true}),object({type:'attach',actor:role('giver'),joint:'take-hand',maxDistance:2000})]},
   'share-offer':{actions:[{type:'broadcast',event:'share-offered',target:[role('receiver')],where:{variable:'shareAttend',op:'gte',value:1},delay:{min:.7,max:1.4}},{type:'timer',id:'give-up',event:'share-ignored',after:{min:6,max:6}},{type:'timer',id:'help-check',event:'share-help-check',after:{min:2.4,max:2.4}}]},
@@ -218,13 +220,25 @@ export function withCampfireSharing(scene){
  g.handlers.push(
   // Host requests and the share clock choose how the offer is received: noticed only by an attentive receiver
   // (1), always (2), and whether a friend may (2), must (1) or never (0) call out. Ignored while a share runs.
-  ...[['share-beat',1,2],['share',2,0],['share-missed',0,0],['share-help',0,1]].map(([event,attend,help])=>({event,when:idle,actions:[set('shareAttend',attend),set('shareHelp',help),...(event==='share-beat'?[{type:'timer',id:'share-clock',event:'share-beat',after:{min:45,max:90}}]:[])]})),
-  // The receiver is the giver's neighbour on the same side of the fire.
-  ...campers.filter(c=>c.partner).map(c=>({event:'share-giver',when:{role:'giver',op:'eq',value:c.id},actions:[{type:'reserve',id:'share-to',roles:['receiver'],pool:[c.partner.id],where:[{variable:'cooking',op:'eq',value:false},{input:'busy',op:'eq',value:false}],onSuccess:'share-ready',onFailure:'share-none'}]})),
+  // A clock beat that does not start a share (the fire is out, a conversation holds the scene, nobody is free)
+  // tries again in 8-14 s; a share that starts sets the long interval (share-prep).
+  ...[['share-beat',1,2],['share',2,0],['share-missed',0,0],['share-help',0,1]].map(([event,attend,help])=>({event,when:idle,actions:[set('shareAttend',attend),set('shareHelp',help),...(event==='share-beat'?[{type:'timer',id:'share-clock',event:'share-beat',after:{min:8,max:14}}]:[])]})),
+  // The receiver is the giver's neighbour on the same side of the fire. When that neighbour is busy, the other
+  // pair gets one chance (a random free giver there, then its neighbour) before the share is given up.
+  ...campers.filter(c=>c.partner).flatMap(c=>{const giver={role:'giver',op:'eq',value:c.id},other=campers.filter(o=>o.partner&&o.dir!==c.dir).map(o=>o.id),receiver=onFailure=>({type:'reserve',id:'share-to',roles:['receiver'],pool:[c.partner.id],where:[{variable:'cooking',op:'eq',value:false},{input:'busy',op:'eq',value:false}],onSuccess:'share-ready',onFailure});
+   return [{event:'share-giver',when:giver,actions:[receiver(other.length?'share-retry':'share-none')]},{event:'share-other',when:giver,actions:[receiver('share-none')]},
+    ...(other.length?[{event:'share-retry',when:giver,actions:[{type:'reserve',id:'share',roles:['giver'],pool:other,where:free,order:'random',onSuccess:'share-other',onFailure:'share-none'}]}]:[])];}),
   {event:'actor.action.completed',match:{id:'chew'},actions:[{type:'release',id:'share-to'}]});
  g.handlers.find(h=>h.event==='meteor')?.actions.push({type:'broadcast',event:'meteor-glance',target:'all',where:{variable:'focus',op:'eq',value:5},delay:{min:1,max:1},stagger:{min:.15,max:.3}});
  scene.requiredFeatures=[...new Set([...(scene.requiredFeatures||[]),'scene-objects','contacts','contact-targets','graph-contacts','graph-commands','graph-roles','graph-broadcast','graph-timers','graph-conditions'])];return scene;
 }
+// Scene-graph states of an authored share, by the phase names the legacy ensemble reported.
+const SHARE_PHASES={'share-pick':'prepare','share-prep':'prepare','share-carry':'carry','share-offer':'offer','share-call':'offer','share-wait':'offer','share-noticed':'notice','share-reach':'handoff','share-hold':'handoff','share-pass':'handoff','share-done':'eat','share-fail':'toss','share-end':'return','share-abort':'cancelled'};
+/** One share view for hosts and galleries: the legacy ensemble's `frame.ensemble.share`, or for authored shares
+ * the scene-graph state and roles, the snack object's owner and the receiver's reach contact. Null when no share runs. */
+export function shareView(frame){const legacy=frame.ensemble?.share;if(legacy?.phase)return legacy;const roles=frame.behavior?.roles||{};if(!roles.giver||!roles.receiver)return null;
+ const snack=frame.objects?.find(o=>o.id==='snack'),reach=frame.contacts?.find(c=>c.id==='share-reach-'+roles.receiver);
+ return {phase:SHARE_PHASES[frame.behavior.state]||'return',giver:roles.giver,receiver:roles.receiver,owner:snack?.visible&&snack.owner?.actor||null,observer:roles.caller||null,giverHand:'take',receiverHand:'take',contact:reach?.active?reach.error:null};}
 /** Explicit migration for campfires whose conversations, dozing and meteors already run on graphs: sharing
  * moves from the ensemble into clips, recipes, contacts, a snack object and graph states. */
 export function convertCampfireSharing(document){

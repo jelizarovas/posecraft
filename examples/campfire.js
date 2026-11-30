@@ -1,7 +1,7 @@
 import ona from './characters/ona.json' with {type:'json'};
 import {addSpatialRig} from './spatial-rigs.js';
 import {withCampfireSharing} from './campfire-share.js';
-export {convertCampfireSharing} from './campfire-share.js';
+export {convertCampfireSharing,shareView} from './campfire-share.js';
 const joint=(id,parent,x=0,y=0)=>({id,parent,x,y,rotation:0,min:-180,max:180,length:0});
 const path=(id,joint,d,fill,extra={})=>({id,joint,d,fill,...extra});
 const ellipse=(x,y,rx,ry)=>`M${x-rx} ${y}a${rx} ${ry} 0 1 0 ${2*rx} 0a${rx} ${ry} 0 1 0 ${-2*rx} 0`;

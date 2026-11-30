@@ -137,3 +137,14 @@ test('under reduced motion one share request settles every pair to the held hand
  }
  assert.deepEqual([...pairs].sort(),['camper-0>camper-2','camper-1>camper-3','camper-2>camper-0','camper-3>camper-1']);
 });
+
+test('dousing while a front-row giver holds the snack out turns it back to the fire before it walks home; the caller role is cleared',()=>{
+ const d=createCampfire();d.behaviorGraph.seed=1;const c=new SceneController(d);try{c.triggerEnsemble('share');until(c,c=>state(c)==='share-offer'||state(c)==='share-wait');const walker=roles(c).giver;
+  const yaw=()=>c.frame().actors.find(a=>a.id===walker).pose['root.yaw'];assert.ok(Math.abs(yaw())<90,'offering three-quarters to the camera: '+yaw());
+  c.dispatch('extinguish-fire');const at=c.time;let walked=0;
+  until(c,c=>{const f=c.frame().actors.find(a=>a.id===walker);if(f.state==='walk'){walked++;if(c.time-at>.35)assert.ok(Math.abs(f.pose['root.yaw'])>=125,'walks home facing the fire, not backlit: '+f.pose['root.yaw'].toFixed(1)+' at +'+(c.time-at).toFixed(2));}return walked>0&&f.state!=='walk';},12);
+  assert.equal(roles(c).caller,null);
+ }finally{c.dispose();}
+});
+
+test('converting an already converted campfire changes nothing',()=>{const d=createCampfire();assert.equal(convertCampfireSharing(d),d);assert.equal(d.revision,0);});

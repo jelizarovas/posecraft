@@ -67,7 +67,7 @@ function meteor(){return beat('meteor',{setup:c=>{c.triggerEnsemble('meteor');re
 function meteorChat(){let wait=null;return beat('chat+meteor',{setup:c=>{if(wait===null){c.triggerEnsemble('conversation');wait=c.time;}if(!chatting(c)||c.time<wait+2.5)return undefined;c.triggerEnsemble('meteor');return c.time;},lead:1,every:.25,count:28});}
 // Sharing. Works on both the legacy ensemble share (frame.ensemble.share) and the graph share (giver/receiver
 // roles, scene-graph state, the snack object and the share-reach contact), so one checkout's sheet compares with another's.
-const shareOf=(c,f)=>{const s=f.ensemble?.share;if(s?.phase)return {phase:s.phase,giver:s.giver,receiver:s.receiver,owner:s.owner,contact:s.contact};const r=c.graph?.roles||{};if(!r.giver&&!/^share/.test(f.behavior?.state||''))return null;const snack=f.objects?.find(o=>o.id==='snack'),reach=f.contacts?.find(v=>v.id==='share-reach');return {phase:(f.behavior?.state||'').replace(/^share-/,''),giver:r.giver,receiver:r.receiver,owner:snack?.enabled&&snack.owner?.actor||'',contact:reach?.active?reach.error:null};};
+const shareOf=(c,f)=>{const s=f.ensemble?.share;if(s?.phase)return {phase:s.phase,giver:s.giver,receiver:s.receiver,owner:s.owner,contact:s.contact};const r=c.graph?.roles||{};if(!r.giver&&!/^share/.test(f.behavior?.state||''))return null;const snack=f.objects?.find(o=>o.id==='snack'),reach=f.contacts?.find(v=>v.id==='share-reach-'+r.receiver);return {phase:(f.behavior?.state||'').replace(/^share-/,''),giver:r.giver,receiver:r.receiver,owner:snack?.enabled&&snack.owner?.actor||'',contact:reach?.active?reach.error:null};};
 const shareNote=(c,f)=>{const s=shareOf(c,f);if(!s)return 'no share';const act=id=>{const a=f.actors.find(v=>v.id===id);return (a?.activity||a?.state||'').replace(/-camper-\d$/,'');};return `${s.phase} · ${s.giver?.slice(-1)}→${s.receiver?.slice(-1)} · owner ${s.owner?.slice(-1)||'-'}${s.contact!=null?' · gap '+(+s.contact).toFixed(1):''} · g:${act(s.giver)} r:${act(s.receiver)}`;};
 function share(kind,{every=.4,count=32,interrupt,reduced=false,startWhen,seed}={}){
  const d=createCampfire();if(seed!==undefined&&d.behaviorGraph.roles.giver)d.behaviorGraph.seed=seed;const c=new SceneController(d,{reducedMotion:reduced}),frames=[],push=(f,tag)=>frames.push({time:f.time,caption:`${kind}${tag?' '+tag:''} ${f.time.toFixed(2)} s · ${shareNote(c,f)}`,svg:renderSVG(d,f)});
@@ -83,6 +83,8 @@ const shareSheets={share:()=>share('share'),'share-missed':()=>share('share-miss
  // Mid-share interruptions: a meteor while the snack is offered, and dousing the fire while the giver walks.
  'share-meteor':()=>share('share',{every:.25,interrupt:{when:s=>/offer|take|handoff/.test(s.phase),run:c=>c.triggerEnsemble('meteor')}}),
  'share-douse':()=>share('share',{every:.25,seed:1,interrupt:{when:(s,f)=>/carry|approach|offer/.test(s.phase)&&f.time>3.6,run:c=>c.dispatch('extinguish-fire')}}),
+ // Dousing while a front-row giver holds the snack out (turned 55° to its partner): it turns back to the fire, then walks home.
+ 'share-douse-offer':()=>share('share',{every:.2,seed:1,interrupt:{when:s=>/offer|wait/.test(s.phase),run:c=>c.dispatch('extinguish-fire')}}),
  // The give-up and the lob, finely sampled from the moment the offer is given up (legacy: disappointed).
  'share-toss':()=>share('share-missed',{every:.15,count:24,startWhen:s=>/fail|disappointed|toss/.test(s.phase)}),
  // The other pairings (graph seeds that pick them): a front-row giver walking the gift over, and the right-hand pair both ways.
