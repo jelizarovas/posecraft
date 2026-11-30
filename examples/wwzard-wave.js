@@ -2,7 +2,8 @@
 // stays tucked. All three contours are saved as editable path morphs.
 export const foldedWaveWrist = [150, 231];
 const folded = foldedWaveWrist;
-const waved = [162, 227];
+export const wavedWaveWrist = [162, 227];
+const waved = wavedWaveWrist;
 const palm = 'M266 316Q261 310 265 303L274 299Q283 297 288 304L291 312L288 321L282 328Q275 332 270 325Q267 321 266 316Z';
 const thumb = 'M266 308Q258 297 255 302L258 310L266 321L272 320L271 315Z';
 // These contours retain the source paths' command topology. The third curve

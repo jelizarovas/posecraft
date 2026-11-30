@@ -1,6 +1,6 @@
 import {interpolate, sampleClip} from '@posecraft/runtime/animation';
 import {createWwzardIllustration} from './wwzard-illustration.js';
-import {foldedWaveWrist, nearSleeve} from './wwzard-wave.js';
+import {foldedWaveWrist, nearSleeve, wavedWaveWrist} from './wwzard-wave.js';
 
 // Wwwzard as a cast member for shared scenes and Director episodes. He keeps
 // his desk, keyboard and laptop as one seated unit: there are no legs to
@@ -77,7 +77,8 @@ function segment(source, from, to, at) {
   for (const [channel, values] of Object.entries(source.tracks)) {
     if (!nearArm.test(channel)) continue;
     const inner = values.filter(([time]) => time > from + 1e-6 && time < to - 1e-6);
-    tracks[channel] = [[at, interpolate(values, from)], ...inner.map(([time, value, easing]) => [at + time - from, value, ...(easing ? [easing] : [])]), [at + to - from, interpolate(values, to)]];
+    const easing = values.filter(([time]) => time <= from + 1e-6).at(-1)?.[2];
+    tracks[channel] = [[at, interpolate(values, from), ...(easing ? [easing] : [])], ...inner.map(([time, value, easing]) => [at + time - from, value, ...(easing ? [easing] : [])]), [at + to - from, interpolate(values, to)]];
   }
   return tracks;
 }
@@ -106,10 +107,11 @@ function raisedHold(greet, from, to, swings = [[0, 0], [1, 0]]) {
   tracks['leftHand.y'] = at().map(([time, s]) => [time, base['leftHand.y'] - 3 * s]);
   return tracks;
 }
-// Raise (greet 0–0.78 s), hold from `up` to `down`, lower (greet 1.56–2.2 s).
+// Raise (greet 0–0.78 s), hold from `up` to `down`, lower (greet 1.65–2.2 s,
+// which starts from the folded 0.6 contour the hold ends on).
 function raiseHoldLower(greet, duration, down, swings, accents) {
-  const up = .78, lowered = down + .64;
-  const arm = join(segment(greet, 0, .78, 0), raisedHold(greet, up + .02, down - .02, swings), segment(greet, 1.56, 2.2, down), Object.fromEntries(Object.keys(greet.tracks).filter(c => nearArm.test(c)).map(c => [c, [[duration, interpolate(greet.tracks[c], 0)]]])));
+  const up = .78, lowered = down + .55;
+  const arm = join(segment(greet, 0, .78, 0), raisedHold(greet, up + .02, down, swings), segment(greet, 1.65, 2.2, down), Object.fromEntries(Object.keys(greet.tracks).filter(c => nearArm.test(c)).map(c => [c, [[duration, interpolate(greet.tracks[c], 0)]]])));
   if (lowered > duration) throw new Error('Clip too short for its lower');
   return loop(duration, {...arm, ...accents(up, down)});
 }
@@ -307,25 +309,48 @@ export function createWwzardCastPack() {
     const layer = hero.parts.find(part => part.id === id).spatial.morph.layers.find(item => item.channel === 'waveNear.bend');
     layer.frames = [{value: .3, target: nearSleeve(mid, id.endsWith('shadow'))}, ...layer.frames.filter(frame => frame.value !== .3)];
   }
+  // The sleeve's wrist moves piecewise-linearly with waveNear.bend through its
+  // frames: rest (0), halfway (0.3), folded (0.6) and waved (1). The lit
+  // forearm and the hand use this same wrist (greet's lower used to move the
+  // hand ahead of a lingering bend).
+  const wristAt = bend => bend <= .6 ? restWrist.map((value, i) => value + (foldedWaveWrist[i] - value) * bend / .6)
+    : foldedWaveWrist.map((value, i) => value + (wavedWaveWrist[i] - value) * (bend - .6) / .4);
   // Raised in front of the chest, the sleeve shares the robe's magenta and its
   // interpolated forearm thins out, so the hand reads as floating. A lit
-  // forearm facet runs from the tucked elbow to the wrist. Its morph frames put
-  // the wrist where greet places the hand at bend 0.3, 0.6 and 1, so the facet
-  // meets the palm through the raise and any blend. Opacity follows
-  // waveNear.bend (full at 0.12); at the keys it is invisible.
+  // forearm facet runs from the tucked elbow to the same wrist. Opacity follows
+  // waveNear.bend, full from 0.12; at the keys it is invisible.
   const sleeveIndex = hero.parts.findIndex(part => part.id === 'left-sleeve'), sleeve = hero.parts[sleeveIndex];
-  const handAt = bend => [275 + (bend <= .6 ? -8 + (bend - .04) / .56 * -122 : -130 + (bend - .6) / .4 * 12), 317 + (bend <= .6 ? -6 + (bend - .04) / .56 * -87 : -93 + (bend - .6) / .4 * -4)];
   const forearm = ([wx, wy]) => {
     const [ex, ey] = [192, 292], length = Math.hypot(wx - ex, wy - ey) || 1, [ux, uy] = [(wx - ex) / length, (wy - ey) / length], [px, py] = [-uy, ux];
     const [tx, ty] = [wx - ux * 3, wy - uy * 3], point = (x, y) => `${round(x)} ${round(y)}`;
     return `M${point(ex + px * 12, ey + py * 12)}L${point(tx + px * 8, ty + py * 8)}L${point(tx - px * 8, ty - py * 8)}L${point(ex - px * 12, ey - py * 12)}Z`;
   };
-  hero.parts.splice(sleeveIndex + 1, 0, {id: 'left-forearm-lit', joint: sleeve.joint, transform: sleeve.transform, d: forearm(handAt(.04)), fill: '#b0408c',
+  hero.parts.splice(sleeveIndex + 1, 0, {id: 'left-forearm-lit', joint: sleeve.joint, transform: sleeve.transform, d: forearm(wristAt(0)), fill: '#b0408c',
     gradient: {...structuredClone(sleeve.gradient), stops: [[0, '#7a2d6d'], [1, '#c957a2']]}, opacityChannel: 'waveNear.opacity',
-    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, morph: {channel: 'waveNear.bend', frames: [{value: .3, target: forearm(handAt(.3))}, {value: .6, target: forearm(handAt(.6))}], target: forearm(handAt(1))}}});
+    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, morph: {channel: 'waveNear.bend', frames: [{value: .3, target: forearm(wristAt(.3))}, {value: .6, target: forearm(wristAt(.6))}], target: forearm(wristAt(1))}}});
+  // The palm, thumb and fingers travel with the same wave frames instead of
+  // through leftHand.x/y. Above 0.6 the wrist barely moves while the bend
+  // still changes a lot, so a hand keyed separately would leave the sleeve in
+  // any linear state blend; morph frames interpolate identically for all four.
+  const number = /[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g, pair = /([-+]?(?:\d*\.\d+|\d+\.?\d*))\s+([-+]?(?:\d*\.\d+|\d+\.?\d*))/g;
+  const shift = (d, [dx, dy]) => d.replace(pair, (_, x, y) => `${round(+x + dx)} ${round(+y + dy)}`);
+  const mix = (from, to, t) => { const target = to.match(number).map(Number); let i = 0; return from.replace(number, value => String(round(+value + (target[i++] - value) * t))); };
+  const offset = bend => wristAt(bend).map((value, i) => value - restWrist[i]);
+  for (const id of ['left-hand', 'left-thumb', 'wave-fingers']) {
+    const part = hero.parts.find(item => item.id === id), morph = part.spatial.morph;
+    const layer = morph.channel === 'waveNear.bend' ? morph : morph.layers.find(item => item.channel === 'waveNear.bend');
+    const open = layer.frames.find(frame => frame.value === .6).target;
+    layer.frames = [{value: .3, target: shift(mix(part.d, open, .5), offset(.3))}, {value: .6, target: shift(open, offset(.6))}];
+    layer.target = shift(layer.target, offset(1));
+  }
   for (const clip of Object.values(clips)) {
     const bend = clip.tracks['waveNear.bend'];
-    clip.tracks['waveNear.opacity'] = bend ? bend.map(([time, value, easing]) => [time, round(Math.min(1, value / .12)), ...(easing ? [easing] : [])]) : [[0, 0], [clip.duration, 0]];
+    if (!bend?.some(([, value]) => value > 0)) { clip.tracks['waveNear.opacity'] = [[0, 0], [clip.duration, 0]]; continue; }
+    // The wave frames place the hand; its joint stays at the keyboard wrist.
+    for (const channel of ['leftHand.x', 'leftHand.y', 'leftHand.rotation']) clip.tracks[channel] = [[0, 0]];
+    // Opacity is sampled from the eased bend so it reaches 1 where bend crosses 0.12.
+    const steps = Math.ceil(clip.duration * 30);
+    clip.tracks['waveNear.opacity'] = Array.from({length: steps + 1}, (_, i) => { const time = round(clip.duration * i / steps); return [time, round(Math.min(1, interpolate(bend, time) / .12)), 'linear']; });
   }
   const actionStates = [...actions, 'celebrate'];
   const transition = (to, input, equals, duration) => ({to, duration, when: {input, equals}});

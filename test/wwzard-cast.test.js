@@ -145,3 +145,47 @@ test('settling from an action into a non-neutral emotion is continuous', () => {
   // the captured pose, so no channel jumps (hand travel peaks near 3 units/tick).
   assert.ok(largest < 4, `largest per-tick change ${largest.toFixed(2)}`);
 });
+
+test('the near hand stays on its sleeve and lit forearm through raise, hold, lower and blends', async () => {
+  const {morphPath, poseDefaults} = await import('../src/spatial.js');
+  const {interpolate} = await import('@posecraft/runtime/animation');
+  const pack = createDemo('expression-ensemble').packs.wwzard, part = id => pack.parts.find(p => p.id === id);
+  const sleeve = part('left-sleeve'), lit = part('left-forearm-lit'), palm = part('left-hand');
+  const numbers = d => d.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g).map(Number);
+  const contour = (p, pose) => numbers(morphPath(p, pose[p.spatial.morph.channel], pose));
+  // Where each piece is drawn, in the near arm's pack space (joint offsets included).
+  const hand = pose => { const n = contour(palm, pose); return [n[0] + pose['leftHand.x'], n[1] + pose['leftHand.y']]; };
+  const sleeveWrist = pose => { const n = contour(sleeve, pose); return [(n[14] + n[16]) / 2, (n[15] + n[17]) / 2]; };
+  const litWrist = pose => { const n = contour(lit, pose); return [(n[2] + n[4]) / 2, (n[3] + n[5]) / 2]; };
+  // The designed wrist-to-palm offsets at the frames; between frames every
+  // piece interpolates linearly, so the offset does too.
+  const neutral = poseDefaults(pack), frames = [0, .3, .6, 1];
+  const design = measure => frames.map(bend => { const pose = {...neutral, 'waveNear.bend': bend}, w = measure(pose), h = hand(pose); return [w[0] - h[0], w[1] - h[1]]; });
+  const sleeveDesign = design(sleeveWrist), litDesign = design(litWrist);
+  const expected = (table, bend) => [0, 1].map(i => interpolate(frames.map((f, k) => [f, table[k][i]]), Math.max(0, Math.min(1, bend)), 'linear'));
+  const worst = {sleeve: [0, ''], lit: [0, '']};
+  const check = (pose, label) => {
+    const h = hand(pose), bend = pose['waveNear.bend'];
+    for (const [key, measure, table] of [['sleeve', sleeveWrist, sleeveDesign], ['lit', litWrist, litDesign]]) {
+      if (key === 'lit' && (pose['waveNear.opacity'] ?? 0) < .2) continue;
+      const w = measure(pose), e = expected(table, bend), gap = Math.hypot(w[0] - h[0] - e[0], w[1] - h[1] - e[1]);
+      if (gap > worst[key][0]) worst[key] = [gap, label];
+    }
+  };
+  // Every clip that raises the near hand, sampled at 60 Hz.
+  for (const id of ['greet', 'feel-wink', 'feel-excited', 'celebrate']) {
+    const duration = pack.clips[id].duration;
+    for (let t = 0; t <= duration + 1e-9; t += 1 / 60) {
+      const c = new SceneController(createDemo('expression-ensemble')); c.previewClip('wwzard', id, t);
+      check(wizard(c).pose, `${id}@${t.toFixed(2)}`);
+    }
+  }
+  // State blends out of and into raised poses, including out of a swing.
+  for (const [setup, input, value] of [[['emotion', 'excited', 1.4], 'emotion', 'neutral'], [['emotion', 'excited', 2.6], 'emotion', 'happy'], [['emotion', 'wink', 1.2], 'emotion', 'focused'], [['action', 'greet', .9], 'action', 'feel'], [['action', 'greet', 1.75], 'action', 'feel'], [['action', 'celebrate', 1.2], 'action', 'feel'], [['emotion', 'neutral', .5], 'emotion', 'excited']]) {
+    const c = new SceneController(createDemo('expression-ensemble'));
+    c.setInput('wwzard', setup[0], setup[1]); advance(c, setup[2]); c.setInput('wwzard', input, value);
+    for (let i = 0; i < 40; i++) { advance(c, 1 / 60); check(wizard(c).pose, `${setup[1]}->${value}+${i}`); }
+  }
+  assert.ok(worst.sleeve[0] <= 4, `sleeve wrist gap ${worst.sleeve[0].toFixed(2)} at ${worst.sleeve[1]}`);
+  assert.ok(worst.lit[0] <= 4, `lit forearm gap ${worst.lit[0].toFixed(2)} at ${worst.lit[1]}`);
+});
