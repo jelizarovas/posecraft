@@ -51,7 +51,7 @@ Art: review full movements at embed size and quarter speed with contact sheets. 
 
 ## Progress and deferred review follow-ups
 
-Merged: sprite-puppet entry with packed budgeted atlases (71c9736), C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) merged after three reviews; the orchestrator fixed the last review's findings (contact `from` in saves, control bytes in game-state.js, frozen-clock sensors, restore start latch, cooldown validation) and changed overlapping reservations to fail with `role-held`.
+Merged: Fire-1 campfire fire/cooking on graphs (d051b27), sprite-puppet entry with packed budgeted atlases (71c9736), C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) merged after three reviews; the orchestrator fixed the last review's findings (contact `from` in saves, control bytes in game-state.js, frozen-clock sensors, restore start latch, cooldown validation) and changed overlapping reservations to fail with `role-held`.
 
 Follow-ups for the final wave:
 - Package consumer isolation check should also walk `dynamicImports`; add per-entry incremental gzip limits (C1 review).
@@ -61,3 +61,6 @@ Follow-ups for the final wave:
 - Studio/gallery: the package kernel/locomotion/state entries now load lazily, but src/scene.js (SceneController) and src/schema.js still pull 9 kernel modules (~23.8 KiB gz) into the eager Studio/gallery graph; decouple after the campfire rework. Physics scenes (WorkerSceneController) lack live gaze/walk previews; kernel guides draw only in SVG mode.
 - Art decision (user, 2026-11-30): re-author the quiet Wwwzard emotions (sad/sleepy/relieved/scared/hurt) so posture and hands carry them; worker "Re-author quiet Wwwzard emotions" (port 5408), contact sheets go to the user.
 - Sprite puppets: tight cropping of a fresh uniform grid is an offline Python bake (`tools/pack-sprite-atlas.py`); Studio only downscales on website export. Move packing into Studio if new puppets are authored there. Website puppet JSON is 1.42 MiB raw / 1.0 MiB gzip (the WebP payload is 982 KiB).
+- Website budget is tight: index+features+Wwwzard scene is 101,196 of 102,400 B gz after Fire-1 (`profile-band.js` sits in shared core). Before adding more core code, move `settleReduced` onto `BehaviorKernel` and ensemble occupancy (`sceneOccupancy`/`syncEnsemble`/`drainEnsemble` in `src/actor-signals.js`) behind the ensemble (~350–450 B), or keep `profile-band` out of the root closure.
+- Locomotion facing is stored in profile-band space since Fire-1 while checkpoints/semantic saves stay `version: 1`; nothing persisted uses the old space today, but bump or migrate if facing ever ships in saves.
+- Campfire acting note for the user: back-row relight helpers turn their backs to the camera (a stick hand-off would fix it).
