@@ -1,8 +1,9 @@
-// Lite schema hooks for size-budgeted builds. A kernel construct only needs a declared
-// kernel feature here, which makes the controller require the kernel provider; its
-// full validator (`validateKernelDocument`) checks every construct before playback.
-import {kernelNeeded} from './kernel-refs.js';
-const error=doc=>kernelNeeded(doc)?'':'Unknown behavior action or undeclared graph-* feature.',flag=(doc,check,used)=>{if(used)check(!error(doc),'requiredFeatures',error(doc));};
-export const kernelActionError=error;
-export function kernelGraphCheck(doc,g,check){flag(doc,check,g.roles||[...(g.edges||[]),...(g.handlers||[])].some(e=>e?.match||e?.when?.role));}
-export function validateKernelScene(doc,check){flag(doc,check,doc.anchors||doc.gaze||doc.locomotion||doc.contacts?.some?.(c=>/^\$/.test(c?.actor)||/^\$/.test(c?.target?.actor)||(c?.gate??c?.threshold??c?.onSatisfied??c?.timeout)!==undefined));}
+// Lite schema hooks for size-budgeted builds. Each kernel construct needs its own declared
+// `graph-*` capability here, which also makes the controller require the kernel provider;
+// its full validator (`validateKernelDocument`) checks every construct before playback.
+import {roleRef} from './kernel-refs.js';
+const list=v=>Array.isArray(v)?v:[],kinds={role:'roles',reserve:'roles',release:'roles',broadcast:'broadcast',lookAt:'gaze',moveTo:'locomotion',cancelMotion:'locomotion',contact:'contacts',say:'commands'};
+const error=(doc,f)=>doc.requiredFeatures?.includes?.('graph-'+f)?'':'Unknown behavior action or undeclared graph-'+f+'.',flag=(doc,check,used,f)=>{if(used)check(!error(doc,f),'requiredFeatures',error(doc,f));};
+export const kernelActionError=(doc,a)=>error(doc,kinds[a.type]??(roleRef.test(a.actor)?'roles':'commands'));
+export function kernelGraphCheck(doc,g,check){const edges=[...list(g.edges),...list(g.handlers)];flag(doc,check,g.roles!==undefined||edges.some(e=>e?.when?.role!==undefined),'roles');flag(doc,check,edges.some(e=>e?.match!==undefined),'commands');}
+export function validateKernelScene(doc,check){const contacts=list(doc.contacts);for(const [key,f] of [['anchors','anchors'],['gaze','gaze'],['locomotion','locomotion']])flag(doc,check,doc[key]!==undefined,f);flag(doc,check,contacts.some(c=>roleRef.test(c?.actor)||roleRef.test(c?.target?.actor)),'roles');flag(doc,check,contacts.some(c=>[c?.gate,c?.threshold,c?.onSatisfied,c?.timeout].some(v=>v!==undefined)),'contacts');}

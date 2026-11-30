@@ -56,6 +56,7 @@ export class SceneController {
     this.actorBehaviors=this.document.actorBehaviors?.length&&this.document.presentation!=='sequence'?new ActorBehaviorRuntime(this.document,actorBehaviorContext(this)):null;
     if(this.ensemble)this.ensemble.authoredCooking=new Set((this.actorBehaviors?this.document.actorBehaviors:[]).filter(s=>s.outputs?.some(b=>b.source==='campfire.heat')).map(s=>s.actor));
     this.pointers=new ScenePointerInteraction(this.document,{dispatch:(event,payload)=>this.dispatch(event,payload)});
+    this.kernel?.start();
     for(const a of this.actors)if(a.behavior.autoRecover&&a.behavior.mode!=='floating'&&a.behavior.mode!=='animated'){a.recovery=new RecoveryMotion(this.document,a.actor,a.pack,this.frame().actors.find(f=>f.id===a.actor.id),{walkX:a.actor.transform.x});a.recovery.tick(1);}
     return this.frame();
   }
@@ -81,7 +82,7 @@ export class SceneController {
     return this.frame();
   }
   pointer(command){this.frame();this.applyingPointer=true;try{this.pointers.input(command);}finally{this.applyingPointer=false;}if(!this.replaying)this.record({type:'pointer',command:{...command}});}
-  applyGraphAction(action,payload){this.applyingGraph=true;try{if(action.type==='object'){const ok=this.objectCommand(action.command);if(action.id)this.kernel?.objectOutcome(action,ok);}else if(action.type==='input')this.setInput(action.actor,action.input,action.value);else if(action.type==='ensemble')this.triggerEnsemble(action.event,payload);else if(action.type==='emitter')this.ensemble?.setEmitterEnabled?.(action.emitter,action.enabled);else if(action.type==='event')this.emit({type:action.event,...payload});else this.kernel?.action(action);}finally{this.applyingGraph=false;}}
+  applyGraphAction(action,payload){const previous=this.applyingGraph;this.applyingGraph=true;try{if(action.type==='object'){const ok=this.objectCommand(action.command);if(action.id)this.kernel?.objectOutcome(action,ok);}else if(action.type==='input')this.setInput(action.actor,action.input,action.value);else if(action.type==='ensemble')this.triggerEnsemble(action.event,payload);else if(action.type==='emitter')this.ensemble?.setEmitterEnabled?.(action.emitter,action.enabled);else if(action.type==='event')this.emit({type:action.event,...payload});else this.kernel?.action(action);}finally{this.applyingGraph=previous;}}
   dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.graph&&!this.actorBehaviors)return false;if(!this.replaying)this.record({type:'dispatch',event,payload:safe});const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.graph?.dispatch(event,safe)||false;this.graph?.tick(0);return accepted||scoped;}
   setActorVariable(actor,name,value){const spec=this.document.actorBehaviors?.find(s=>s.actor===actor);validateBehaviorVariable(spec?.graph,name,value);if(!this.actorBehaviors)return;this.actorBehaviors.setVariable(actor,name,value);this.record({type:'actor-variable',actor,name,value});}
   dispatchActor(actor,event,payload={}){return this.dispatch(event,{...payload,actor});}
@@ -252,7 +253,7 @@ export class SceneController {
     if(this.propGames)evaluated=this.propGames.apply(evaluated,{disabledActors:new Set(this.actors.filter(a=>a.preview).map(a=>a.actor.id))});
     evaluated=this.gamePerformance?.apply(evaluated)||evaluated;
     if(this.kernel){evaluated=this.kernel.apply(evaluated);if(this.kernel.probing)return evaluated;}
-    if(this.objects&&this.document.contacts?.some(c=>['object','prop'].includes(c.target.type)))evaluated=this.objects.apply(evaluated);
+    if(this.objects&&(this.kernel||this.document.contacts?.some(c=>['object','prop'].includes(c.target.type))))evaluated=this.objects.apply(evaluated);
     const constrained=applyContacts(this.document,this.pointers?.apply(evaluated)||evaluated,{activations:this.kernel?.contactActivations()}),bound=this.graph?.bindFrame(constrained,{disabledActors:new Set(this.actors.filter(a=>a.sleeping||a.preview).map(a=>a.actor.id))})||constrained;
     for(let i=0;i<bound.actors.length;i++){const a=this.actors[i];if(a.sleeping&&a.sleepFrame)bound.actors[i]={...a.sleepFrame,sleeping:true};}
     return this.objects?this.objects.apply(bound):bound;

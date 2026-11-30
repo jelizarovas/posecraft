@@ -57,12 +57,15 @@ test('kernel constructs are validated with bounded parameters, references and de
  for(const [extra,message] of cases)assert.match(errors(scene(extra)),new RegExp(message.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),JSON.stringify(extra).slice(0,120));
  // Lite package checks only require a declared kernel feature; the kernel validates before playback.
  const d=scene({requiredFeatures:['graph-commands'],behaviorGraph:graph({handlers:[{event:'go',actions:[{type:'say',id:'s',actor:'a',text:'<b>'}]}]})}),liteErrors=[];
- assert.equal(lite.kernelActionError(d,d.behaviorGraph.handlers[0].actions[0]),'');assert.match(lite.kernelActionError(scene(),{type:'say'}),/graph-\*/);
+ assert.equal(lite.kernelActionError(d,d.behaviorGraph.handlers[0].actions[0]),'');assert.match(lite.kernelActionError(scene(),{type:'say'}),/graph-commands/);
+ // Lite checks are per capability and tolerate malformed graphs, which the full schema reports.
+ const masked=[];lite.validateKernelScene({...scene({requiredFeatures:['graph-anchors']}),anchors:{},gaze:[]},(ok,path,message)=>{if(!ok)masked.push(message);});assert.deepEqual(masked,['Unknown behavior action or undeclared graph-gaze.']);
+ assert.doesNotThrow(()=>lite.kernelGraphCheck(scene(),{edges:123,handlers:'x'},()=>{}));assert.match(lite.kernelActionError(scene({requiredFeatures:['graph-commands']}),{type:'lookAt'}),/graph-gaze/);
  validateKernelDocument(d,(ok,path,message)=>{if(!ok)liteErrors.push(message);});assert.deepEqual(liteErrors,['Invalid say action.']);
  assert.throws(()=>new IllustrationController(scene({requiredFeatures:['graph-commands'],behaviorGraph:graph()}),{behaviorFactory:BehaviorRuntime}),/behavior kernel/);
 });
 
-const reservationScene=()=>scene({requiredFeatures:['graph-roles','graph-commands','graph-broadcast','actor-behaviors'],actorBehaviors:actorGraphs().map(s=>({...s,sensors:[{variable:'leading',source:'role.leader'}],graph:{...s.graph,variables:{...s.graph.variables,leading:false}}})),behaviorGraph:graph({roles:{leader:{candidates:['a','b','c']},helper:{}},
+const reservationScene=()=>scene({requiredFeatures:['graph-roles','graph-commands','graph-broadcast','actor-behaviors'],actorBehaviors:actorGraphs().map(s=>({...s,sensors:[{variable:'leading',source:'role.leader'}],graph:{...s.graph,variables:{...s.graph.variables,leading:false}}})),behaviorGraph:graph({roles:{leader:{candidates:['a','b','c']},helper:{},extra:{}},
  states:{idle:{actions:[]},picked:{actions:[]},failed:{actions:[]},aLeads:{actions:[]}},
  handlers:[{event:'pick',actions:[{type:'reserve',id:'duo',roles:['leader','helper'],where:{variable:'ready',op:'eq',value:true}}]},{event:'free',actions:[{type:'release',id:'duo'}]},{event:'speak',actions:[{type:'say',id:'line',actor:'$role.leader',text:'Over here.'}]},{event:'shout',actions:[{type:'broadcast',event:'call',target:'others',delay:{min:.1,max:.3},stagger:{min:.05,max:.05}}]},{event:'shout-all',actions:[{type:'broadcast',event:'call',target:'all',delay:{min:5,max:5}}]},{event:'one',actions:[{type:'broadcast',event:'call',target:'one',assignRole:'helper'}]}],
  edges:[{id:'ok',from:'idle',to:'picked',event:'reservation.succeeded',weight:1},{id:'no',from:'*',to:'failed',event:'reservation.failed',weight:1},{id:'lead',from:'picked',to:'aLeads',event:'check',when:{role:'leader',op:'eq',value:'a'},weight:1},{id:'reset',from:'*',to:'idle',event:'reset',weight:1}]})});
@@ -74,9 +77,14 @@ test('reservations pick distinct eligible actors atomically, release them and fa
   assert.equal(c.frame().actorBehaviors.find(s=>s.actor===roles.leader).variables.leading,true);assert.equal(c.frame().actorBehaviors.find(s=>s.actor===roles.helper).variables.leading,false);
   c.dispatch('check');c.step(1/60);assert.equal(c.frame().behavior.state,roles.leader==='a'?'aLeads':'picked');
   // A second reservation cannot reuse reserved actors: b is not ready, so nothing is assigned.
-  c.dispatch('reset');c.step(1/60);const before={...c.frame().behavior.roles};c.graph?c.graph.reserve({id:'other',roles:['leader'],where:{variable:'ready',op:'eq',value:true}}):c.behaviors.reserve({id:'other',roles:['leader'],where:{variable:'ready',op:'eq',value:true}});c.step(1/60);
+  c.dispatch('reset');c.step(1/60);const before={...c.frame().behavior.roles};const g=c.graph||c.behaviors;g.reserve({id:'other',roles:['extra'],where:{variable:'ready',op:'eq',value:true}});c.step(1/60);
   assert.deepEqual(c.frame().behavior.roles,before);assert.equal(c.frame().behavior.state,'failed');
-  c.dispatch('free');c.step(1/60);assert.deepEqual(c.frame().behavior.roles,{leader:null,helper:null});
+  // A failed re-reserve of the same id keeps the existing reservation (atomic), and `neq` never matches graphless actors.
+  g.reserve({id:'duo',roles:['leader','helper','extra'],where:{variable:'ready',op:'eq',value:true}});assert.deepEqual(c.frame().behavior.roles,before);assert.equal(g.reservations.length,1);
+  g.reserve({id:'third',roles:['extra'],pool:['b'],where:{variable:'ready',op:'neq',value:false}});assert.equal(c.frame().behavior.roles.extra,null);
+  // Reserving a role held by another reservation replaces that reservation instead of leaving its actors busy.
+  g.reserve({id:'takeover',roles:['leader'],order:'document',where:{variable:'ready',op:'eq',value:true}});assert.equal(c.frame().behavior.roles.leader,'a');assert.equal(c.frame().behavior.roles.helper,null);assert.deepEqual(g.reservations.map(r=>r.id),['takeover']);g.release('takeover');
+  c.dispatch('free');c.step(1/60);assert.deepEqual(c.frame().behavior.roles,{leader:null,helper:null,extra:null});
   c.previewClip('a','idle',0);c.dispatch('pick');c.step(1/60);assert.equal(c.frame().behavior.state,'failed','previewed actors are not eligible');
  }finally{c.dispose();}}
 });
@@ -210,12 +218,10 @@ test('exports and the package recognise scenes that need the kernel and locomoti
  const features={behaviorFactory:BehaviorRuntime,actorBehaviorFactory:ActorBehaviorRuntime,contactSolver:applyContacts};assert.equal(supportsIllustration(d,features),false);assert.equal(supportsIllustration(d,{...features,kernelFactory:BehaviorKernel,gazeFactory:GazeRuntime}),false);assert.equal(supportsIllustration(d,{...features,kernelFactory:BehaviorKernel,gazeFactory:GazeRuntime,locomotionFactory:LocomotionRuntime}),true);
 });
 
-test('stale completions of replaced commands are dropped before the graph handles them',()=>{
- for(const c of both(gazeScene())){try{c.dispatch('look');step(c,.9);const kernel=c.kernel,graph=c.graph||c.behaviors;
-  // Advance until the timed look completes and its routed event waits in the scene queue.
-  let queued;for(let i=0;i<60&&!queued;i++){c.step(1/120);queued=graph.queue.find(e=>e.event==='actor.look.completed');}
-  assert.ok(queued?.gen,'completion is queued with its generation');
-  kernel.action({type:'lookAt',actor:'a',target:{type:'point',x:500,y:300}});step(c,1/30);assert.equal(c.frame().behavior.state,'idle','the replaced look completion is stale');
+test('completions reach both graphs whatever reacts first; completions of replaced commands are dropped at routing',()=>{
+ const d=gazeScene({requiredFeatures:['graph-gaze','graph-commands','actor-behaviors'],actorBehaviors:[{id:'g-a',actor:'a',graph:{seed:1,variables:{},initial:'idle',states:{idle:{actions:[]}},edges:[],handlers:[{event:'actor.look.completed',actions:[{type:'lookAt',actor:'$actor',target:{type:'point',x:500,y:300}}]}]}}]});
+ for(const c of both(d)){try{c.dispatch('look');step(c,1.2);assert.equal(c.frame().behavior.state,'seen','the actor graph re-aiming first does not make the scene graph drop the completion');
+  const kernel=c.kernel,graph=c.graph||c.behaviors,before=graph.queue.length;kernel.route([{type:'actor.look.completed',actor:'a',id:'old',gen:1}],'look');assert.equal(graph.queue.length,before,'an older generation is not routed');
  }finally{c.dispose();}}
 });
 

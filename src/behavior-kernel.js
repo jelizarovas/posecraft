@@ -3,7 +3,8 @@ import {assertKernelDocument} from './kernel-validation.js';
 import {roleRef} from './kernel-refs.js';
 const sceneGraph=c=>c.graph||c.behaviors,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 /** Route a derived outcome once into the scene graph, the owning actor graph and host listeners. */
-export function routeGraphEvent(controller,event,payload,meta){controller.emit({type:event,...payload});if(payload.actor)controller.actorBehaviors?.dispatch(event,payload,meta);sceneGraph(controller)?.dispatch(event,payload,meta);}
+// Both graphs only enqueue, so neither can react before the other has received the event.
+export function routeGraphEvent(controller,event,payload,meta){controller.emit({type:event,...payload});if(payload.actor)controller.actorBehaviors?.enqueue(event,payload,meta);sceneGraph(controller)?.dispatch(event,payload,meta);}
 /** Controller-side state for graph commands: roles and broadcasts (via graph extensions),
  * gaze, locomotion, switchable contacts and speech. Every field is plain data captured by
  * checkpoints and saves. Commands carry a runtime generation; completions of replaced
@@ -12,36 +13,42 @@ export class BehaviorKernel {
  constructor(controller,{gazeFactory,locomotionFactory}={}){const d=assertKernelDocument(controller.document);this.controller=controller;this.document=d;
   for(const [needed,provider,name] of [[d.gaze?.length,gazeFactory,'gaze'],[d.locomotion?.length,locomotionFactory,'locomotion']])if(needed&&!provider)throw Error('Missing illustration provider: '+name+'.');
   this.Runtime=CommandBehaviorRuntime;this.gaze=d.gaze?.length?new gazeFactory(d):null;this.locomotion=d.locomotion?.length?new locomotionFactory(d):null;this.reset();}
- reset(){this.clock=0;this.serial=0;this.latest={};this.speech={};this.contacts=Object.fromEntries((this.document.contacts||[]).filter(c=>c.gate==='graph').map(c=>[c.id,{enabled:c.enabled,at:0,release:null,target:null,status:c.enabled?'pending':'off',id:null,gen:0}]));this.gaze?.reset();this.locomotion?.reset();}
+ reset(){this.starting=true;this.clock=0;this.serial=0;this.latest={};this.speech={};this.contacts=Object.fromEntries((this.document.contacts||[]).filter(c=>c.gate==='graph').map(c=>[c.id,{enabled:c.enabled,at:0,release:null,target:null,status:c.enabled?'pending':'off',id:null,gen:0}]));this.gaze?.reset();this.locomotion?.reset();}
  // Services for BehaviorRuntime hosts. Scene outcomes notify the owning actor scope; actor outcomes notify the scene.
  host(scoped){const c=this.controller;return {Runtime:CommandBehaviorRuntime,
   available(actor){const a=c.actors.find(a=>a.actor.id===actor);return !!a&&!a.sleeping&&!a.preview&&!a.physics&&!a.recovery&&(a.behavior?.mode||'animated')==='animated';},
   variable:(actor,name)=>c.actorBehaviors?.scopes.find(s=>s.spec.actor===actor)?.runtime.variables[name],
   scopes:()=>c.actorBehaviors?.scopes.map(s=>s.spec.actor)||[],
-  deliver:(actor,event,payload)=>c.actorBehaviors?.dispatch(event,payload),
+  starting:()=>this.starting,
+  deliver:(actor,event,payload)=>c.actorBehaviors?.enqueue(event,payload),
   role:name=>sceneGraph(c)?.roles?.[name]??null,
-  stale:entry=>this.stale(entry),continued:id=>this.continued(id),
-  notify(event,payload){c.emit({type:event,...payload});if(scoped)sceneGraph(c)?.dispatch(event,payload);else if(payload.actor)c.actorBehaviors?.dispatch(event,payload);}};}
+  continued:id=>this.continued(id),
+  notify(event,payload){c.emit({type:event,...payload});if(scoped)sceneGraph(c)?.dispatch(event,payload);else if(payload.actor)c.actorBehaviors?.enqueue(event,payload);}};}
  disabled(){return new Set(this.controller.actors.filter(a=>a.preview||a.sleeping).map(a=>a.actor.id));}
  busy(actor){return !!(this.gaze?.busy(actor)||this.locomotion?.busy(actor)||this.speech[actor]);}
- stale(entry){const p=entry.payload;return this.latest[entry.channel+':'+(entry.channel==='contact'?p.contact:p.actor)]!==entry.gen;}
+ // Run initial-state actions once the scene graph and every actor graph exist (scene graph first).
+ start(){this.starting=false;const c=this.controller;sceneGraph(c)?.begin?.();for(const s of c.actorBehaviors?.scopes||[]){s.runtime.begin?.();c.actorBehaviors.output(s);}}
+ // A completion is stale when a newer command on its channel was issued before it was routed.
+ stale(channel,payload,gen){return this.latest[channel+':'+(channel==='contact'?payload.contact:payload.actor)]!==gen;}
  // A frame without gaze, contacts, pointers or pose bindings: the base for look goals and walks.
  probe(){this.probing=true;try{const f=this.controller.frame(),objects=this.controller.objects;return f.objects||!objects?f:objects.apply(f);}finally{this.probing=false;}}
- route(events,channel){for(const {type,gen,id,...rest} of events){const payload=Object.fromEntries(Object.entries({...rest,id}).filter(([,v])=>v!=null));routeGraphEvent(this.controller,type,payload,channel&&type!=='actor.command.cancelled'?{gen,channel}:undefined);}}
+ route(events,channel){for(const {type,gen,id,...rest} of events){const payload=Object.fromEntries(Object.entries({...rest,id}).filter(([,v])=>v!=null)),meta=channel&&type!=='actor.command.cancelled'?{gen,channel}:undefined;if(meta&&this.stale(channel,payload,gen))continue;routeGraphEvent(this.controller,type,payload,meta);}}
  target(t){return t.type==='anchor'?{...this.document.anchors[t.name]}:t;}
  objectOutcome(action,ok){routeGraphEvent(this.controller,ok?'actor.action.completed':'actor.command.failed',{...(action.command.actor?{actor:action.command.actor}:{}),object:action.command.object,id:action.id,...(ok?{}:{reason:'object-command'})});}
- action(a){const c=this.controller,gen=++this.serial,time=this.clock;
+ action(a){const c=this.controller,gen=++this.serial,time=this.clock,rig=a.type==='lookAt'?this.gaze?.entries:['moveTo','cancelMotion'].includes(a.type)?this.locomotion?.entries:null;
+  // `$actor` may resolve to an actor without the rig this command needs: take the failure branch.
+  if(rig!==null&&!rig?.has(a.actor)){this.route([{type:'actor.command.failed',actor:a.actor,id:a.id,reason:'unsupported-actor'}]);return;}
   if(a.type==='lookAt'){this.latest['look:'+a.actor]=gen;const old=this.gaze.command(a.actor,{...a,target:this.target(a.target)},time,gen);if(old)this.route([{type:'actor.command.cancelled',actor:a.actor,...old}]);if(c.reducedMotion)this.route(this.gaze.tick(0,time,()=>this.probe(),true,this.disabled()),'look');}
   else if(a.type==='moveTo'){this.latest['move:'+a.actor]=gen;this.route(this.locomotion.command(a.actor,a,this.probe(),time,gen,c.reducedMotion),'move');}
-  else if(a.type==='cancelMotion')this.route(this.locomotion.cancel(a.actor));
-  else if(a.type==='contact'){const s=this.contacts[a.contact];this.latest['contact:'+a.contact]=gen;if(a.enabled)Object.assign(s,{enabled:true,at:time,release:null,target:a.target?this.target(a.target):null,status:'pending',id:a.id??null,gen});else if(s.enabled)Object.assign(s,{enabled:false,release:time,status:'off'});}
+  else if(a.type==='cancelMotion'){this.latest['move:'+a.actor]=gen;this.route(this.locomotion.cancel(a.actor));}
+  else if(a.type==='contact'){const s=this.contacts[a.contact];this.latest['contact:'+a.contact]=gen;if(a.enabled)Object.assign(s,{enabled:true,at:time,release:null,target:a.target?this.target(a.target):null,status:'pending',id:a.id??null,gen});else if(s.enabled){const spec=this.document.contacts.find(v=>v.id===a.contact);Object.assign(s,{enabled:false,release:time,from:spec.fadeIn>0?clamp((time-s.at-spec.start)/spec.fadeIn,0,1):1,status:'off'});}}
   else if(a.type==='say'){const old=this.speech[a.actor];if(old)this.route([{type:'actor.command.cancelled',actor:a.actor,id:old.id}]);if(a.awaitAck)this.speech[a.actor]={id:a.id,text:a.text};else delete this.speech[a.actor];c.emit({type:'actor.speech.requested',actor:a.actor,id:a.id,text:a.text,awaitAck:!!a.awaitAck});}
  }
  // Host acknowledgement, logged by the controller as an ordinary dispatch.
  continued(id){for(const [actor,s] of Object.entries(this.speech))if(s.id===id)delete this.speech[actor];}
  /** Per-contact overrides for the contact solver: resolved role endpoints, graph switching and release fades. */
  contactActivations(time=this.clock){const out={},roles=sceneGraph(this.controller)?.roles||{},ref=v=>{const m=typeof v==='string'&&roleRef.exec(v);return m?roles[m[1]]??null:v;};
-  for(const c of this.document.contacts||[]){const s=this.contacts[c.id];if(!s&&!roleRef.test(c.actor)&&!roleRef.test(c.target?.actor))continue;const t=s?.target||c.target,actor=ref(c.actor),other=t.actor===undefined?undefined:ref(t.actor),weight=!s||s.enabled?1:s.release!==null&&c.fadeOut>0?clamp(1-(time-s.release)/c.fadeOut,0,1):0;
+  for(const c of this.document.contacts||[]){const s=this.contacts[c.id];if(!s&&!roleRef.test(c.actor)&&!roleRef.test(c.target?.actor))continue;const t=s?.target||c.target,actor=ref(c.actor),other=t.actor===undefined?undefined:ref(t.actor),weight=!s||s.enabled?1:s.release!==null&&c.fadeOut>0?(s.from??1)*clamp(1-(time-s.release)/c.fadeOut,0,1):0;
    out[c.id]={actor,target:other===undefined?t:{...t,actor:other},enabled:(s?weight>0:c.enabled)&&actor!==null&&other!==null,weight,...(s?{elapsed:time-s.at}:{})};}
   return out;}
  tick(dt){const c=this.controller,reduced=c.reducedMotion,disabled=this.disabled(),time=this.clock+=dt;let probe;const frame=()=>probe??=this.probe();
