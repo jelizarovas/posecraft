@@ -25,10 +25,10 @@ The default project has these states:
 | State | What happens | What follows |
 | --- | --- | --- |
 | `warm` | Cooking heat and enabled fire effects operate. | `extinguish-fire` enters `cold`. |
-| `cold` | Cooking heat stops. Flame, smoke, embers and the linked point light turn off. Campers fold their arms, shiver and look at their companions. | After a seeded delay of 8–14 seconds, enter `recover`. |
+| `cold` | Cooking heat stops. Flame, smoke, embers and the linked point light turn off. Campers fold their arms, shiver and look at their companions. | Its `relight-clock` timer (a seeded 8–14 seconds) sends `relight-due`, which enters `recover`. Reduced motion has no running clock, so the fire stays out until motion resumes. |
 | `recover` | An available camper walks toward the logs, reaches to relight them, then returns to their seat. | The actual ignition sends `fire-lit`, returning the graph to `warm`. |
 
-The `fireEnabled` variable reflects the state through its entry actions. Changing that variable alone does not extinguish the fire; send `extinguish-fire` or edit the relevant actions and conditions. To change the waiting time, edit the `cold → recover` branch. The restoration event occurs when ignition happens, so its timing does not depend on an unrelated timeout in the graph.
+The `fireEnabled` variable reflects the state through its entry actions. Changing that variable alone does not extinguish the fire; send `extinguish-fire` or edit the relevant actions and conditions. To change the waiting time, edit the `relight-clock` timer in `cold`'s entry actions; a named timer rather than an `after` edge keeps the dark fire on screen under reduced motion, where every other duration collapses. The restoration event occurs when ignition happens, so its timing does not depend on an unrelated timeout in the graph.
 
 Clicking the fire's artwork sends `extinguish-fire`. The `ignite-fire` handler calls the immediate fire-on response, whose `fire-lit` completion returns the graph to `warm`. Both controls are saved as authored event rules.
 

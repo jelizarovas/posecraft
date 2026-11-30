@@ -50,7 +50,10 @@ export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;
 /** A copy of the document with its campfire configuration (seed, members, sky, type) patched. */
 export function withCampfireConfig(document,patch){const d=structuredClone(document);Object.assign(d.ensemble,patch);return d;}
 /** Authoring: the scene graph's delay before an autonomous relight is attempted. */
-export function setRecoveryDelay(document,min,max){document.behaviorGraph.edges.find(e=>e.id==='recover').after={min,max};return document;}
+// Current files hold the cold fire with the `relight-clock` timer (it waits under reduced motion); older files used an `after` edge.
+export function setRecoveryDelay(document,min,max){const timer=document.behaviorGraph.states.cold?.actions?.find(a=>a.type==='timer'&&a.id==='relight-clock');if(timer)timer.after={min,max};else document.behaviorGraph.edges.find(e=>e.id==='recover').after={min,max};return document;}
+/** Host stand-in for the relight timer finishing: reduced motion has no running clock, so the timer waits. */
+export function relightDue(controller){return controller.dispatch('relight-due',{id:'relight-clock'});}
 /** Scene-space centre of the fire (where tossed food should land). */
 export function fireCenter(document){const e=document.emitters?.find(v=>v.id==='fire-flame');return {x:e.x,y:e.y};}
 

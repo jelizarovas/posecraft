@@ -7,7 +7,7 @@
 // cheat toward the camera with the fire in front of them: the back-row camper keeps facing the fire (turning
 // outward would put its whole body on the unlit side of the point light) and only its head turns; the walker
 // stands three-quarters inward. Their take hands meet at one authored point between them.
-import {cookingPose,armPose,carryPose,prune} from './campfire.js';
+import {cookingPose,armPose,carryPose,prune,holdColdFireWithTimer} from './campfire.js';
 import {transitionBand} from '../src/profile-band.js';
 const rad=Math.PI/180,ease=v=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);},ramp=(t,a,b)=>ease((t-a)/(b-a)),mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -245,5 +245,5 @@ export function convertCampfireSharing(document){
  if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.chatA||document.ensemble.members.some(id=>document.actorBehaviors?.find(s=>s.actor===id)?.graph.variables?.focus===undefined))throw Error('Convert the campfire conversations, dozing and meteors first.');
  // Already converted: nothing to add, and the revision stays.
  if(document.behaviorGraph.roles.giver)return document;
- const scene=withCampfireSharing(structuredClone(document));scene.revision++;return scene;
+ const scene=withCampfireSharing(holdColdFireWithTimer(structuredClone(document)));scene.revision++;return scene;
 }

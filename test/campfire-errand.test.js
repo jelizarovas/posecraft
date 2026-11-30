@@ -5,7 +5,7 @@ import {assertLocomotion} from '../src/locomotion-validation.js';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {SceneController} from '../src/scene.js';
-import {observeCampfire,runScenario,runWith,campers,douse,retire,trigger,setRecoveryDelay,frameActor,home,distance,fireCenter,firstOf,ofType} from './helpers/choreography.js';
+import {observeCampfire,runScenario,runWith,campers,douse,retire,trigger,setRecoveryDelay,relightDue,frameActor,home,distance,fireCenter,firstOf,ofType} from './helpers/choreography.js';
 
 const fireOf=(d,f)=>observeCampfire(d,f).fire;
 const helperOf=f=>f.behavior?.roles?.helper??null;
@@ -38,12 +38,14 @@ test('a flame disabled mid-errand sends the helper home; a disabled flame keeps 
  const off=createCampfire();off.emitters.find(e=>e.id==='fire-flame').enabled=false;const {trace}=runWith(off,{until:30});assert.equal(trace.displacements.length,0,'an authored-off flame never sends a helper');assert.ok(trace.events.some(e=>e.type==='fire-restart-blocked'));
 });
 
-test('reduced-motion dispatches choose the same helper as normal ticks and settle without spinning',()=>{
- const chosen=reduced=>{const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:reduced}),picks=[];c.subscribe(e=>{if(e.type==='actor.arrived'&&e.id==='go-fire')picks.push(e.actor);});try{retire(c,campers(d).at(-1));if(reduced)c.tick();const before=c.frame().behavior.transitions;douse(c);if(!reduced)for(let t=0;t<4&&!picks.length;t+=.05)c.step(.05);const f=c.frame();return {pick:picks[0],transitions:f.behavior.transitions-before,lit:fireOf(d,f).lit,helper:helperOf(f),seated:campers(d).every(id=>distance(groundNow(d,f,id),ground(d,id))<1e-6)};}finally{c.dispose();}};
+// Reduced motion holds the cold fire on its named relight timer (only named timers wait), so a douse stays visible;
+// the host stand-in `relightDue` finishes that timer, and the errand then settles forward at once.
+test('a reduced-motion douse stays cold until the relight timer finishes, then picks the same helper as normal ticks and settles without spinning',()=>{
+ const chosen=reduced=>{const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:reduced}),picks=[];c.subscribe(e=>{if(e.type==='actor.arrived'&&e.id==='go-fire')picks.push(e.actor);});try{retire(c,campers(d).at(-1));if(reduced)c.tick();const before=c.frame().behavior.transitions;douse(c);if(reduced){c.tick();c.tick();const held=c.frame();if(held.behavior.state!=='cold'||fireOf(d,held).lit)throw Error('a reduced-motion douse leaves the fire out');relightDue(c);}if(!reduced)for(let t=0;t<4&&!picks.length;t+=.05)c.step(.05);const f=c.frame();return {pick:picks[0],transitions:f.behavior.transitions-before,lit:fireOf(d,f).lit,helper:helperOf(f),seated:campers(d).every(id=>distance(groundNow(d,f,id),ground(d,id))<1e-6)};}finally{c.dispose();}};
  const normal=chosen(false),quiet=chosen(true);assert.ok(normal.pick&&normal.pick!==createCampfire().ensemble.members.at(-1),'the retired camper is skipped');assert.equal(quiet.pick,normal.pick,'reduced motion picks the same helper');
  assert.equal(quiet.lit,true,'the dispatch settles forward to a relit fire');assert.equal(quiet.helper,null);assert.ok(quiet.seated,'and the helper is back on the seat');
  // With every camper busy, a reduced-motion douse tries once and waits.
- const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:true});try{for(const id of campers(d))retire(c,id);c.tick();const before=c.frame().behavior.transitions;douse(c);const used=c.frame().behavior.transitions-before;assert.ok(used<=4,`${used} transitions for one douse`);c.tick();c.tick();assert.equal(c.frame().behavior.transitions-before,used,'idle reduced ticks do not retry');assert.equal(c.frame().behavior.state,'pick');}finally{c.dispose();}
+ const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:true});try{for(const id of campers(d))retire(c,id);c.tick();const before=c.frame().behavior.transitions;douse(c);assert.equal(c.frame().behavior.state,'cold');relightDue(c);const used=c.frame().behavior.transitions-before;assert.ok(used<=4,`${used} transitions for one douse`);c.tick();c.tick();assert.equal(c.frame().behavior.transitions-before,used,'idle reduced ticks do not retry');assert.equal(c.frame().behavior.state,'pick');}finally{c.dispose();}
 });
 
 test('serve and burn are scene activities whose completion resets the camper graph, also under reduced motion',()=>{

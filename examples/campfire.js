@@ -252,13 +252,13 @@ function campfireDirection(members){
   {event:'fire-lit',actions:[home('go-home')]},{event:'fire-blocked',actions:[{type:'cancelActivity',actor:helper},home('go-home')]},{event:'actor.arrived',match:{id:'go-home',actor:helper},actions:[{type:'release',id:'relight'}]},
   {event:'helper-retired',actions:[{type:'release',id:'relight'},{type:'cancelActivity',actor:'$actor'},{type:'cancelMotion',actor:'$actor'},{type:'moveTo',id:'go-seat',actor:'$actor',target:{type:'home'},timeout:8}]},
   {event:'cooking-interrupted',actions:[{type:'cancelActivity',actor:'$actor'}]}];
- const states={warm:{actions:[{type:'set',variable:'fireEnabled',value:true}]},cold:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]},blocked:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]},
+ const states={warm:{actions:[{type:'set',variable:'fireEnabled',value:true},{type:'cancelTimer',id:'relight-clock'}]},cold:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'},{type:'timer',id:'relight-clock',event:'relight-due',after:{min:8,max:14}}]},blocked:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]},
   pick:{actions:[{type:'reserve',id:'relight',roles:['helper'],pool:[...members],order:'reverse',where:[{input:'busy',op:'eq',value:false},{variable:'cooking',op:'eq',value:false}],onSuccess:'helper-chosen',onFailure:'helpers-busy'}]},
   approach:{actions:[{type:'moveTo',id:'go-fire',actor:helper,target:{type:'anchor',name:'fire'},stopDistance:hearthStandOff,timeout:8}]},
   relight:{actions:[{type:'broadcast',event:'start-relight',target:[helper]}]},
   light:{actions:[{type:'ensemble',event:'fire-on',actor:helper}]},
   abort:{actions:[{type:'cancelActivity',actor:helper},{type:'cancelMotion',actor:helper},{type:'moveTo',id:'go-seat',actor:helper,target:{type:'home'},timeout:8},{type:'release',id:'relight'},{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]}};
- const edges=[...['warm','pick','approach','relight','light'].map(douse),{id:'aborted',from:'abort',to:'cold',after:{min:0,max:0},weight:1},{id:'recover',from:'cold',to:'pick',after:{min:8,max:14},weight:1},{id:'retry-helper',from:'pick',to:'pick',after:{min:.05,max:.05},weight:1},
+ const edges=[...['warm','pick','approach','relight','light'].map(douse),{id:'aborted',from:'abort',to:'cold',after:{min:0,max:0},weight:1},{id:'recover',from:'cold',to:'pick',event:'relight-due',weight:1},{id:'retry-helper',from:'pick',to:'pick',after:{min:.05,max:.05},weight:1},
   on('chosen','pick','approach','helper-chosen'),on('reached-fire','approach','relight','actor.arrived',{id:'go-fire'}),on('walk-failed','approach','abort','actor.command.failed',{id:'go-fire'}),on('strike','relight','light','actor.action.completed',{id:'relight'}),on('strike-anyway','relight','light','actor.command.failed',{id:'relight'}),
   on('ignite','*','warm','fire-lit'),on('flame-unavailable','*','blocked','fire-blocked'),...['approach','relight','light'].map(from=>on('drop-'+from,from,'pick','helper-retired'))];
  return {anchors:{fire:{type:'point',...fireGround}},locomotion:members.map((id,i)=>({actor:id,mode:'arc',space:'placement',speed:70,clip:'stroll',posture:'carry',turn:300,clearance:4,avoid:{...fireGround,radius:56},timeout:8,...(hearthSpots[i]?{spots:{fire:hearthSpots[i]}}:{})})),behaviorGraph:{seed:20260917,variables:{fireEnabled:true},roles:{helper:{candidates:[...members],initial:null}},initial:'warm',states,activities,edges,handlers}};
@@ -304,7 +304,19 @@ function socialCamper(scope,i,members){
   {event:'chill',actions:[...attend(0),{type:'cancelTimer',id:'wake'},social('none'),...(huddle?[look({type:'joint',actor:huddle,joint:'head'},{})]:[])]},
   {event:'warmth',when:focus(0),actions:[look(flames)]});
 }
+// Files authored before the relight clock held the cold fire with a `cold → pick` `after` edge. Reduced motion
+// collapses `after` edges on the next input, so a click relit the fire inside the same settle and nothing
+// visibly changed. A named timer waits instead; motion resumes it. Idempotent.
+export function holdColdFireWithTimer(scene){
+ const g=scene.behaviorGraph,edge=g?.edges?.find(e=>e.id==='recover'&&e.from==='cold'&&e.to==='pick'&&e.after);if(!edge||!g.states?.cold||!g.states?.warm)return scene;
+ const after=edge.after;delete edge.after;edge.event='relight-due';
+ const insertAfter=(actions,test,action)=>{const i=actions.findIndex(test);actions.splice(i<0?actions.length:i+1,0,action);};
+ insertAfter(g.states.cold.actions,a=>a.type==='ensemble'&&a.event==='fire-off',{type:'timer',id:'relight-clock',event:'relight-due',after:{min:after.min,max:after.max}});
+ insertAfter(g.states.warm.actions,a=>a.type==='set'&&a.variable==='fireEnabled',{type:'cancelTimer',id:'relight-clock'});
+ scene.requiredFeatures=[...new Set([...(scene.requiredFeatures||[]),'graph-timers'])];return scene;
+}
 function withCampfireSocial(scene){
+ holdColdFireWithTimer(scene);
  const members=scene.ensemble.members,g=scene.behaviorGraph,role=r=>'$role.'+r,on=(id,from,to,event,extra={})=>({id,from,to,event,weight:1,...extra}),after=(id,from,to,min,max,extra={})=>({id,from,to,after:{min,max},weight:1,...extra}),input=(actor,value)=>({type:'input',actor,input:'social',value});
  for(const id of members){const pack=scene.packs[scene.actors.find(a=>a.id===id).pack];pack.inputs.social??={type:'string',default:'none',options:[...SOCIAL]};}
  for(const [i,id] of members.entries()){const scope=scene.actorBehaviors.find(s=>s.actor===id);if(scope&&!Object.hasOwn(scope.graph.variables,'focus'))socialCamper(scope,i,members);}
