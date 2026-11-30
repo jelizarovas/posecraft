@@ -112,3 +112,23 @@ test('click bindings reject a non-numeric cooldown',async()=>{
  validateInteractions(d,(ok,path,message)=>{if(!ok)problems.push(path+': '+message);});
  assert.ok(problems.some(p=>p.includes('cooldown')||p.includes('interactions')),problems.join('; ')||'no problem reported');
 });
+
+test('removing a scene item keeps live role references and prunes kernel records that name it',async()=>{
+ const {removeSceneEntity}=await import('../src/scene-graph.js');
+ const {assertDocument}=await import('../src/schema.js');
+ const d=gazeScene();d.requiredFeatures=[...new Set([...d.requiredFeatures,'graph-roles','graph-anchors'])];
+ d.behaviorGraph.roles={watcher:{candidates:['a','b']},solo:{candidates:['c'],initial:'c'}};
+ d.gaze=[{actor:'a',joint:'head',maxAngle:30},{actor:'b',joint:'head',maxAngle:30},{actor:'c',joint:'head',maxAngle:30}];
+ d.anchors={spot:{type:'point',x:10,y:20},byC:{type:'joint',actor:'c',joint:'head'}};
+ d.behaviorGraph.handlers.push({event:'glance',actions:[{type:'lookAt',actor:'$role.watcher',target:{type:'point',x:1,y:2}}]});
+ assertDocument(d);
+ // Deleting b keeps the $role.watcher action (the role still has a), narrows the role and keeps the other gaze rigs.
+ const withoutB=assertDocument(removeSceneEntity(d,'actor','b'));
+ assert.deepEqual(withoutB.behaviorGraph.handlers.find(h=>h.event==='glance').actions.map(x=>x.actor),['$role.watcher']);
+ assert.deepEqual(withoutB.behaviorGraph.roles.watcher.candidates,['a']);assert.deepEqual(withoutB.gaze.map(e=>e.actor),['a','c']);
+ // Deleting c removes its gaze rig, its joint anchor, the role it solely held and the look aimed at it.
+ const withoutC=assertDocument(removeSceneEntity(d,'actor','c'));
+ assert.deepEqual(withoutC.gaze.map(e=>e.actor),['a','b']);assert.deepEqual(Object.keys(withoutC.anchors),['spot']);assert.equal(withoutC.behaviorGraph.roles.solo,undefined);
+ assert.deepEqual(withoutC.behaviorGraph.handlers.find(h=>h.event==='hold').actions,[]);
+ assert.deepEqual(withoutC.behaviorGraph.handlers.find(h=>h.event==='glance').actions.map(x=>x.actor),['$role.watcher']);
+});
