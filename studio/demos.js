@@ -26,7 +26,7 @@ let ensembleSoundTime=-Infinity,ensembleSoundEvents=new Set();
 let nativeGym,gameDemo,mountingPlayer=false,mapDemo,galleryFrame=0;
 let pointers,bottleControls,reviewLive=false,bottleWide=false;
 let playbackRate=1,reviewBeat=null,loopBeat=false;
-let scrubPending=null,selected,documentData,controller,worker,renderer,frame,renderedScene,token=0,ready=false,inFlight=false,pending=null,time=0,last=null,playing=!media.matches,offset={x:0,y:0},drag=null,debug=false,shakeStart=null,wander=false,nextWalk=0;
+let failed=false,scrubPending=null,selected,documentData,controller,worker,renderer,frame,renderedScene,token=0,ready=false,inFlight=false,pending=null,time=0,last=null,playing=!media.matches,offset={x:0,y:0},drag=null,debug=false,shakeStart=null,wander=false,nextWalk=0;
 // Phone motion drives only Shake & settle; it is created with that demo's controls.
 let phone;
 const phoneStatus=({onStatus:message=>{if(selected?.id==='shake-and-settle'){$('demo-status').textContent=message;phoneButton();}}});
@@ -65,7 +65,9 @@ for(const group of demoGroups){const items=demoCatalog.filter(d=>d.group===group
   button.innerHTML=`<span class="demo-thumb">${thumbnailHTML(d)}</span><span class="demo-card-copy"><strong>${d.title}</strong><small>${d.category}</small></span>`;button.onclick=()=>select(d.id);$('demo-list').append(button);
  }
 }
-function cleanup(){cancelAnimationFrame(galleryFrame);galleryFrame=0;mapDemo?.dispose();mapDemo=null;gameDemo?.dispose();gameDemo=null;mountingPlayer=false;onRuntime=false;nativeGym?.dispose();nativeGym=null;bottleWide=false;$('demo-art').style.background='';bottleControls?.dispose();bottleControls=null;reviewLive=false;pointers?.dispose();pointers=null;playbackRate=1;reviewBeat=null;loopBeat=false;ensembleSoundTime=-Infinity;ensembleSoundEvents.clear();scrubPending=null;stopMotion();wander=false;nextWalk=0;token++;worker?.terminate();worker=null;controller?.dispose();controller=null;renderer?.dispose();renderer=null;renderedScene=null;ready=false;inFlight=false;pending=null;offset={x:0,y:0};drag=null;$('demo-stage').style.transform='';}
+function cleanup(){cancelAnimationFrame(galleryFrame);galleryFrame=0;mapDemo?.dispose();mapDemo=null;gameDemo?.dispose();gameDemo=null;mountingPlayer=false;onRuntime=false;nativeGym?.dispose();nativeGym=null;bottleWide=false;$('demo-art').style.background='';bottleControls?.dispose();bottleControls=null;reviewLive=false;pointers?.dispose();pointers=null;playbackRate=1;reviewBeat=null;loopBeat=false;ensembleSoundTime=-Infinity;ensembleSoundEvents.clear();scrubPending=null;stopMotion();wander=false;nextWalk=0;token++;worker?.terminate();worker=null;controller?.dispose();controller=null;renderer?.dispose();renderer=null;renderedScene=null;ready=false;inFlight=false;pending=null;offset={x:0,y:0};drag=null;$('demo-stage').style.transform='';failed=false;
+ // The next demo may load asynchronously: drop the previous demo's buttons, caption and test hook so nothing can reach the disposed controller.
+ $('demo-controls').replaceChildren();$('demo-caption').textContent='';delete window.posecraftGallery;delete $('demo-player').dataset.state;}
 const timedScenes=new Set(['campfire-night','ship-in-a-bottle','loveseat-stairs','gym-routine']);
 const actionReview=()=>{if(nativeGym||selected?.id!=='gym-routine')return null;const review=helpers.gymActionReviews.find(r=>r.clip===documentData?.actors.find(a=>a.id==='atlas')?.inputs.action);return review?{...review,duration:documentData.packs.atlas.clips[review.clip].duration}:null;};
 const sceneDuration=()=>selected?.id==='campfire-night'||documentData?.fluid?180:Math.min(180,Math.max(...documentData.actors.map(a=>{const p=documentData.packs[a.pack],state=p.states[a.inputs?.action]||p.states[p.initial];return p.clips[state.clip].duration;})));
@@ -134,7 +136,15 @@ function start(mine,seed,mode,previousSkill,routed){
  }
  transport();
 }
-function fail(message){playing=false;$('demo-status').textContent='Could not play this demo: '+message;transport();}
+/** A demo that failed to load or crashed: stop it, explain, and offer a retry in place of its controls. */
+function fail(message){
+ playing=false;failed=true;const id=selected?.id;
+ worker?.terminate();worker=null;controller?.dispose();controller=null;pointers?.dispose();pointers=null;
+ $('demo-status').textContent='Could not play this demo: '+message;$('demo-caption').textContent='';$('demo-player').dataset.state='error';
+ const note=document.createElement('p');note.className='demo-error';note.setAttribute('role','alert');note.textContent=navigator.onLine===false?'This demo could not load while offline.':'This demo could not load.';
+ const retry=document.createElement('button');retry.id='demo-retry';retry.type='button';retry.textContent='Try again';retry.onclick=()=>select(id);
+ $('demo-controls').replaceChildren(note,retry);transport();
+}
 function show(f){
  frame=f;window.posecraftGallery={demo:selected?.id,frame:f};if($('camp-fire'))$('camp-fire').textContent=f.ensemble?.fire?.lit===false?'Light fire':'Put fire out';if(scrubPending!==null&&Math.abs(f.time-scrubPending)<.03)scrubPending=null;const episode=documentData.kind==='episode',scene=episode?documentData.scenes[f.scene]:documentData;
  if(!renderer||renderedScene!==scene.id){renderer?.dispose();renderer=player.mountRenderer($('demo-art'),scene,f,{physicsDebug:debug,colliders:debug});renderedScene=scene.id;}else renderer.update(f);
@@ -146,7 +156,7 @@ function show(f){
 }
 function send(){if(!ready||inFlight||pending===null)return;inFlight=true;worker.postMessage({type:'frame',time:pending});pending=null;}
 function requestFrame(){pending=Math.min(time,helpers.episodeDuration(documentData));send();}
-function transport(){scheduleGalleryFrame();const episode=documentData?.kind==='episode';$('demo-play').innerHTML=icon(playing?'pause':'play_arrow');$('demo-play').setAttribute('aria-label',playing?'Pause demo':'Play demo');if(!documentData){$('demo-time').textContent='Loading…';}else if(mapDemo||gameDemo||mountingPlayer||nativeGym||documentData.presentation==='live'&&!reviewLive){$('demo-time').textContent=playing?'Live illustration':'Paused';}else if(timedScenes.has(selected?.id)){const duration=sceneDuration(),t=scrubPending??(documentData.presentation==='live'||actionReview()?Math.min(duration,frame?.time||0):(frame?.time||0)%duration);$('demo-scrub').value=t;$('demo-time').textContent=(reviewLive?'Replay: ':'')+t.toFixed(1)+' / '+duration+' s';}else if(episode){$('demo-scrub').value=time;$('demo-time').textContent=time.toFixed(1)+' / '+helpers.episodeDuration(documentData).toFixed(0)+' s';}else $('demo-time').textContent=playing?'Live preview':'Paused';}
+function transport(){scheduleGalleryFrame();const episode=documentData?.kind==='episode';$('demo-play').innerHTML=icon(playing?'pause':'play_arrow');$('demo-play').setAttribute('aria-label',playing?'Pause demo':'Play demo');if(failed){$('demo-time').textContent='Unavailable';}else if(!documentData){$('demo-time').textContent='Loading…';}else if(mapDemo||gameDemo||mountingPlayer||nativeGym||documentData.presentation==='live'&&!reviewLive){$('demo-time').textContent=playing?'Live illustration':'Paused';}else if(timedScenes.has(selected?.id)){const duration=sceneDuration(),t=scrubPending??(documentData.presentation==='live'||actionReview()?Math.min(duration,frame?.time||0):(frame?.time||0)%duration);$('demo-scrub').value=t;$('demo-time').textContent=(reviewLive?'Replay: ':'')+t.toFixed(1)+' / '+duration+' s';}else if(episode){$('demo-scrub').value=time;$('demo-time').textContent=time.toFixed(1)+' / '+helpers.episodeDuration(documentData).toFixed(0)+' s';}else $('demo-time').textContent=playing?'Live preview':'Paused';}
 const targets=()=>documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).filter(a=>$('demo-target')?.value==='all'||a.id===$('demo-target')?.value);
 function resume(){playing=true;last=null;controller?.play();transport();}
 function drawControls(){
