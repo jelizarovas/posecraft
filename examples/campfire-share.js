@@ -7,7 +7,7 @@
 // cheat toward the camera with the fire in front of them: the back-row camper keeps facing the fire (turning
 // outward would put its whole body on the unlit side of the point light) and only its head turns; the walker
 // stands three-quarters inward. Their take hands meet at one authored point between them.
-import {cookingPose,armPose,carryPose,prune,holdColdFireWithTimer} from './campfire.js';
+import {cookingPose,armPose,carryPose,prune,upgradeCampfireFire,fireOutActions,checkCampfireGraphLimits} from './campfire.js';
 import {transitionBand} from '../src/profile-band.js';
 const rad=Math.PI/180,ease=v=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);},ramp=(t,a,b)=>ease((t-a)/(b-a)),mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -197,8 +197,8 @@ export function withCampfireSharing(scene){
   'share-fail':{actions:[...stop,{type:'broadcast',event:'share-refused',target:[role('giver')]},{type:'broadcast',event:'share-over',target:[role('receiver')]}]},
   'share-end':{actions:[...stop,{type:'release',id:'share'},{type:'release',id:'share-to'},{type:'role',role:'caller',actor:null},set('sharing',0)]},
   'share-abort':{actions:endShare}});
- // Losing the fire ends a share the same way: the cold and blocked states clean up whatever share is running.
- for(const id of ['cold','blocked'])g.states[id].actions.push(...endShare);
+ // Losing the fire ends a share the same way: the `fire-out` handler shared by `cold` and `blocked` cleans up whatever share is running.
+ fireOutActions(g).push(...endShare);
  const ids=['share-pick','share-prep','share-carry','share-offer','share-call','share-wait','share-noticed','share-reach','share-hold','share-pass','share-done','share-fail'],douse=g.edges.find(e=>e.id==='douse-warm');
  const completed=id=>({match:{id}});
  g.edges.push(
@@ -243,7 +243,7 @@ export function shareView(frame){const legacy=frame.ensemble?.share;if(legacy?.p
  * moves from the ensemble into clips, recipes, contacts, a snack object and graph states. */
 export function convertCampfireSharing(document){
  if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.chatA||document.ensemble.members.some(id=>document.actorBehaviors?.find(s=>s.actor===id)?.graph.variables?.focus===undefined))throw Error('Convert the campfire conversations, dozing and meteors first.');
- // Already converted: nothing to add, and the revision stays.
- if(document.behaviorGraph.roles.giver)return document;
- const scene=withCampfireSharing(holdColdFireWithTimer(structuredClone(document)));scene.revision++;return scene;
+ // Already converted: only the fire-recovery upgrade can apply. An unchanged file keeps its revision.
+ if(document.behaviorGraph.roles.giver){const scene=checkCampfireGraphLimits(upgradeCampfireFire(structuredClone(document)));if(JSON.stringify(scene)===JSON.stringify(document))return document;scene.revision++;return scene;}
+ const scene=checkCampfireGraphLimits(withCampfireSharing(upgradeCampfireFire(structuredClone(document))));scene.revision++;return scene;
 }

@@ -5,14 +5,14 @@ import {assertLocomotion} from '../src/locomotion-validation.js';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {SceneController} from '../src/scene.js';
-import {observeCampfire,runScenario,runWith,campers,douse,retire,trigger,setRecoveryDelay,relightDue,frameActor,home,distance,fireCenter,firstOf,ofType} from './helpers/choreography.js';
+import {addFlameSwitch,observeCampfire,runScenario,runWith,campers,douse,retire,trigger,setRecoveryDelay,relightDue,frameActor,home,distance,fireCenter,firstOf,ofType} from './helpers/choreography.js';
 
 const fireOf=(d,f)=>observeCampfire(d,f).fire;
 const helperOf=f=>f.behavior?.roles?.helper??null;
 const ground=(d,id)=>{const a=d.actors.find(v=>v.id===id);return {x:a.transform.x,y:a.groundY};};
 const groundNow=(d,f,id)=>{const a=frameActor(f,id),p=a.placement||d.actors.find(v=>v.id===id).transform;return {x:p.x,y:a.groundY??d.actors.find(v=>v.id===id).groundY};};
 const fast=()=>{const d=createCampfire();setRecoveryDelay(d,1,1);return d;};
-const flameSwitch=d=>{d.behaviorGraph.handlers.push({event:'disable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:false}]},{event:'enable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:true}]});return d;};
+const flameSwitch=addFlameSwitch;
 
 test('dousing again mid-approach or mid-relight cancels the walk, releases the helper and recovers later',()=>{
  for(const phase of ['approach','relight']){

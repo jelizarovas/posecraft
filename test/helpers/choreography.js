@@ -41,6 +41,9 @@ export function legacyCampfire(){return JSON.parse(gunzipSync(readFileSync(new U
  * on graphs, sharing still in the legacy ensemble director. */
 export function preShareCampfire(){return JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/campfire-pre-share.json.gz',import.meta.url))));}
 /** The campers that take part in the choreography, in document order. */
+/** A host flame-source switch, as an author would add it: two scene handlers. The campfire graph uses 31 of the
+ * 32 scene handlers, so the switch replaces the host `doze` request handler, which these fire tests never send. */
+export function addFlameSwitch(document){const g=document.behaviorGraph;g.handlers=g.handlers.filter(h=>h.event!=='doze');g.handlers.push({event:'disable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:false}]},{event:'enable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:true}]});return document;}
 export function campers(document){return document.ensemble?.members||document.actors.filter(a=>/^camper-/.test(a.id)).map(a=>a.id);}
 /** Changes the seed that drives unprompted social choices. */
 export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;

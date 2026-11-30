@@ -109,7 +109,7 @@ try{
             await page.evaluate(async({htmlTheme,wrapperTheme})=>{const set=(element,value)=>{if(value)element.dataset.theme=value;else delete element.dataset.theme;};set(document.documentElement,htmlTheme);set(posterWrap,wrapperTheme);live.style.display='none';await window.settle();poster.style.display='block';await window.settle();},{htmlTheme,wrapperTheme});
             diff=await compare(page,freshRuntime,await page.screenshot({clip,type:'png'}),width,height,scale);
           }
-          if(attempts>1)console.log(`${name} ${theme} @${scale}x on ${placement}: raster settled after ${attempts} captures`);
+          if(attempts>1&&!diff.pixels)console.log(`${name} ${theme} @${scale}x on ${placement}: raster settled after ${attempts} captures`);
           if(evidence&&placement==='html')await fs.writeFile(path.join(evidence,`${name}-${theme}-${scale}x-runtime-poster-diff.png`),Buffer.from(diff.sideBySide,'base64'));
           assert.equal(diff.pixels,0,`${name} ${theme} @${scale}x, theme on ${placement}: poster raster equals the runtime at the swap (max channel delta ${diff.max})`);
           report.push({scene:name,theme,dpr:scale,themeOn:placement,domEqual:true,captures:attempts,differentPixels:diff.pixels,maxChannelDelta:diff.max,pixels:diff.total});

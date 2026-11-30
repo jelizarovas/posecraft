@@ -149,7 +149,7 @@ All of this choreography is authored scene and camper behavior-graph data, built
 - **More reactions** offers **Missed offer**, **Friend calls out** and **Burned treat**.
 - **Sound on** adds short synthesized cues.
 - **New evening** changes the seed. Reset replays the same seed.
-- You can click the fire to put it out, drag a treat, or tug a head or hand.
+- You can click the fire to put it out and click the dark logs to have a camper relight it, drag a treat, or tug a head or hand.
 
 Download includes the seed, graphs, artwork and editable clips.
 

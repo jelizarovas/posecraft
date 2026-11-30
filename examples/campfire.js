@@ -252,7 +252,7 @@ function campfireDirection(members){
   {event:'fire-lit',actions:[home('go-home')]},{event:'fire-blocked',actions:[{type:'cancelActivity',actor:helper},home('go-home')]},{event:'actor.arrived',match:{id:'go-home',actor:helper},actions:[{type:'release',id:'relight'}]},
   {event:'helper-retired',actions:[{type:'release',id:'relight'},{type:'cancelActivity',actor:'$actor'},{type:'cancelMotion',actor:'$actor'},{type:'moveTo',id:'go-seat',actor:'$actor',target:{type:'home'},timeout:8}]},
   {event:'cooking-interrupted',actions:[{type:'cancelActivity',actor:'$actor'}]}];
- const states={warm:{actions:[{type:'set',variable:'fireEnabled',value:true},{type:'cancelTimer',id:'relight-clock'}]},cold:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'},{type:'timer',id:'relight-clock',event:'relight-due',after:{min:8,max:14}}]},blocked:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]},
+ const states={warm:{actions:[{type:'set',variable:'fireEnabled',value:true},{type:'cancelTimer',id:'relight-clock'}]},cold:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'},{type:'timer',id:'relight-clock',event:'relight-due',after:{min:8,max:14}}]},blocked:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'cancelTimer',id:'relight-clock'},{type:'ensemble',event:'fire-off'}]},
   pick:{actions:[{type:'reserve',id:'relight',roles:['helper'],pool:[...members],order:'reverse',where:[{input:'busy',op:'eq',value:false},{variable:'cooking',op:'eq',value:false}],onSuccess:'helper-chosen',onFailure:'helpers-busy'}]},
   approach:{actions:[{type:'moveTo',id:'go-fire',actor:helper,target:{type:'anchor',name:'fire'},stopDistance:hearthStandOff,timeout:8}]},
   relight:{actions:[{type:'broadcast',event:'start-relight',target:[helper]}]},
@@ -310,13 +310,54 @@ function socialCamper(scope,i,members){
 export function holdColdFireWithTimer(scene){
  const g=scene.behaviorGraph,edge=g?.edges?.find(e=>e.id==='recover'&&e.from==='cold'&&e.to==='pick'&&e.after);if(!edge||!g.states?.cold||!g.states?.warm)return scene;
  const after=edge.after;delete edge.after;edge.event='relight-due';
- const insertAfter=(actions,test,action)=>{const i=actions.findIndex(test);actions.splice(i<0?actions.length:i+1,0,action);};
- insertAfter(g.states.cold.actions,a=>a.type==='ensemble'&&a.event==='fire-off',{type:'timer',id:'relight-clock',event:'relight-due',after:{min:after.min,max:after.max}});
- insertAfter(g.states.warm.actions,a=>a.type==='set'&&a.variable==='fireEnabled',{type:'cancelTimer',id:'relight-clock'});
+ insertAfter(g.states.cold.actions,fireOff,{type:'timer',id:'relight-clock',event:'relight-due',after:{min:after.min,max:after.max}});
+ insertAfter(g.states.warm.actions,fireFlag,{type:'cancelTimer',id:'relight-clock'});
  scene.requiredFeatures=[...new Set([...(scene.requiredFeatures||[]),'graph-timers'])];return scene;
 }
-function withCampfireSocial(scene){
+const insertAfter=(actions,test,action)=>{const i=actions.findIndex(test);actions.splice(i<0?actions.length:i+1,0,action);};
+const fireOff=a=>a.type==='ensemble'&&a.event==='fire-off',fireOutEvent=a=>a.type==='event'&&a.event==='fire-out';
+const fireFlag=a=>a.type==='set'&&a.variable==='fireEnabled',relightClock=a=>a.id==='relight-clock'&&(a.type==='timer'||a.type==='cancelTimer');
+/** The scene-graph handler that ends everything a lost fire interrupts. `cold` and `blocked` each raise one
+ * `fire-out` event instead of carrying the same cleanup, so `cold` keeps room for authored actions (16 per state).
+ * Creates the handler, after `fire-blocked`, and the two `fire-out` events on first use. Returns its actions. */
+export function fireOutActions(g){
+ let handler=g.handlers?.find(h=>h.event==='fire-out'&&!h.match&&!h.when);
+ if(!handler){g.handlers??=[];handler={event:'fire-out',actions:[]};const at=g.handlers.findIndex(h=>h.event==='fire-blocked');g.handlers.splice(at<0?g.handlers.length:at+1,0,handler);}
+ for(const id of ['cold','blocked'])if(g.states[id]&&!g.states[id].actions.some(fireOutEvent))insertAfter(g.states[id].actions,fireOff,{type:'event',event:'fire-out'});
+ return handler.actions;
+}
+// Earlier files (Fire-1 to Fire-3) repeat the conversation and share cleanup in both `cold` and `blocked`, leave
+// the relight clock running in `blocked`, and send a click on the fire to `extinguish-fire`, which does nothing
+// once the fire is out. Without a running clock (reduced motion) only a host button could relight it.
+/** Idempotent fire-recovery upgrade: the relight timer, a shared `fire-out` cleanup handler, `blocked` cancelling
+ * the relight clock, and a click on the fire (`tend-fire`) that puts a lit fire out and relights dark logs. */
+export function upgradeCampfireFire(scene){
  holdColdFireWithTimer(scene);
+ const g=scene.behaviorGraph,cold=g?.states?.cold,blocked=g?.states?.blocked;
+ if(scene.ensemble?.type!=='campfire'||!cold||!blocked||!g.states.pick||!g.edges.some(e=>e.id==='recover'))return scene;
+ const key=a=>JSON.stringify(a),core=a=>fireFlag(a)||fireOff(a)||fireOutEvent(a)||relightClock(a),inBlocked=new Set(blocked.actions.filter(a=>!core(a)).map(key)),shared=cold.actions.filter(a=>!core(a)&&inBlocked.has(key(a)));
+ if(shared.length&&((g.handlers?.length??0)<32||g.handlers.some(h=>h.event==='fire-out'&&!h.match&&!h.when))){
+  fireOutActions(g).push(...shared);
+  for(const state of [cold,blocked]){const left=shared.map(key);state.actions=state.actions.filter(a=>{const i=left.indexOf(key(a));if(i<0)return true;left.splice(i,1);return false;});}
+ }
+ if(!blocked.actions.some(relightClock))insertAfter(blocked.actions,fireFlag,{type:'cancelTimer',id:'relight-clock'});
+ const recover=g.edges.findIndex(e=>e.id==='recover'),tend=[{id:'tend-out',from:'*',to:'cold',event:'tend-fire',when:{variable:'fireEnabled',op:'eq',value:true},weight:1},{id:'tend-relight',from:'cold',to:'pick',event:'tend-fire',weight:1}].filter(e=>!g.edges.some(x=>x.id===e.id));
+ g.edges.splice(recover+1,0,...tend);
+ for(const i of scene.interactions||[])if(i.actor==='fire'&&i.response==='event'&&i.event==='extinguish-fire')i.event='tend-fire';
+ const fire=scene.actors?.find(a=>a.id==='fire');if(fire&&!fire.role)fire.role='prop';
+ scene.requiredFeatures=[...new Set([...(scene.requiredFeatures||[]),'graph-conditions'])];return scene;
+}
+/** Throws a clear message when a conversion leaves the graph past an engine limit. */
+export function checkCampfireGraphLimits(scene){
+ const g=scene.behaviorGraph;if(!g)return scene;
+ for(const [id,state] of Object.entries(g.states))if(state.actions.length>16)throw Error(`Converting would give the "${id}" state ${state.actions.length} actions; a state holds at most 16. Move custom actions out of "${id}" (for example into an event handler) and convert again.`);
+ for(const h of g.handlers||[])if(h.actions.length>16)throw Error(`Converting would give the "${h.event}" handler ${h.actions.length} actions; a handler holds at most 16. Move custom actions out of it and convert again.`);
+ if((g.handlers?.length??0)>32)throw Error(`Converting would need ${g.handlers.length} scene event handlers; a graph holds at most 32. Remove a custom handler and convert again.`);
+ if(g.edges.length>128)throw Error(`Converting would need ${g.edges.length} scene graph edges; a graph holds at most 128. Remove custom edges and convert again.`);
+ return scene;
+}
+function withCampfireSocial(scene){
+ upgradeCampfireFire(scene);
  const members=scene.ensemble.members,g=scene.behaviorGraph,role=r=>'$role.'+r,on=(id,from,to,event,extra={})=>({id,from,to,event,weight:1,...extra}),after=(id,from,to,min,max,extra={})=>({id,from,to,after:{min,max},weight:1,...extra}),input=(actor,value)=>({type:'input',actor,input:'social',value});
  for(const id of members){const pack=scene.packs[scene.actors.find(a=>a.id===id).pack];pack.inputs.social??={type:'string',default:'none',options:[...SOCIAL]};}
  for(const [i,id] of members.entries()){const scope=scene.actorBehaviors.find(s=>s.actor===id);if(scope&&!Object.hasOwn(scope.graph.variables,'focus'))socialCamper(scope,i,members);}
@@ -345,7 +386,7 @@ function withCampfireSocial(scene){
   drowse:{actions:[{type:'broadcast',id:'drowse',event:'drowsy',target:'one',where:free}]},
   stargaze:{actions:[{type:'broadcast',id:'stargaze',event:'stargaze',target:'one',where:free}]}});
  // Every way out of a conversation releases it: losing the fire (doused or blocked) ends the talk and everyone huddles.
- for(const id of ['cold','blocked'])g.states[id].actions.push({type:'cancelTimer',id:'turn'},{type:'release',id:'chat'},{type:'broadcast',event:'chill',target:'all'});
+ fireOutActions(g).push({type:'cancelTimer',id:'turn'},{type:'release',id:'chat'},{type:'broadcast',event:'chill',target:'all'});
  g.states.approach.actions.push({type:'lookAt',actor:'$role.helper',target:{type:'anchor',name:'fire'}});
  g.handlers.push(
   {event:'social-beat',actions:[{type:'add',variable:'beats',value:1},{type:'timer',id:'social',event:'social-beat',after:{min:7,max:16}}]},
@@ -373,10 +414,10 @@ function withCampfireSocial(scene){
 }
 /** Explicit migration for campfires whose fire and cooking already run on graphs (they have a `helper` role):
  * conversations, dozing and meteors move from the ensemble into those graphs. Artwork and clips stay as they are. */
-export function convertCampfireSocial(document){if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.helper||document.ensemble.members.some(id=>!document.actorBehaviors?.some(s=>s.actor===id)))throw Error('Convert the campfire cooking and fire recovery first.');const scene=withCampfireSocial(structuredClone(document));scene.revision++;return scene;}
+export function convertCampfireSocial(document){if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.helper||document.ensemble.members.some(id=>!document.actorBehaviors?.some(s=>s.actor===id)))throw Error('Convert the campfire cooking and fire recovery first.');const scene=checkCampfireGraphLimits(withCampfireSocial(structuredClone(document)));scene.revision++;return scene;}
 /** Explicit migration preserves existing actor graphs and character artwork. */
 export function convertCampfireCooking(document){if(document.ensemble?.type!=='campfire')throw Error('Expected a campfire scene.');const scene=withCampfireCooking(structuredClone(document));scene.revision++;return scene;}
 export function createCampfire(){
  const outfits=[{clothing:'#de9b69',hair:'#674538',eyes:'#477b78'},{clothing:'#a9bf8c',hair:'#b57840',eyes:'#72509b'},{clothing:'#a29acf',hair:'#372f3e',eyes:'#438e9a'},{clothing:'#78afb0',hair:'#ceb16d',eyes:'#729052'}],hair=['bob','curls','swept','ponytail'],campers=[[320,.92,302,24],[470,.92,295,-24],[235,1.12,407,135],[567,1.12,411,-135]].map(([x,scale,ground,yaw],i)=>camper(i,x,scale,outfits[i],hair[i],ground,yaw)),members=campers.map(c=>c.a.id),direction=campfireDirection(members);
- return withCampfireSharing(withCampfireSocial(withCampfireCooking(addCampfireEffects({schemaVersion:1,kind:'scene',id:'campfire-night',name:'Campfire night',revision:0,bounds:{width:800,height:450},presentation:'live',interactions:[{id:'fire-click',actor:'fire',gesture:'click',response:'event',event:'extinguish-fire',resistance:0},...campers.flatMap(({a})=>[{id:a.id+'-food',actor:a.id,joint:'food',gesture:'drag',response:'carry',event:'food-throw',resistance:0},{id:a.id+'-head',actor:a.id,joint:'head',gesture:'drag',response:'resist',event:'face-shoo',resistance:.8},...['hold-hand','take-hand'].map(joint=>({id:a.id+'-'+joint,actor:a.id,joint,gesture:'drag',response:'resist',event:'face-shoo',resistance:.65})),{id:a.id+'-hover',actor:a.id,gesture:'hover-fast',response:'event',event:'face-shoo',resistance:0,threshold:450}])],behaviorGraph:direction.behaviorGraph,anchors:direction.anchors,locomotion:direction.locomotion,requiredFeatures:['spatial-rig','scene-lighting','scenery-layers','campfire-ensemble','soft-limbs','hair-shell','behavior-graphs','pointer-interactions','action-variations','graph-roles','graph-locomotion','graph-anchors','graph-commands','graph-broadcast'],ensemble:{type:'campfire',seed:20260917,members,sky:'night'},packs:{night:sky(),fire:fire(),...Object.fromEntries(campers.map(({a,p})=>[a.pack,p]))},actors:[actor('night','night','background'),campers[0].a,campers[1].a,{...actor('fire','fire','characters'),role:'prop'},campers[2].a,campers[3].a],lighting:{enabled:true,shading:'cel',celThickness:.4,celIntensity:.72,type:'point',receiver:'floor',pointX:400,pointY:315,pointHeight:100,range:390,intensity:1.5,ambient:.48,color:'#ffd099',shadowColor:'#091420',floorY:365,wallY:280,floorShadow:.25,wallShadow:0,reflection:0,softness:0,gloss:.2,motion:'flicker',flicker:.35,motionSpeed:1}}))));
+ return withCampfireSharing(withCampfireSocial(withCampfireCooking(addCampfireEffects({schemaVersion:1,kind:'scene',id:'campfire-night',name:'Campfire night',revision:0,bounds:{width:800,height:450},presentation:'live',interactions:[{id:'fire-click',actor:'fire',gesture:'click',response:'event',event:'tend-fire',resistance:0},...campers.flatMap(({a})=>[{id:a.id+'-food',actor:a.id,joint:'food',gesture:'drag',response:'carry',event:'food-throw',resistance:0},{id:a.id+'-head',actor:a.id,joint:'head',gesture:'drag',response:'resist',event:'face-shoo',resistance:.8},...['hold-hand','take-hand'].map(joint=>({id:a.id+'-'+joint,actor:a.id,joint,gesture:'drag',response:'resist',event:'face-shoo',resistance:.65})),{id:a.id+'-hover',actor:a.id,gesture:'hover-fast',response:'event',event:'face-shoo',resistance:0,threshold:450}])],behaviorGraph:direction.behaviorGraph,anchors:direction.anchors,locomotion:direction.locomotion,requiredFeatures:['spatial-rig','scene-lighting','scenery-layers','campfire-ensemble','soft-limbs','hair-shell','behavior-graphs','pointer-interactions','action-variations','graph-roles','graph-locomotion','graph-anchors','graph-commands','graph-broadcast'],ensemble:{type:'campfire',seed:20260917,members,sky:'night'},packs:{night:sky(),fire:fire(),...Object.fromEntries(campers.map(({a,p})=>[a.pack,p]))},actors:[actor('night','night','background'),campers[0].a,campers[1].a,{...actor('fire','fire','characters'),role:'prop'},campers[2].a,campers[3].a],lighting:{enabled:true,shading:'cel',celThickness:.4,celIntensity:.72,type:'point',receiver:'floor',pointX:400,pointY:315,pointHeight:100,range:390,intensity:1.5,ambient:.48,color:'#ffd099',shadowColor:'#091420',floorY:365,wallY:280,floorShadow:.25,wallShadow:0,reflection:0,softness:0,gloss:.2,motion:'flicker',flicker:.35,motionSpeed:1}}))));
 }
