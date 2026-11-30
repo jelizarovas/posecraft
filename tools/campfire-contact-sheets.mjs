@@ -1,4 +1,5 @@
-// Contact sheets of the campfire fire errand and back-facing serve/burn, for art review at embed size.
+// Contact sheets of the campfire fire errand, back-facing serve/burn and the graph-driven social beats
+// (conversation, doze and wake, meteor notice cascade, meteor during a conversation), for art review at embed size.
 //   node tools/campfire-contact-sheets.mjs --root <checkout root with src/ and examples/> --label after --out test-results/fire1
 // Renders SVG frames with that checkout's controller and renderer, then rasterises grids in Edge/Chromium
 // at ~400 px and ~1000 px per frame. Run it once per checkout (for example a `git archive` of an older commit).
@@ -49,9 +50,25 @@ function turns(){
   if(lit!==null&&f.time-lit>4.2)break;}
  c.dispose();return frames.slice(0,32);
 }
+// Social beats. Captions list each camper's `social` input (t talking, l listening, z dozing, r roused, s stars,
+// p pointing, w watching, - none) and its look target.
+const short={none:'-',talking:'t',listening:'l',dozing:'z',roused:'r',stars:'s',pointing:'p',watching:'w'};
+const socialNote=(c,f)=>c.actors.filter(a=>a.runtime.inputs.social!==undefined).map(a=>a.actor.id.slice(-1)+short[a.runtime.inputs.social]).join(' ');
+function beat(name,{lead=1,setup,at,every,count}){
+ const d=createCampfire(),c=new SceneController(d),frames=[];let start=null;
+ for(let t=0;t<60&&frames.length<count;t+=1/60){const f=c.step(1/60);if(setup&&f.time>=lead-1e-9&&start===null){const s=setup(c);if(s!==undefined)start=s;}
+  if(start!==null&&f.time>=start+(at||0)-1e-9){const k=(f.time-start-(at||0))/every;if(Math.abs(k-Math.round(k))<1/(120*every))frames.push({time:f.time,caption:`${name} +${(f.time-start).toFixed(2)} s · ${socialNote(c,f)}`,svg:renderSVG(d,f)});}}
+ c.dispose();return frames;
+}
+const chatting=c=>{const r=c.graph.roles;return !!r.chatA&&!!r.chatB;};
+function conversation(){return beat('talk',{setup:c=>{c.triggerEnsemble('conversation');return c.time;},every:.5,count:28});}
+function doze(){return beat('doze',{setup:c=>{c.triggerEnsemble('doze');return c.time;},every:.5,count:32});}
+function meteor(){return beat('meteor',{setup:c=>{c.triggerEnsemble('meteor');return c.time;},every:.2,count:24});}
+function meteorChat(){let wait=null;return beat('chat+meteor',{setup:c=>{if(wait===null){c.triggerEnsemble('conversation');wait=c.time;}if(!chatting(c)||c.time<wait+2.5)return undefined;c.triggerEnsemble('meteor');return c.time;},lead:1,every:.25,count:28});}
 // `--view x,y,w,h` crops every frame to a scene region (for close review of the hearth), `--only a,b` picks sheets.
 const view=arg('view',null),only=arg('only',null)?.split(','),crop=svg=>view?svg.replace(/viewBox="[^"]*"/,`viewBox="${view.split(',').join(' ')}"`):svg;
-const sheets={errand:errand(),douse:douse(),turns:turns(),'serve-back':cooking('serve','camper-2'),'burn-back':cooking('burn','camper-3')};
+const make={errand,douse:()=>douse(),turns,'serve-back':()=>cooking('serve','camper-2'),'burn-back':()=>cooking('burn','camper-3'),conversation,doze,meteor,'meteor-chat':meteorChat};
+const sheets=Object.fromEntries(Object.entries(make).filter(([name])=>!only||only.includes(name)).map(([name,f])=>[name,f()]));
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{for(const [name,frames] of Object.entries(sheets).filter(([name])=>!only||only.includes(name)))for(const width of [400,1000]){
  const columns=width===400?4:2,page=await browser.newPage({viewport:{width:columns*(width+8)+8,height:800},deviceScaleFactor:1});

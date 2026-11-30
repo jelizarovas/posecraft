@@ -160,6 +160,39 @@ const reserveKey=w=>w.input!==undefined?'input:'+w.input:'variable:'+w.variable;
 function reserveSignals(d){const out=actorGraphVariables(d).map(v=>({key:'variable:'+v.name,name:v.name,label:`${v.name} (decision variable, ${v.type})`,type:v.type,sample:v.sample})),seen=new Set();
  for(const a of d.actors)for(const [name,spec] of Object.entries(d.packs[a.pack]?.inputs||{}))if(['number','boolean'].includes(spec?.type)&&!seen.has(name)){seen.add(name);out.push({key:'input:'+name,name,input:true,label:`${name} (actor input, ${spec.type})`,type:spec.type,sample:spec.default??(spec.type==='boolean'?false:0)});}
  return out;}
+// Candidate or recipient conditions shared by reservations and broadcasts.
+function whereFields(sceneDoc,a,i,legend){const signals=reserveSignals(sceneDoc),conds=reserveWhere(a);
+ return `<fieldset class="kernel-sub"><legend>${legend}</legend>${conds.map((w,j)=>{const info=signals.find(v=>v.key===reserveKey(w)),ops=info?.type==='number'?['eq','neq','gt','gte','lt','lte']:['eq','neq'];return `<div class="two-col">${select(`action-reserve-where-src-${i}-${j}`,'Signal',signals.map(v=>[v.key,v.label]),reserveKey(w))}${select(`action-reserve-where-op-${i}-${j}`,'Op',ops,w.op)}</div>${info?.type==='boolean'?select(`action-reserve-where-val-${i}-${j}`,'Value',['true','false'],String(w.value)):input(`action-reserve-where-val-${i}-${j}`,'Value',w.value,'number','step="any"')}${button(`action-reserve-where-remove-${i}-${j}`,'Remove condition')}`;}).join('')}${signals.length?conds.length<4?button('action-reserve-where-add-'+i,'Add condition'):'':'<p class="note">Add character decision variables or numeric/boolean inputs to filter actors.</p>'}<p class="note">Actors without the variable or input never match.</p></fieldset>`;}
+function wireWhereFields(root,sceneDoc,a,i,mutate,notify){const on=(id,fn)=>{const el=root.querySelector('#'+id);if(el)el.onchange=ev=>fn(ev.target);};
+  const signals=reserveSignals(sceneDoc),conds=reserveWhere(a),write=(list,next)=>{if(!next.length)delete list[i].where;else list[i].where=next.length===1?next[0]:next;};
+  const make=info=>({...(info.input?{input:info.name}:{variable:info.name}),op:'eq',value:info.sample});
+  const addBtn=root.querySelector('#action-reserve-where-add-'+i);if(addBtn)addBtn.onclick=()=>{const used=new Set(conds.map(reserveKey)),info=signals.find(v=>!used.has(v.key))||signals[0];if(info)mutate(list=>write(list,[...reserveWhere(list[i]),make(info)]));};
+  conds.forEach((w,j)=>{
+   on(`action-reserve-where-src-${i}-${j}`,el=>{const info=signals.find(v=>v.key===el.value);if(info)mutate(list=>{const next=reserveWhere(list[i]);next[j]=make(info);write(list,next);});});
+   on(`action-reserve-where-op-${i}-${j}`,el=>mutate(list=>{const next=reserveWhere(list[i]);next[j].op=el.value;write(list,next);}));
+   on(`action-reserve-where-val-${i}-${j}`,el=>{const info=signals.find(v=>v.key===reserveKey(w));if(!info)return;if(info.type!=='boolean'&&!numValid(el))return notify('Enter a finite number.');mutate(list=>{const next=reserveWhere(list[i]);next[j].value=info.type==='boolean'?el.value==='true':Number(el.value);write(list,next);});});
+   const rm=root.querySelector(`#action-reserve-where-remove-${i}-${j}`);if(rm)rm.onclick=()=>mutate(list=>{const next=reserveWhere(list[i]);next.splice(j,1);write(list,next);});
+  });}
+/** Timer IDs a graph starts (for cancel pickers). */
+export function timerIds(g){return [...new Set(graphActionLists(g).flat().filter(a=>a?.type==='timer'&&typeof a.id==='string').map(a=>a.id))];}
+const conditionOps=type=>type==='number'?['eq','neq','gt','gte','lt','lte']:['eq','neq'];
+const conditionList=w=>w===undefined?[]:structuredClone(Array.isArray(w)?w:[w]);
+/** Optional handler conditions (1-4, all must hold): graph variables, and in the scene graph role holders. */
+export function renderConditionsEditor(sceneDoc,g,prefix,when,{owner=null}={}){
+ const conds=conditionList(when),roles=owner?[]:Object.keys(sceneDoc.behaviorGraph?.roles||{}),sources=[...Object.keys(g.variables||{}).map(k=>[k,k]),...roles.map(r=>['$role:'+r,'Role · '+r])],holders=actorPickerOptions(sceneDoc,{includeNone:true,noneLabel:'Unbound (null)',includeTrigger:true,includeRoles:true});
+ return `<fieldset class="kernel-sub"><legend>Only when (all must hold)</legend>${conds.map((c,j)=>{const role=c.role!==undefined,key=role?'$role:'+c.role:c.variable;return `<div class="two-col">${select(`${prefix}-src-${j}`,'Variable or role',sources,key)}${select(`${prefix}-op-${j}`,'Op',role?['eq','neq']:conditionOps(typeof g.variables[c.variable]),c.op)}</div>${role?select(`${prefix}-val-${j}`,'Holder',holders,c.value===null?'':c.value):typeof g.variables[c.variable]==='boolean'?select(`${prefix}-val-${j}`,'Value',['true','false'],String(c.value)):input(`${prefix}-val-${j}`,'Value',c.value,'number','step="any"')}${button(`${prefix}-remove-${j}`,'Remove condition')}`;}).join('')}${sources.length&&conds.length<4?button(prefix+'-add','Add condition'):''}<p class="note">Without conditions the handler runs on every matching event.</p></fieldset>`;
+}
+export function wireConditionsEditor(root,g,prefix,when,onChange,notify){
+ const $=id=>root.querySelector('#'+id),conds=conditionList(when),write=next=>onChange(next.length?next.length===1?next[0]:next:undefined);
+ const make=key=>key.startsWith('$role:')?{role:key.slice(6),op:'eq',value:null}:{variable:key,op:'eq',value:g.variables[key]};
+ const add=$(prefix+'-add');if(add)add.onclick=()=>{const key=Object.keys(g.variables||{})[0]??[...root.querySelectorAll(`#${prefix}-src-0 option`)].map(o=>o.value)[0];if(key===undefined)return notify('Add a variable first.');write([...conds,make(key)]);};
+ conds.forEach((c,j)=>{
+  const src=$(`${prefix}-src-${j}`);if(src)src.onchange=()=>{const next=conditionList(when);next[j]=make(src.value);write(next);};
+  const op=$(`${prefix}-op-${j}`);if(op)op.onchange=()=>{const next=conditionList(when);next[j].op=op.value;write(next);};
+  const val=$(`${prefix}-val-${j}`);if(val)val.onchange=()=>{const next=conditionList(when);if(c.role!==undefined)next[j].value=val.value===''?null:val.value;else if(typeof g.variables[c.variable]==='boolean')next[j].value=val.value==='true';else{if(!numValid(val))return notify('Enter a finite number.');next[j].value=Number(val.value);}write(next);};
+  const rm=$(`${prefix}-remove-${j}`);if(rm)rm.onclick=()=>{const next=conditionList(when);next.splice(j,1);write(next);};
+ });
+}
 export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
  const scene=!owner;
  const roles=sceneDoc.behaviorGraph?.roles||{};
@@ -187,7 +220,7 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
    +`<fieldset class="kernel-sub"><legend>Roles to reserve (1–4)</legend><div class="check-list">${roleNames.map(r=>`<label class="check-item"><input type="checkbox" data-reserve-role="${i}" value="${esc(r)}" ${(a.roles||[]).includes(r)?'checked':''}>${esc(r)}</label>`).join('')}</div></fieldset>`
    +`<fieldset class="kernel-sub"><legend>Candidate pool (empty = all)</legend><div class="check-list">${sceneDoc.actors.map(x=>`<label class="check-item"><input type="checkbox" data-reserve-pool="${i}" value="${esc(x.id)}" ${(a.pool||[]).includes(x.id)?'checked':''}>${esc(x.name)}</label>`).join('')}</div></fieldset>`
    +select('action-reserve-order-'+i,'Selection order (pool, else document order)',[['random','Random (seeded)'],['document','First candidate'],['reverse','Last candidate']],a.order||'random')
-   +`<fieldset class="kernel-sub"><legend>Candidate conditions (all must hold)</legend>${conds.map((w,j)=>{const info=signals.find(v=>v.key===reserveKey(w)),ops=info?.type==='number'?['eq','neq','gt','gte','lt','lte']:['eq','neq'];return `<div class="two-col">${select(`action-reserve-where-src-${i}-${j}`,'Signal',signals.map(v=>[v.key,v.label]),reserveKey(w))}${select(`action-reserve-where-op-${i}-${j}`,'Op',ops,w.op)}</div>${info?.type==='boolean'?select(`action-reserve-where-val-${i}-${j}`,'Value',['true','false'],String(w.value)):input(`action-reserve-where-val-${i}-${j}`,'Value',w.value,'number','step="any"')}${button(`action-reserve-where-remove-${i}-${j}`,'Remove condition')}`;}).join('')}${signals.length?conds.length<4?button('action-reserve-where-add-'+i,'Add condition'):'':'<p class="note">Add character decision variables or numeric/boolean inputs to filter candidates.</p>'}<p class="note">Candidates without the variable or input never match.</p></fieldset>`
+   +whereFields(sceneDoc,a,i,'Candidate conditions (all must hold)')
    +`<div class="two-col">${input('action-reserve-ok-'+i,'On success event',a.onSuccess||'','text','placeholder="reservation.succeeded"')}${input('action-reserve-fail-'+i,'On failure event',a.onFailure||'','text','placeholder="reservation.failed"')}</div>`;
  }
  if(a.type==='release'){
@@ -204,7 +237,19 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
    +`<fieldset class="kernel-sub"><legend>Exclude (optional)</legend><div class="check-list">${scopedRefs.map(([val,lbl])=>`<label class="check-item"><input type="checkbox" data-bcast-exclude="${i}" value="${esc(val)}" ${(a.exclude||[]).includes(val)?'checked':''}>${esc(lbl)}</label>`).join('')}</div></fieldset>`
    +`<div class="two-col">${input('action-bcast-delay-min-'+i,'Delay min (s)',a.delay?.min??'','number','min="0" max="60" step="any" placeholder="0"')}${input('action-bcast-delay-max-'+i,'Delay max (s)',a.delay?.max??'','number','min="0" max="60" step="any" placeholder="0"')}</div>`
    +`<div class="two-col">${input('action-bcast-stagger-min-'+i,'Stagger min (s)',a.stagger?.min??'','number','min="0" max="60" step="any" placeholder="0"')}${input('action-bcast-stagger-max-'+i,'Stagger max (s)',a.stagger?.max??'','number','min="0" max="60" step="any" placeholder="0"')}</div>`
-   +(scene&&mode==='one'&&roleNames.length?select('action-bcast-role-'+i,'Assign picked recipient to role',[['','None'],...roleNames],a.assignRole||''):'');
+   +(scene&&mode==='one'&&roleNames.length?select('action-bcast-role-'+i,'Assign picked recipient to role',[['','None'],...roleNames],a.assignRole||''):'')
+   +whereFields(sceneDoc,a,i,'Recipient conditions (all must hold)');
+ }
+ if(a.type==='timer'){
+  return input('action-id-'+i,'Timer ID',a.id||'','text','required')
+   +input('action-event-'+i,'Event when it fires',a.event||'timer-done')
+   +`<div class="two-col">${input('action-timer-min-'+i,'After min (s)',a.after?.min??1,'number','min="0" max="86400" step="any"')}${input('action-timer-max-'+i,'After max (s)',a.after?.max??1,'number','min="0" max="86400" step="any"')}</div>`
+   +`<label class="face-auto"><input id="action-timer-keep-${i}" type="checkbox" ${a.keep?'checked':''}>Keep a pending timer (do not restart it)</label>`
+   +'<p class="note">The event reaches this graph with payload <code>{id}</code>. Timers count graph time and wait while the scene is paused or reduced motion is on.</p>';
+ }
+ if(a.type==='cancelTimer'){
+  const ids=timerIds(g);
+  return select('action-timer-id-'+i,'Timer to cancel',ids.length?ids:[a.id],a.id);
  }
  if(a.type==='lookAt'){
   const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>gazed.has(id)});
@@ -286,15 +331,7 @@ export function wireKernelActionFields(root,sceneDoc,g,a,i,mutate,{owner=null,st
    mutate(list=>{if(picked.length)list[i].pool=picked;else delete list[i].pool;});
   });
   on('action-reserve-order-'+i,el=>mutate(list=>{if(el.value==='random')delete list[i].order;else list[i].order=el.value;}));
-  const signals=reserveSignals(sceneDoc),conds=reserveWhere(a),write=(list,next)=>{if(!next.length)delete list[i].where;else list[i].where=next.length===1?next[0]:next;};
-  const make=info=>({...(info.input?{input:info.name}:{variable:info.name}),op:'eq',value:info.sample});
-  const addBtn=root.querySelector('#action-reserve-where-add-'+i);if(addBtn)addBtn.onclick=()=>{const used=new Set(conds.map(reserveKey)),info=signals.find(v=>!used.has(v.key))||signals[0];if(info)mutate(list=>write(list,[...reserveWhere(list[i]),make(info)]));};
-  conds.forEach((w,j)=>{
-   on(`action-reserve-where-src-${i}-${j}`,el=>{const info=signals.find(v=>v.key===el.value);if(info)mutate(list=>{const next=reserveWhere(list[i]);next[j]=make(info);write(list,next);});});
-   on(`action-reserve-where-op-${i}-${j}`,el=>mutate(list=>{const next=reserveWhere(list[i]);next[j].op=el.value;write(list,next);}));
-   on(`action-reserve-where-val-${i}-${j}`,el=>{const info=signals.find(v=>v.key===reserveKey(w));if(!info)return;if(info.type!=='boolean'&&!numValid(el))return notify('Enter a finite number.');mutate(list=>{const next=reserveWhere(list[i]);next[j].value=info.type==='boolean'?el.value==='true':Number(el.value);write(list,next);});});
-   const rm=root.querySelector(`#action-reserve-where-remove-${i}-${j}`);if(rm)rm.onclick=()=>mutate(list=>{const next=reserveWhere(list[i]);next.splice(j,1);write(list,next);});
-  });
+  wireWhereFields(root,sceneDoc,a,i,mutate,notify);
   for(const [suffix,key] of [['ok','onSuccess'],['fail','onFailure']])on('action-reserve-'+suffix+'-'+i,el=>{
    const val=el.value.trim();
    if(!val)return mutate(list=>{delete list[i][key];});
@@ -336,6 +373,15 @@ export function wireKernelActionFields(root,sceneDoc,g,a,i,mutate,{owner=null,st
    on('action-bcast-'+field+'-max-'+i,updateRange);
   }
   on('action-bcast-role-'+i,el=>mutate(list=>{if(el.value)list[i].assignRole=el.value;else delete list[i].assignRole;}));
+  wireWhereFields(root,sceneDoc,a,i,mutate,notify);
+ }else if(a.type==='timer'){
+  on('action-id-'+i,el=>{const val=el.value.trim();if(!safeId.test(val))return notify('Timer ID must start with a letter and use letters, digits, _ or -.');mutate(list=>{list[i].id=val;});});
+  on('action-event-'+i,el=>{const val=el.value.trim();if(!eventName.test(val))return notify('Enter a valid event name.');mutate(list=>{list[i].event=val;});});
+  const range=()=>{const lo=$('action-timer-min-'+i),hi=$('action-timer-max-'+i);if(!numValid(lo)||!numValid(hi))return notify('Enter delays between 0 and 86400 seconds.');const min=Number(lo.value),max=Number(hi.value);if(min<0||max>86400)return notify('Enter delays between 0 and 86400 seconds.');mutate(list=>{list[i].after={min:Math.min(min,max),max:Math.max(min,max)};});};
+  on('action-timer-min-'+i,range);on('action-timer-max-'+i,range);
+  on('action-timer-keep-'+i,el=>mutate(list=>{if(el.checked)list[i].keep=true;else delete list[i].keep;}));
+ }else if(a.type==='cancelTimer'){
+  on('action-timer-id-'+i,el=>mutate(list=>{list[i].id=el.value;}));
  }else if(a.type==='lookAt'){
   wireTargetPicker(root,sceneDoc,'action-target-'+i,a.target,next=>mutate(list=>{list[i].target=next;}),{owner,startPick,notify});
   on('action-duration-'+i,el=>{if(el.value.trim()==='')return mutate(list=>{delete list[i].duration;});if(!numValid(el))return notify('Duration must be 0.05..180 seconds.');mutate(list=>{list[i].duration=Number(el.value);});});
@@ -677,6 +723,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
    +`<div class="kernel-live-section"><h4>Roles</h4><div id="live-roles" class="kernel-live-body"></div></div>`
    +`<div class="kernel-live-section"><h4>Reservations</h4><div id="live-reservations" class="kernel-live-body"></div></div>`
    +`<div class="kernel-live-section"><h4>Pending deliveries</h4><div id="live-deliveries" class="kernel-live-body"></div></div>`
+   +`<div class="kernel-live-section"><h4>Running timers</h4><div id="live-timers" class="kernel-live-body"></div></div>`
    +`<div class="kernel-live-section"><h4>Active walks</h4><div id="live-walks" class="kernel-live-body"></div></div>`
    +`<div class="kernel-live-section"><h4>Gaze springs</h4><div id="live-gaze" class="kernel-live-body"></div></div>`
    +`<div class="kernel-live-section"><h4>Pending speech</h4><div id="live-speech" class="kernel-live-body"></div></div>`
@@ -715,6 +762,8 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   setLiveSection('live-deliveries',deliveries.length
    ?deliveries.map(d=>`<div class="kernel-live-row"><strong>${esc(d.event)}</strong><span>→ ${esc(d.actor)} (${Math.max(0,d.due/1e6-d.time).toFixed(2)}s${d.id?', '+esc(d.id):''})</span></div>`).join('')
    :'<p class="note">No pending deliveries.</p>');
+  const timers=[...(g?.timers||[]).map(t=>({scope:'scene',time:g.time||0,...t})),...(c?.actorBehaviors?.scopes||[]).flatMap(s=>(s.runtime.timers||[]).map(t=>({scope:s.spec.actor,time:s.runtime.time||0,...t})))];
+  setLiveSection('live-timers',timers.length?timers.map(t=>`<div class="kernel-live-row"><strong>${esc(t.id)}</strong><span>${esc(t.scope)} → ${esc(t.event)} in ${Math.max(0,t.due/1e6-t.time).toFixed(2)}s</span></div>`).join(''):'<p class="note">No running timers.</p>');
 
   const walks=c?.kernel?.locomotion?.state?.walks||{};
   const offsets=c?.kernel?.locomotion?.state?.offsets||{};

@@ -271,6 +271,15 @@ const kernelActionTypes: KernelAction[] = [
   { type: 'reserve', id: 'relight', roles: ['helper'], order: 'reverse', where: [{ input: 'busy', op: 'eq', value: false }, { variable: 'cooking', op: 'eq', value: false }] },
   { type: 'reserve', id: 'single', roles: ['helper'], where: { input: 'busy', op: 'eq', value: false } },
   { type: 'cancelActivity', actor: '$role.helper' },
+  { type: 'broadcast', id: 'notice', event: 'meteor-notice', target: 'one', assignRole: 'noticer', where: [{ variable: 'focus', op: 'neq', value: 2 }], delay: { min: .45, max: .45 } },
+  { type: 'timer', id: 'meteor-clock', event: 'meteor', after: { min: 22, max: 48 }, keep: true },
+  { type: 'cancelTimer', id: 'meteor-clock' },
 ];
+import type { BehaviorHandler } from 'posecraft/behaviors';
+const conditionalHandlers: BehaviorHandler[] = [
+  { event: 'wake', when: { variable: 'focus', op: 'eq', value: 2 }, actions: [{ type: 'set', variable: 'focus', value: 0 }] },
+  { event: 'camper-startled', when: [{ role: 'chatA', op: 'eq', value: '$actor' }, { variable: 'turns', op: 'lt', value: 5 }], actions: [] },
+];
+void conditionalHandlers;
 const senseActors = (runtime: ActorBehaviorRuntime) => runtime.sense({ disabledActors: new Set(['a']) });
 void kernelActionTypes; void senseActors;

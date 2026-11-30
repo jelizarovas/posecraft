@@ -33,6 +33,11 @@ export class BehaviorKernel {
   // A walker leaves a finished activity facing where the activity left it.
   finished:(actor,pose)=>this.locomotion?.hold(actor,pose),
   notify(event,payload){c.emit({type:event,...payload});if(scoped)sceneGraph(c)?.dispatch(event,payload);else if(payload.actor)c.actorBehaviors?.enqueue(event,payload);}};}
+ /** Reduced motion has no running clock, so one input settles forward through every scope it reaches:
+  * deliveries, scoped performs and their completions run in up to four extra zero-time rounds. */
+ // `round` runs one zero-time pass: actor graphs, then the scene graph.
+ settle(round){const c=this.controller,g=sceneGraph(c),scopes=c.actorBehaviors?.scopes||[];if(!c.reducedMotion)return;
+  for(let i=0;i<4;i++){const pending=(g?.queue.length||0)+(g?.deliveries?.length||0)+[...(g?.activities?.actions.values()||[])].filter(a=>a.active).length+scopes.reduce((n,s)=>n+s.runtime.queue.length+(s.runtime.deliveries?.length||0),0);if(!pending&&i)break;round();}}
  disabled(){return new Set(this.controller.actors.filter(a=>a.preview||a.sleeping).map(a=>a.actor.id));}
  busy(actor){return !!(this.gaze?.busy(actor)||this.locomotion?.busy(actor)||this.speech[actor]);}
  // Run initial-state actions once the scene graph and every actor graph exist (scene graph first).

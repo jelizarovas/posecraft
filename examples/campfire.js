@@ -261,9 +261,105 @@ function campfireDirection(members){
   on('ignite','*','warm','fire-lit'),on('flame-unavailable','*','blocked','fire-blocked'),...['approach','relight','light'].map(from=>on('drop-'+from,from,'pick','helper-retired'))];
  return {anchors:{fire:{type:'point',...fireGround}},locomotion:members.map((id,i)=>({actor:id,mode:'arc',space:'placement',speed:70,clip:'stroll',posture:'carry',turn:300,clearance:4,avoid:{...fireGround,radius:56},timeout:8,...(hearthSpots[i]?{spots:{fire:hearthSpots[i]}}:{})})),behaviorGraph:{seed:20260917,variables:{fireEnabled:true},roles:{helper:{candidates:[...members],initial:null}},initial:'warm',states,activities,edges,handlers}};
 }
+// Social life is authored. The scene graph keeps two named clocks (a social beat and the meteor clock), picks
+// participants with reservations and broadcasts, runs conversations turn by turn and steers the talkers' heads; each
+// camper's own graph tracks what holds its attention (`focus`: 0 fire, 1 conversation, 2 doze, 3 meteor, 4 stars),
+// dozes and wakes, follows a meteor and returns its eyes to the flames. The `social` input tells the campfire pose
+// which face and head beat to show; the ensemble only draws the streak and narrates.
+const SOCIAL=['none','talking','listening','dozing','roused','stars','pointing','watching'];
+// Where each camper glances, huddles when the fire is out, and finds a star (scene units).
+const glanceAt=[1,0,3,2],huddleWith=[2,3,0,1],starAt=[{x:300,y:40},{x:520,y:34},{x:250,y:60},{x:560,y:52}];
+const flames={type:'anchor',name:'flames'};
+function socialCamper(scope,i,members){
+ const g=scope.graph,focus=v=>({variable:'focus',op:'eq',value:v}),set=(variable,value)=>({type:'set',variable,value}),social=value=>({type:'input',actor:'$actor',input:'social',value}),look=(target,extra={})=>({type:'lookAt',actor:'$actor',target,...extra}),attend=v=>[set('focus',v),set('distracted',v!==0)];
+ const rest=[...attend(0),social('none'),look(flames)],rouse=[...attend(0),{type:'cancelTimer',id:'wake'},social('roused'),{type:'timer',id:'calm',event:'calm',after:{min:1.1,max:1.1}},look(flames)];
+ g.variables.focus=0;g.variableBounds={...g.variableBounds,focus:{min:0,max:4}};
+ // The ensemble no longer decides attention: the graph sets `distracted` itself.
+ scope.sensors=(scope.sensors||[]).filter(b=>b.source!=='campfire.distracted');
+ // Start: eyes on the flames and the glance clock running, then the cooking cycle.
+ g.states.settle={actions:[look(flames),{type:'timer',id:'glance',event:'glance',after:{min:5,max:11}}]};
+ g.edges.push({id:'settled',from:'settle',to:g.initial,after:{min:0,max:0},weight:1});g.initial='settle';
+ const neighbor=members[glanceAt[i]]??null,huddle=members[huddleWith[i]]??null;
+ g.handlers.push(
+  {event:'chat-begin',when:focus(0),actions:attend(1)},
+  {event:'chat-end',when:focus(1),actions:rest},
+  {event:'drowsy',when:focus(0),actions:[...attend(2),social('dozing'),look({type:'clear'}),{type:'timer',id:'wake',event:'wake',after:{min:9,max:14}}]},
+  {event:'wake',when:focus(2),actions:rest},
+  ...['noise','face-shoo','food-throw','cooking-burn'].map(event=>({event,when:focus(2),actions:rouse})),
+  {event:'calm',when:focus(0),actions:[social('none')]},
+  {event:'stargaze',when:focus(0),actions:[...attend(4),social('stars'),look({type:'point',...(starAt[i]||starAt[0])},{}),{type:'timer',id:'stars-done',event:'stars-done',after:{min:6,max:11}}]},
+  {event:'stars-done',when:focus(4),actions:rest},
+  // The noticer points for a moment and keeps tracking the streak; followers turn when the news reaches them.
+  {event:'meteor-notice',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('pointing'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor',duration:3.4}),{type:'timer',id:'point-down',event:'point-down',after:{min:1.5,max:1.5}}]},
+  {event:'point-down',when:focus(3),actions:[social('watching')]},
+  {event:'meteor-follow',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('watching'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor',duration:2.6})]},
+  {event:'actor.look.completed',match:{id:'meteor'},when:focus(3),actions:rest},
+  {event:'actor.command.failed',match:{id:'meteor'},when:focus(3),actions:rest},
+  {event:'glance',actions:[{type:'timer',id:'glance',event:'glance',after:{min:6,max:13}}]},
+  ...(neighbor?[{event:'glance',when:focus(0),actions:[look({type:'joint',actor:neighbor,joint:'head'},{id:'glance',duration:1.6})]}]:[]),
+  {event:'actor.look.completed',match:{id:'glance'},when:focus(0),actions:[look(flames)]},
+  {event:'chill',actions:[...attend(0),{type:'cancelTimer',id:'wake'},social('none'),...(huddle?[look({type:'joint',actor:huddle,joint:'head'},{})]:[])]},
+  {event:'warmth',when:focus(0),actions:[look(flames)]});
+}
+function withCampfireSocial(scene){
+ const members=scene.ensemble.members,g=scene.behaviorGraph,role=r=>'$role.'+r,on=(id,from,to,event,extra={})=>({id,from,to,event,weight:1,...extra}),after=(id,from,to,min,max,extra={})=>({id,from,to,after:{min,max},weight:1,...extra}),input=(actor,value)=>({type:'input',actor,input:'social',value});
+ for(const id of members){const pack=scene.packs[scene.actors.find(a=>a.id===id).pack];pack.inputs.social??={type:'string',default:'none',options:[...SOCIAL]};}
+ for(const [i,id] of members.entries()){const scope=scene.actorBehaviors.find(s=>s.actor===id);if(scope&&!Object.hasOwn(scope.graph.variables,'focus'))socialCamper(scope,i,members);}
+ scene.anchors={...scene.anchors,flames:{type:'point',x:400,y:318}};
+ scene.gaze=[...(scene.gaze||[]).filter(e=>!members.includes(e.actor)),...members.map(actor=>({actor,joint:'head',maxYaw:50,maxPitch:22,omega:6}))];
+ Object.assign(g.roles,{chatA:{candidates:[...members],initial:null},chatB:{candidates:[...members],initial:null},noticer:{candidates:[...members],initial:null}});
+ g.variables.turns=0;g.variables.beats=0;g.variableBounds={...g.variableBounds,beats:{min:0,max:2}};
+ const awake={variable:'focus',op:'neq',value:2},free=[{variable:'focus',op:'eq',value:0},{variable:'cooking',op:'eq',value:false},{variable:'busy',op:'eq',value:false}];
+ const chatting=['chat-open','chat-a','chat-b'],follow=extra=>({type:'broadcast',id:'follow',event:'meteor-follow',target:'all',where:[awake,{variable:'busy',op:'eq',value:false}],delay:{min:1.05,max:1.2},stagger:{min:.08,max:.28},...extra});
+ // Two clocks that keep running across states: a social beat every 7-16 s and a meteor every 22-48 s.
+ g.states.warm.actions.push({type:'timer',id:'social',event:'social-beat',after:{min:3,max:6},keep:true},{type:'timer',id:'meteor-clock',event:'meteor',after:{min:8,max:20},keep:true});
+ Object.assign(g.states,{
+  chat:{actions:[{type:'reserve',id:'chat',roles:['chatA','chatB'],pool:[...members],where:free,order:'random',onSuccess:'chat-ready',onFailure:'chat-none'}]},
+  // A turns to B and starts; B turns back. Turns alternate until one of them winds it down.
+  'chat-open':{actions:[{type:'set',variable:'turns',value:0},{type:'broadcast',event:'chat-begin',target:[role('chatA'),role('chatB')]},{type:'lookAt',actor:role('chatA'),target:{type:'joint',actor:role('chatB'),joint:'head'}},input(role('chatA'),'talking'),input(role('chatB'),'listening')]},
+  'chat-a':{actions:[{type:'add',variable:'turns',value:1},{type:'lookAt',actor:role('chatB'),target:{type:'joint',actor:role('chatA'),joint:'head'}},input(role('chatA'),'talking'),input(role('chatB'),'listening')]},
+  'chat-b':{actions:[{type:'add',variable:'turns',value:1},input(role('chatB'),'talking'),input(role('chatA'),'listening')]},
+  // Each partner's own graph ends its part (face, attention and look) when the farewell reaches it.
+  'chat-close':{actions:[input(role('chatA'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:.2,max:.6},stagger:{min:.2,max:.6}},{type:'release',id:'chat'}]},
+  // A startled partner ends the talk; the other keeps looking at them for a beat before turning back to the fire.
+  'chat-abort':{actions:[input(role('chatA'),'listening'),input(role('chatB'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:1.2,max:1.8}},{type:'release',id:'chat'}]},
+  // A meteor hushes the talk; the meteor broadcasts turn both heads. A partner the news does not reach ends its
+  // part when the late farewell arrives (partners who looked up have moved on and ignore it).
+  'chat-hush':{actions:[input(role('chatA'),'listening'),input(role('chatB'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:4.2,max:4.8}},{type:'release',id:'chat'}]},
+  drowse:{actions:[{type:'broadcast',id:'drowse',event:'drowsy',target:'one',where:free}]},
+  stargaze:{actions:[{type:'broadcast',id:'stargaze',event:'stargaze',target:'one',where:free}]}});
+ g.states.cold.actions.push({type:'release',id:'chat'},{type:'broadcast',event:'chill',target:'all'});
+ g.states.approach.actions.push({type:'lookAt',actor:'$role.helper',target:{type:'anchor',name:'fire'}});
+ g.handlers.push(
+  {event:'social-beat',actions:[{type:'add',variable:'beats',value:1},{type:'timer',id:'social',event:'social-beat',after:{min:7,max:16}}]},
+  {event:'doze',actions:[{type:'broadcast',id:'drowse',event:'drowsy',target:'one',where:free}]},
+  {event:'meteor',actions:[{type:'role',role:'noticer',actor:null},{type:'broadcast',id:'notice',event:'meteor-notice',target:'one',assignRole:'noticer',where:[awake,{variable:'cooking',op:'eq',value:false},{variable:'busy',op:'eq',value:false}],delay:{min:.45,max:.45}},follow({exclude:[role('noticer')]}),{type:'ensemble',event:'meteor'},{type:'timer',id:'meteor-clock',event:'meteor',after:{min:22,max:48}}]},
+  // Nobody awake to notice first: everyone who can still looks up, a little later.
+  {event:'actor.command.failed',match:{id:'notice'},actions:[follow()]},
+  {event:'camper-startled',actions:[{type:'broadcast',event:'noise',target:'others',delay:{min:.15,max:.45},stagger:{min:.05,max:.25}}]});
+ for(const h of g.handlers)if(['food-throw','face-shoo'].includes(h.event))h.actions.push({type:'event',event:'camper-startled'});
+ g.handlers.find(h=>h.event==='fire-lit')?.actions.push({type:'broadcast',event:'warmth',target:'all'});
+ for(const id of members){const burn=g.activities['burn-'+id];if(burn)burn.onStart=[...(burn.onStart||[]),{type:'event',event:'camper-startled'}];}
+ const douse=g.edges.find(e=>e.id==='douse-warm');
+ g.edges.push(
+  // The evening opens with a conversation; later beats vary.
+  on('beat-chat','warm','chat','social-beat',{weight:50}),...[['beat-doze','drowse',22],['beat-stars','stargaze',18],['beat-quiet','warm',10]].map(([id,to,weight])=>on(id,'warm',to,'social-beat',{weight,when:{variable:'beats',op:'gt',value:1}})),
+  on('asked-chat','warm','chat','conversation'),on('chat-ready','chat','chat-open','chat-ready'),on('chat-none','chat','warm','chat-none'),
+  after('first-turn','chat-open','chat-a',.5,.9),
+  after('a-to-b','chat-a','chat-b',2.4,4.2,{weight:4,when:{variable:'turns',op:'lt',value:6}}),after('a-winds-down','chat-a','chat-close',2.4,4.2,{when:{variable:'turns',op:'gt',value:1}}),
+  after('b-to-a','chat-b','chat-a',2.2,4,{weight:4,when:{variable:'turns',op:'lt',value:6}}),after('b-winds-down','chat-b','chat-close',2.2,4),
+  after('chat-closed','chat-close','warm',0,0),after('chat-aborted','chat-abort','warm',0,0),after('chat-hushed','chat-hush','warm',0,0),
+  after('dozed','drowse','warm',0,0),after('stargazed','stargaze','warm',0,0),
+  ...chatting.flatMap(from=>[on('meteor-'+from,from,'chat-hush','meteor'),...['chatA','chatB'].map(r=>on('startled-'+r+'-'+from,from,'chat-abort','camper-startled',{when:{role:r,op:'eq',value:'$actor'}})),...(douse?[{...douse,id:'douse-'+from,from}]:[])]),
+  ...(douse?['chat','drowse','stargaze','chat-close','chat-abort','chat-hush'].map(from=>({...douse,id:'douse-'+from,from})):[]));
+ scene.requiredFeatures=[...new Set([...(scene.requiredFeatures||[]),'graph-gaze','graph-timers','graph-conditions','graph-anchors','graph-roles','graph-broadcast'])];return scene;
+}
+/** Explicit migration for campfires whose fire and cooking already run on graphs (they have a `helper` role):
+ * conversations, dozing and meteors move from the ensemble into those graphs. Artwork and clips stay as they are. */
+export function convertCampfireSocial(document){if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.helper||document.ensemble.members.some(id=>!document.actorBehaviors?.some(s=>s.actor===id)))throw Error('Convert the campfire cooking and fire recovery first.');const scene=withCampfireSocial(structuredClone(document));scene.revision++;return scene;}
 /** Explicit migration preserves existing actor graphs and character artwork. */
 export function convertCampfireCooking(document){if(document.ensemble?.type!=='campfire')throw Error('Expected a campfire scene.');const scene=withCampfireCooking(structuredClone(document));scene.revision++;return scene;}
 export function createCampfire(){
  const outfits=[{clothing:'#de9b69',hair:'#674538',eyes:'#477b78'},{clothing:'#a9bf8c',hair:'#b57840',eyes:'#72509b'},{clothing:'#a29acf',hair:'#372f3e',eyes:'#438e9a'},{clothing:'#78afb0',hair:'#ceb16d',eyes:'#729052'}],hair=['bob','curls','swept','ponytail'],campers=[[320,.92,302,24],[470,.92,295,-24],[235,1.12,407,135],[567,1.12,411,-135]].map(([x,scale,ground,yaw],i)=>camper(i,x,scale,outfits[i],hair[i],ground,yaw)),members=campers.map(c=>c.a.id),direction=campfireDirection(members);
- return withCampfireCooking(addCampfireEffects({schemaVersion:1,kind:'scene',id:'campfire-night',name:'Campfire night',revision:0,bounds:{width:800,height:450},presentation:'live',interactions:[{id:'fire-click',actor:'fire',gesture:'click',response:'event',event:'extinguish-fire',resistance:0},...campers.flatMap(({a})=>[{id:a.id+'-food',actor:a.id,joint:'food',gesture:'drag',response:'carry',event:'food-throw',resistance:0},{id:a.id+'-head',actor:a.id,joint:'head',gesture:'drag',response:'resist',event:'face-shoo',resistance:.8},...['hold-hand','take-hand'].map(joint=>({id:a.id+'-'+joint,actor:a.id,joint,gesture:'drag',response:'resist',event:'face-shoo',resistance:.65})),{id:a.id+'-hover',actor:a.id,gesture:'hover-fast',response:'event',event:'face-shoo',resistance:0,threshold:450}])],behaviorGraph:direction.behaviorGraph,anchors:direction.anchors,locomotion:direction.locomotion,requiredFeatures:['spatial-rig','scene-lighting','scenery-layers','campfire-ensemble','soft-limbs','hair-shell','behavior-graphs','pointer-interactions','action-variations','graph-roles','graph-locomotion','graph-anchors','graph-commands','graph-broadcast'],ensemble:{type:'campfire',seed:20260917,members,sky:'night'},packs:{night:sky(),fire:fire(),...Object.fromEntries(campers.map(({a,p})=>[a.pack,p]))},actors:[actor('night','night','background'),campers[0].a,campers[1].a,actor('fire','fire','characters'),campers[2].a,campers[3].a],lighting:{enabled:true,shading:'cel',celThickness:.4,celIntensity:.72,type:'point',receiver:'floor',pointX:400,pointY:315,pointHeight:100,range:390,intensity:1.5,ambient:.48,color:'#ffd099',shadowColor:'#091420',floorY:365,wallY:280,floorShadow:.25,wallShadow:0,reflection:0,softness:0,gloss:.2,motion:'flicker',flicker:.35,motionSpeed:1}}));
+ return withCampfireSocial(withCampfireCooking(addCampfireEffects({schemaVersion:1,kind:'scene',id:'campfire-night',name:'Campfire night',revision:0,bounds:{width:800,height:450},presentation:'live',interactions:[{id:'fire-click',actor:'fire',gesture:'click',response:'event',event:'extinguish-fire',resistance:0},...campers.flatMap(({a})=>[{id:a.id+'-food',actor:a.id,joint:'food',gesture:'drag',response:'carry',event:'food-throw',resistance:0},{id:a.id+'-head',actor:a.id,joint:'head',gesture:'drag',response:'resist',event:'face-shoo',resistance:.8},...['hold-hand','take-hand'].map(joint=>({id:a.id+'-'+joint,actor:a.id,joint,gesture:'drag',response:'resist',event:'face-shoo',resistance:.65})),{id:a.id+'-hover',actor:a.id,gesture:'hover-fast',response:'event',event:'face-shoo',resistance:0,threshold:450}])],behaviorGraph:direction.behaviorGraph,anchors:direction.anchors,locomotion:direction.locomotion,requiredFeatures:['spatial-rig','scene-lighting','scenery-layers','campfire-ensemble','soft-limbs','hair-shell','behavior-graphs','pointer-interactions','action-variations','graph-roles','graph-locomotion','graph-anchors','graph-commands','graph-broadcast'],ensemble:{type:'campfire',seed:20260917,members,sky:'night'},packs:{night:sky(),fire:fire(),...Object.fromEntries(campers.map(({a,p})=>[a.pack,p]))},actors:[actor('night','night','background'),campers[0].a,campers[1].a,actor('fire','fire','characters'),campers[2].a,campers[3].a],lighting:{enabled:true,shading:'cel',celThickness:.4,celIntensity:.72,type:'point',receiver:'floor',pointX:400,pointY:315,pointHeight:100,range:390,intensity:1.5,ambient:.48,color:'#ffd099',shadowColor:'#091420',floorY:365,wallY:280,floorShadow:.25,wallShadow:0,reflection:0,softness:0,gloss:.2,motion:'flicker',flicker:.35,motionSpeed:1}})));
 }

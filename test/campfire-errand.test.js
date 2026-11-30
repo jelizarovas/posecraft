@@ -32,7 +32,7 @@ test('a flame disabled mid-errand sends the helper home; a disabled flame keeps 
   const id=fireOf(d,f).actor;assert.ok(id);c.dispatch('disable-source');for(let t=0;t<6;t+=.1)f=c.step(.1);
   assert.equal(f.behavior.state,'blocked');assert.equal(helperOf(f),null);assert.ok(distance(groundNow(d,f,id),ground(d,id))<1e-6,'the helper is back on the seat, not stranded at the hearth');
   for(let t=0;t<20;t+=.1){f=c.step(.1);for(const v of campers(d))assert.ok(distance(groundNow(d,f,v),ground(d,v))<1e-6,'nobody walks to a dead hearth');}
-  c.dispatch('enable-source');f=c.step(.05);assert.equal(fireOf(d,f).lit,true);assert.equal(f.behavior.state,'warm');
+  c.dispatch('enable-source');f=c.step(.05);assert.equal(fireOf(d,f).lit,true);assert.equal(fireState(f),'warm');
  }finally{c.dispose();}
  const off=createCampfire();off.emitters.find(e=>e.id==='fire-flame').enabled=false;const {trace}=runWith(off,{until:30});assert.equal(trace.displacements.length,0,'an authored-off flame never sends a helper');assert.ok(trace.events.some(e=>e.type==='fire-restart-blocked'));
 });
@@ -85,7 +85,7 @@ import {BehaviorRuntime} from '../src/behaviors.js';
 import {ActorBehaviorRuntime} from '../src/actor-behaviors.js';
 import {CampfireEnsemble} from '../src/ensemble.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
-import {kernelProviders,jointPoint} from './helpers/choreography.js';
+import {kernelProviders,jointPoint,fireState} from './helpers/choreography.js';
 import {sampleClip,wrapAngle} from '../src/index.js';
 const controllers=d=>[new SceneController(d),new IllustrationController(d,{...kernelProviders,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,behaviorFactory:BehaviorRuntime,pointerFactory:ScenePointerInteraction})];
 const graphOf=c=>c.graph||c.behaviors;

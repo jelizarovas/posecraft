@@ -9,6 +9,7 @@ import {sampleEmitters} from '../src/emitters.js';
 import {lightingConfig,sampleLighting} from '../src/lighting.js';
 import {renderSVG} from '../src/svg.js';
 import {createCampfire} from '../examples/campfire.js';
+import {fireState} from './helpers/choreography.js';
 const fixture=()=>{const d=createDrawing(),p=Object.values(d.packs)[0];p.inputs.flag={type:'boolean',default:false};p.inputs.emotion={type:'string',default:'neutral',options:['neutral','happy']};d.presentation='live';d.emitters=[createEmitter('flame','fire')];d.lighting={enabled:true,emitter:'fire',showSource:true};d.behaviorGraph={seed:73,variables:{enabled:true,count:0},initial:'on',states:{on:{actions:[{type:'emitter',emitter:'fire',enabled:true}]},off:{actions:[{type:'emitter',emitter:'fire',enabled:false}]},happy:{actions:[{type:'input',actor:'$actor',input:'emotion',value:'happy'}]}},edges:[{id:'stop',from:'*',to:'off',event:'stop',weight:1},{id:'restart',from:'off',to:'on',after:{min:.2,max:.4},when:{variable:'enabled',op:'eq',value:true},weight:1},{id:'smile',from:'on',to:'happy',event:'smile',weight:1}],handlers:[{event:'flag',actions:[{type:'input',actor:'$actor',input:'flag',value:true},{type:'set',variable:'count',value:7}]}]};return d;};
 
 test('weighted branches and randomized delays are seeded, resettable and indefinite',()=>{
@@ -53,5 +54,5 @@ test('pointer event commands replay once, with unchanged graph state on handler-
 
 
 test('cold campfire recovers through fire-lit event and seeks identically without generated log entries',()=>{
- const d=createCampfire(),c=new SceneController(d);c.dispatch('extinguish-fire');const cold=c.frame();assert.equal(cold.behavior.state,'cold');assert.equal(cold.ensemble.fire.lit,false);assert.ok(Object.values(cold.emitterOverrides).some(e=>!e.enabled));for(let i=0;i<600;i++)c.step(.1);const expected=c.frame();assert.equal(expected.behavior.state,'warm');assert.equal(expected.ensemble.fire.lit,true);assert.equal(c.log.length,1);assert.deepEqual(c.seek(60),expected);
+ const d=createCampfire(),c=new SceneController(d);c.dispatch('extinguish-fire');const cold=c.frame();assert.equal(cold.behavior.state,'cold');assert.equal(cold.ensemble.fire.lit,false);assert.ok(Object.values(cold.emitterOverrides).some(e=>!e.enabled));for(let i=0;i<600;i++)c.step(.1);const expected=c.frame();assert.equal(fireState(expected),'warm');assert.equal(expected.ensemble.fire.lit,true);assert.equal(c.log.length,1);assert.deepEqual(c.seek(60),expected);
 });

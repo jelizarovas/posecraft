@@ -2,7 +2,7 @@ import type {SceneDocument} from './schema.js';
 import type {SceneController,Frame} from './scene.js';
 import type {ObjectOwner} from './scene-objects.js';
 import type {BehaviorPayload} from './behaviors.js';
-export interface GameBehaviorState {state:string;variables:Record<string,boolean|number>;age:number;rng:number;payload:BehaviorPayload;deadlines:Record<string,number>;emitters:Record<string,{enabled:boolean}>;roles?:Record<string,string|null>;reservations?:Array<{id:string;roles:string[];actors:string[]}>;deliveries?:Array<{remaining:number;serial:number;actor:string;event:string;id?:string}>;serial?:number}
+export interface GameBehaviorState {state:string;variables:Record<string,boolean|number>;age:number;rng:number;payload:BehaviorPayload;deadlines:Record<string,number>;emitters:Record<string,{enabled:boolean}>;roles?:Record<string,string|null>;reservations?:Array<{id:string;roles:string[];actors:string[]}>;deliveries?:Array<{remaining:number;serial:number;actor:string;event:string;id?:string}>;timers?:Array<{remaining:number;serial:number;id:string;event:string}>;serial?:number}
 /** Version 1 is a semantic resume, not a physics or command-promise checkpoint. */
 export interface GameSceneSnapshot {
  format:'posecraft-game-state';version:1;scene:string;time:number;

@@ -9,10 +9,12 @@ export class GazeRuntime {
  reset(){this.state={};}
  busy(actor){return !!this.state[actor];}
  command(actor,{target,id,duration,weight=1},time,gen){const old=this.state[actor],replaced=old?.target&&old.id?{id:old.id,gen:old.gen}:null,s=this.state[actor]=old||{x:[0,0,0],v:[0,0,0]};Object.assign(s,{target:target.type==='clear'?null:target,id:id??null,gen,until:duration?time+duration:null,weight});return replaced;}
- // Desired offsets (degrees) from an evaluated frame that has no gaze applied.
+ // Desired offsets (degrees) from an evaluated frame that has no gaze applied. A positive yaw turns the face
+ // toward screen right while it faces the camera (forward z > 0) and toward screen left while it faces away;
+ // a positive pitch raises the face.
  goal(actor,frame,target,weight){const e=this.entries.get(actor),a=this.document.actors.find(a=>a.id===actor),pack=this.document.packs[a.pack],f=frame.actors.find(f=>f.id===actor),p=resolveTarget(this.document,frame,target);if(!p||!f)return null;
   const j=(pack.spatial?spatialKinematics(pack,f.pose):forwardKinematics(pack.joints,f.pose))[e.joint],q=localPoint(p,f.placement||a.transform),dx=q.x-j.x,dy=q.y-j.y,d=Math.hypot(dx,dy)||1,rotation=j.rotation??Math.atan2(j.m[3],j.m[0])*deg,turn=e.maxAngle??(e.maxYaw===undefined&&e.maxPitch===undefined?30:0);
-  return [turn?clamp(wrapAngle(Math.atan2(dy,dx)*deg-rotation-(e.forward||0)),-turn,turn):0,e.maxYaw?clamp(Math.asin(dx/d)*deg,-e.maxYaw,e.maxYaw):0,e.maxPitch?clamp(Math.asin(dy/d)*deg,-e.maxPitch,e.maxPitch):0].map(v=>v*weight);}
+  return [turn?clamp(wrapAngle(Math.atan2(dy,dx)*deg-rotation-(e.forward||0)),-turn,turn):0,e.maxYaw?clamp(Math.asin(dx/d)*deg*(j.m?.[8]<0?-1:1),-e.maxYaw,e.maxYaw):0,e.maxPitch?clamp(-Math.asin(dy/d)*deg,-e.maxPitch,e.maxPitch):0].map(v=>v*weight);}
  tick(dt,time,frame,reduced,disabled){const events=[];
   for(const [actor,s] of Object.entries(this.state)){if(disabled.has(actor))continue;
    if(s.target&&s.until!==null&&(reduced||time+1e-9>=s.until)){events.push({type:'actor.look.completed',actor,id:s.id,gen:s.gen});

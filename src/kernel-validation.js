@@ -2,7 +2,7 @@
 // Runtime modules never import this file, so opt-in entries stay separate.
 const id=/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/,eventName=/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/;
 import {roleRef,contactPacks,kernelNeeded,kernelConstruct} from './kernel-refs.js';
-export const kernelActions=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say'];
+export const kernelActions=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say','timer','cancelTimer'];
 import {validateObjectCommand} from './scene-objects.js';
 import {validBehaviorInput} from './behaviors.js';
 import {actorChoices,refValid,validTarget} from './kernel-targets.js';
@@ -21,7 +21,7 @@ export function validateRoles(doc,g,check){
  check(doc.requiredFeatures?.includes('graph-roles'),'requiredFeatures','Declare graph-roles.');
 }
 const plain=v=>typeof v==='string'&&v.length>0&&v.length<=280&&!/[<>\u0000-\u001f\u007f]/.test(v);
-const kernelFeature={role:'graph-roles',reserve:'graph-roles',release:'graph-roles',broadcast:'graph-broadcast',lookAt:'graph-gaze',moveTo:'graph-locomotion',cancelMotion:'graph-locomotion',cancelActivity:'graph-commands',contact:'graph-contacts',say:'graph-commands'};
+const kernelFeature={role:'graph-roles',reserve:'graph-roles',release:'graph-roles',broadcast:'graph-broadcast',lookAt:'graph-gaze',moveTo:'graph-locomotion',cancelMotion:'graph-locomotion',cancelActivity:'graph-commands',contact:'graph-contacts',say:'graph-commands',timer:'graph-timers',cancelTimer:'graph-timers'};
 function kernelTypeError(doc,a,ctx){
  const roles=ctx.roles||{},scene=!ctx.owner,gazed=v=>doc.gaze?.some(e=>e.actor===v),walks=v=>doc.locomotion?.some(e=>e.actor===v);
  if(!doc.requiredFeatures?.includes(kernelFeature[a.type]))return 'Declare '+kernelFeature[a.type]+'.';
@@ -31,12 +31,15 @@ function kernelTypeError(doc,a,ctx){
   case 'reserve':{const where=a.where===undefined?[]:Array.isArray(a.where)?a.where:[a.where];return ok(scene&&keys(a,['type','id','roles','pool','where','order','onSuccess','onFailure'])&&typeof a.id==='string'&&id.test(a.id)&&Array.isArray(a.roles)&&a.roles.length>=1&&a.roles.length<=4&&new Set(a.roles).size===a.roles.length&&a.roles.every(r=>record(roles[r]))&&(a.pool===undefined||Array.isArray(a.pool)&&a.pool.length<=24&&new Set(a.pool).size===a.pool.length&&a.pool.every(v=>doc.actors.some(x=>x.id===v)))&&(!Array.isArray(a.where)||a.where.length>=1&&a.where.length<=4)&&where.every(w=>validWhere(doc,w))&&(a.order===undefined||['random','document','reverse'].includes(a.order))&&[a.onSuccess,a.onFailure].every(e=>e===undefined||typeof e==='string'&&eventName.test(e)));}
   case 'release':return ok(scene&&keys(a,['type','id'])&&(a.id===undefined||ctx.reserves?.has(a.id)));
   // Recipients without an actor graph are skipped at run time (no recipient fails the broadcast).
-  case 'broadcast':{const refs=v=>Array.isArray(v)&&v.length>=1&&v.length<=24&&v.every(r=>refValid(doc,r,ctx));return ok(keys(a,['type','id','event','target','exclude','delay','stagger','assignRole'])&&optId&&typeof a.event==='string'&&eventName.test(a.event)&&(['all','others','one'].includes(a.target)||refs(a.target))&&(a.exclude===undefined||refs(a.exclude))&&(a.delay===undefined||range(a.delay,60))&&(a.stagger===undefined||range(a.stagger,60))&&(a.assignRole===undefined||scene&&a.target==='one'&&record(roles[a.assignRole])));}
+  case 'broadcast':{const refs=v=>Array.isArray(v)&&v.length>=1&&v.length<=24&&v.every(r=>refValid(doc,r,ctx)),where=a.where===undefined?[]:Array.isArray(a.where)?a.where:[a.where];return ok(keys(a,['type','id','event','target','exclude','delay','stagger','assignRole','where'])&&optId&&(!Array.isArray(a.where)||a.where.length>=1&&a.where.length<=4)&&where.every(w=>validWhere(doc,w))&&typeof a.event==='string'&&eventName.test(a.event)&&(['all','others','one'].includes(a.target)||refs(a.target))&&(a.exclude===undefined||refs(a.exclude))&&(a.delay===undefined||range(a.delay,60))&&(a.stagger===undefined||range(a.stagger,60))&&(a.assignRole===undefined||scene&&a.target==='one'&&record(roles[a.assignRole])));}
   case 'lookAt':return ok(keys(a,['type','id','actor','target','duration','weight'])&&optId&&refValid(doc,a.actor,ctx,gazed)&&validTarget(doc,a.target,ctx,['point','actor','joint','prop','object','anchor','clear'])&&(a.duration===undefined||fin(a.duration,.05,180))&&(a.weight===undefined||fin(a.weight,0,1)));
   case 'moveTo':return ok(keys(a,['type','id','actor','target','stopDistance','speed','timeout'])&&optId&&refValid(doc,a.actor,ctx,walks)&&validTarget(doc,a.target,ctx,['point','home','anchor','actor','prop','object'])&&(a.stopDistance===undefined||fin(a.stopDistance,0,500))&&(a.speed===undefined||fin(a.speed,1,1000))&&(a.timeout===undefined||fin(a.timeout,.1,600)));
   case 'cancelMotion':return ok(keys(a,['type','actor'])&&refValid(doc,a.actor,ctx,walks));
   case 'cancelActivity':return ok(keys(a,['type','actor'])&&refValid(doc,a.actor,ctx));
   case 'contact':{const c=doc.contacts?.find(c=>c.id===a.contact);return ok(keys(a,['type','id','contact','enabled','target'])&&optId&&c?.gate==='graph'&&typeof a.enabled==='boolean'&&(a.target===undefined||validTarget(doc,a.target,ctx,['point','joint','prop','object','anchor'])));}
+  // Named timers send an event into their own graph (`keep` leaves a pending timer running).
+  case 'timer':return ok(keys(a,['type','id','event','after','keep'])&&typeof a.id==='string'&&id.test(a.id)&&typeof a.event==='string'&&eventName.test(a.event)&&range(a.after,86400)&&(a.keep===undefined||typeof a.keep==='boolean'));
+  case 'cancelTimer':return ok(keys(a,['type','id'])&&typeof a.id==='string'&&id.test(a.id)&&!!ctx.timers?.has(a.id));
   case 'say':return ok(keys(a,['type','id','actor','text','awaitAck'])&&typeof a.id==='string'&&id.test(a.id)&&refValid(doc,a.actor,ctx)&&plain(a.text)&&(a.awaitAck===undefined||typeof a.awaitAck==='boolean'));
  }
  return 'Unknown behavior action.';
@@ -80,10 +83,12 @@ export function kernelActionError(doc,a,ctx){
 const coreActions=['set','add','perform','input','emitter','ensemble','object','event'];
 /** Roles, handler/edge `match` filters and role conditions of one graph. */
 export function kernelGraphCheck(doc,g,check,ctx){
- if(!ctx.owner)validateRoles(doc,g,check);else check(g.roles===undefined,'behaviorGraph.roles','Only the scene graph owns roles.');const commands=doc.requiredFeatures?.includes('graph-commands');ctx.reserves=new Set(actionLists(g).flat().filter(a=>a?.type==='reserve').map(a=>a.id));
- for(const h of Array.isArray(g.handlers)?g.handlers:[])if(h?.match!==undefined)check(commands&&validMatch(doc,h.match,ctx),'behaviorGraph.handlers','Invalid handler match; declare graph-commands.');
+ if(!ctx.owner)validateRoles(doc,g,check);else check(g.roles===undefined,'behaviorGraph.roles','Only the scene graph owns roles.');const commands=doc.requiredFeatures?.includes('graph-commands');ctx.reserves=new Set(actionLists(g).flat().filter(a=>a?.type==='reserve').map(a=>a.id));ctx.timers=new Set(actionLists(g).flat().filter(a=>a?.type==='timer').map(a=>a.id));
+ for(const h of Array.isArray(g.handlers)?g.handlers:[]){if(h?.match!==undefined)check(commands&&validMatch(doc,h.match,ctx),'behaviorGraph.handlers','Invalid handler match; declare graph-commands.');if(h?.when!==undefined)check(doc.requiredFeatures?.includes('graph-conditions')&&validConditions(doc,g,h.when,ctx),'behaviorGraph.handlers','Handler conditions are one to four variable conditions (role conditions in the scene graph); declare graph-conditions.');}
  for(const e of Array.isArray(g.edges)?g.edges:[]){if(e?.match!==undefined)check(commands&&e.event!==undefined&&validMatch(doc,e.match,ctx),'behaviorGraph.edges','Event edges may match actor, id or contact; declare graph-commands.');if(e?.when?.role!==undefined)check(!ctx.owner&&validRoleCondition(doc,e.when,ctx),'behaviorGraph.edges','Invalid role condition.');}
 }
+/** Handler `when`: one condition or a list of up to four, each on a graph variable or (scene graph only) a role. */
+export function validConditions(doc,g,w,ctx){const list=Array.isArray(w)?w:[w];return list.length>=1&&list.length<=4&&list.every(c=>c?.role!==undefined?!ctx.owner&&validRoleCondition(doc,c,ctx):keys(c,['variable','op','value'])&&record(g.variables)&&Object.hasOwn(g.variables,c.variable)&&ops.includes(c.op)&&(typeof c.value==='boolean'||Number.isFinite(c.value))&&typeof c.value===typeof g.variables[c.variable]&&(['eq','neq'].includes(c.op)||typeof c.value==='number'));}
 const actionLists=g=>[...Object.values(record(g.states)?g.states:{}).map(s=>s?.actions),...(Array.isArray(g.handlers)?g.handlers:[]).map(h=>h?.actions),...Object.values(record(g.activities)?g.activities:{}).flatMap(r=>[r?.onStart,r?.onSuccess,r?.onFailure,...[...(r?.variants||[]),...(r?.failureVariants||[])].map(v=>v?.onSuccess)])].filter(Array.isArray);
 const refFields=a=>['actor','from'].filter(k=>typeof a.command?.[k]==='string'&&(a.command[k]==='$actor'||roleRef.test(a.command[k])));
 /** Object commands may name `$actor` or `$role.x`; every possible holder must accept the grip. */

@@ -24,11 +24,11 @@ function supported(document){
 }
 function graphState(runtime){
  if(!runtime)return null;
- return {state:runtime.state,variables:copy(runtime.variables),age:Math.max(0,runtime.time-runtime.enteredAt),rng:runtime.rng>>>0,payload:copy(runtime.payload),deadlines:Object.fromEntries([...runtime.deadlines].map(([id,time])=>[id,Math.max(0,time-runtime.time)])),emitters:copy(runtime.emitterOverrides),...(runtime.roles?{roles:copy(runtime.roles)}:{}),...(runtime.deliveries?{reservations:copy(runtime.reservations),deliveries:runtime.deliveries.map(({due,...d})=>({...d,remaining:Math.max(0,due/1e6-runtime.time)})),serial:runtime.serial}:{})};
+ return {state:runtime.state,variables:copy(runtime.variables),age:Math.max(0,runtime.time-runtime.enteredAt),rng:runtime.rng>>>0,payload:copy(runtime.payload),deadlines:Object.fromEntries([...runtime.deadlines].map(([id,time])=>[id,Math.max(0,time-runtime.time)])),emitters:copy(runtime.emitterOverrides),...(runtime.roles?{roles:copy(runtime.roles)}:{}),...(runtime.deliveries?{reservations:copy(runtime.reservations),deliveries:runtime.deliveries.map(({due,...d})=>({...d,remaining:Math.max(0,due/1e6-runtime.time)})),timers:runtime.timers.map(({due,...t})=>({...t,remaining:Math.max(0,due/1e6-runtime.time)})),serial:runtime.serial}:{})};
 }
 function validateGraph(document,graph,state){
  if(!graph){check(state===null,'unexpected behavior state.');return;}
- check(fields(state,['state','variables','age','rng','payload','deadlines','emitters','roles','reservations','deliveries','serial'])&&Object.hasOwn(graph.states,state.state),'unknown behavior state.');
+ check(fields(state,['state','variables','age','rng','payload','deadlines','emitters','roles','reservations','deliveries','timers','serial'])&&Object.hasOwn(graph.states,state.state),'unknown behavior state.');
  validateGraphMemory(document,graph,state);
  check(sameKeys(state.variables,graph.variables),'behavior variables differ.');
  for(const [name,value] of Object.entries(state.variables)){validateBehaviorVariable(graph,name,value);const bounds=graph.variableBounds?.[name];check(!bounds||finite(value,bounds.min,bounds.max),'behavior variable outside authored bounds.');}
@@ -46,7 +46,7 @@ function restoreGraph(runtime,state,time){
  // graph activities and queued events are deliberately not resumable promises.
  runtime.queue=[];runtime.activities.actions.clear();runtime.transitions=0;runtime.droppedEvents=0;
  if(runtime.roles)runtime.roles=state.roles?copy(state.roles):Object.fromEntries(Object.entries(runtime.graph.roles).map(([k,r])=>[k,r.initial??null]));
- if(runtime.deliveries){runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:Math.round((time+remaining)*1e6)}));runtime.serial=state.serial||0;}
+ if(runtime.deliveries){runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:Math.round((time+remaining)*1e6)}));runtime.timers=(state.timers||[]).map(({remaining,...t})=>({...copy(t),due:Math.round((time+remaining)*1e6)}));runtime.serial=state.serial||0;}
 }
 const actorIds=document=>new Set(document.actors.map(a=>a.id)),eventName=/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/,idName=/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 // Roles, reservations and pending broadcast deliveries (relative to the save time).
@@ -55,6 +55,7 @@ function validateGraphMemory(document,graph,state){
  if(state.roles!==undefined)check(graph.roles&&sameKeys(state.roles,roles)&&Object.entries(state.roles).every(([k,v])=>v===null||ids.has(v)&&(!roles[k].candidates||roles[k].candidates.includes(v))),'invalid role holders.');
  if(state.reservations!==undefined)check(Array.isArray(state.reservations)&&state.reservations.length<=16&&state.reservations.every(r=>fields(r,['id','roles','actors'])&&idName.test(r.id)&&Array.isArray(r.roles)&&Array.isArray(r.actors)&&r.roles.length===r.actors.length&&r.roles.length<=4&&r.roles.every(k=>Object.hasOwn(roles,k))&&r.actors.every(a=>ids.has(a))),'invalid reservations.');
  if(state.deliveries!==undefined)check(Array.isArray(state.deliveries)&&state.deliveries.length<=64&&state.deliveries.every(d=>fields(d,['remaining','serial','actor','event','id'])&&finite(d.remaining,0,86400)&&Number.isInteger(d.serial)&&d.serial>=0&&(document.actorBehaviors||[]).some(s=>s.actor===d.actor)&&eventName.test(d.event)&&(d.id===undefined||idName.test(d.id))),'invalid broadcast deliveries.');
+ if(state.timers!==undefined)check(Array.isArray(state.timers)&&state.timers.length<=16&&state.timers.every(t=>fields(t,['remaining','serial','id','event'])&&finite(t.remaining,0,86400)&&Number.isInteger(t.serial)&&t.serial>=0&&idName.test(t.id)&&eventName.test(t.event))&&new Set(state.timers.map(t=>t.id)).size===state.timers.length,'invalid graph timers.');
  if(state.serial!==undefined)check(Number.isInteger(state.serial)&&finite(state.serial,0,1e9),'invalid broadcast serial.');
 }
 const vec=v=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,-1e6,1e6)),point=v=>fields(v,['x','y'])&&finite(v.x)&&finite(v.y),target=(document,t,types)=>t===null||validTarget(document,t,{},types)&&!/^\$/.test(t.actor??'');

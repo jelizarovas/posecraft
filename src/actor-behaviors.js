@@ -13,7 +13,7 @@ export function validateActorBehaviors(document,check){
  }
  check(document.requiredFeatures?.includes('actor-behaviors'),'requiredFeatures','Declare actor-behaviors.');
 }
-const stateKeys=['time','rng','variables','queue','emitterOverrides','transitions','droppedEvents','state','enteredAt','payload','deadlines','reservations','deliveries','serial'];
+const stateKeys=['time','rng','variables','queue','emitterOverrides','transitions','droppedEvents','state','enteredAt','payload','deadlines','reservations','deliveries','timers','serial'];
 /** Independent bounded decision graphs sharing the ordinary behavior semantics. */
 export class ActorBehaviorRuntime {
  constructor(document,{read=()=>undefined,write=()=>{},apply=()=>{},host={}}={}){const errors=[];validateActorBehaviors(document,(ok,path,message)=>{if(!ok)errors.push(path+': '+message);});if(errors.length)throw Error(errors.join('; '));this.document=document;this.read=read;this.write=write;this.apply=apply;this.host={...host,roles:document.behaviorGraph?.roles,activities:document.behaviorGraph?.activities};this.reset();}

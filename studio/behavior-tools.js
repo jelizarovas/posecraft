@@ -14,6 +14,9 @@ import {
  defaultTarget,
  renderKernelActionFields,
  renderMatchEditor,
+ renderConditionsEditor,
+ wireConditionsEditor,
+ timerIds,
  wireKernelActionFields,
  wireMatchEditor,
 } from './kernel-tools.js';
@@ -211,6 +214,8 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     cancelActivity:'Cancel activity',
     contact:'Switch contact',
     say:'Say speech',
+    timer:'Start timer',
+    cancelTimer:'Cancel timer',
    }[type]||type);
    const types=[
     'event',
@@ -228,6 +233,8 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     ...(performers.length?['cancelActivity']:[]),
     ...(hasGraphContacts?['contact']:[]),
     'say',
+    'timer',
+    ...(timerIds(g).length?['cancelTimer']:[]),
    ];
 
    const objectActorChoices=actorPickerOptions(sd,{includeTrigger:true,includeRoles:true});
@@ -261,7 +268,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
      +'<p class="note">Transfers require the named owner and hand contact. Static objects only support enable/disable.</p>';
    };
 
-   const kernelTypes=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say'];
+   const kernelTypes=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say','timer','cancelTimer'];
    container.innerHTML=kernelTools.renderPickBanner()
     +items.map((a,i)=>`<fieldset data-action="${i}"><legend>${i+1}. ${esc(actionLabel(a.type))}</legend>`
      +select('action-type-'+i,'Action',types.map(t=>[t,actionLabel(t)]),a.type)
@@ -295,6 +302,8 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     if(type==='reserve'){let n=1;while(items.some(x=>x.id==='reserve-'+n))n++;return {type,id:'reserve-'+n,roles:[roleNames[0]]};}
     if(type==='release')return {type};
     if(type==='broadcast')return {type,event:'scene-event',target:'all'};
+    if(type==='timer'){let n=1;while(timerIds(g).includes('timer-'+n))n++;return {type,id:'timer-'+n,event:'timer-done',after:{min:1,max:1}};}
+    if(type==='cancelTimer')return {type,id:timerIds(g)[0]};
     if(type==='lookAt'){const a=owned||sd.gaze[0].actor;return {type,actor:a,target:defaultTarget(sd,'point')};}
     if(type==='moveTo'){const a=owned||sd.locomotion[0].actor;return {type,actor:a,target:defaultTarget(sd,'point')};}
     if(type==='cancelMotion'){const a=owned||sd.locomotion[0].actor;return {type,actor:a};}
@@ -420,10 +429,10 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
    const handlers=g.handlers||[];
    handlerIndex=Math.min(handlerIndex,Math.max(0,handlers.length-1));
    const cur=handlers[handlerIndex];
+   const handlerKey=(event,match,when)=>event+JSON.stringify([match??0,when??0]);
    const handlerLabel=h=>{
-    if(!h.match)return h.event;
-    const parts=[h.match.actor,h.match.id?'#'+h.match.id:'',h.match.contact?'@'+h.match.contact:''].filter(Boolean);
-    return `${h.event} [${parts.join(', ')}]`;
+    const parts=h.match?[h.match.actor,h.match.id?'#'+h.match.id:'',h.match.contact?'@'+h.match.contact:''].filter(Boolean):[],conds=[].concat(h.when??[]).map(c=>(c.role!==undefined?'role '+c.role:c.variable)+' '+c.op+' '+c.value);
+    return h.event+(parts.length?` [${parts.join(', ')}]`:'')+(conds.length?` if ${conds.join(' & ')}`:'');
    };
    fields.innerHTML='<h3>Initial variables</h3>'
     +Object.entries(g.variables).map(([name,value],i)=>input('variable-'+i,name,value)).join('')
@@ -432,7 +441,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     +button('variable-add','Add variable')
     +'<h3>Events in any state</h3>'
     +select('behavior-handler','Handler',handlers.map((h,i)=>[String(i),handlerLabel(h)]),String(handlerIndex))
-    +(cur?input('handler-name','Event name',cur.event)+renderMatchEditor(sd,'handler-match',cur.match):'')
+    +(cur?input('handler-name','Event name',cur.event)+renderMatchEditor(sd,'handler-match',cur.match)+renderConditionsEditor(sd,g,'handler-when',cur.when,{owner:owner()}):'')
     +input('handler-new-name','New event name','scene-event')
     +input('handler-new-match-id','New handler match ID (optional)','','text','placeholder="Optional command ID"')
     +button('handler-add','Add event handler')
@@ -448,15 +457,20 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
    on('handler-name',v=>{
     const nextEvent=v.trim();
     if(!eventName.test(nextEvent))return notify('Enter a valid event name.');
-    const key=nextEvent+JSON.stringify(cur.match??0);
-    if(handlers.some((h,idx)=>idx!==handlerIndex&&(h.event+JSON.stringify(h.match??0))===key))return notify('Another handler already matches that event and filter.');
+    const key=handlerKey(nextEvent,cur.match,cur.when);
+    if(handlers.some((h,idx)=>idx!==handlerIndex&&handlerKey(h.event,h.match,h.when)===key))return notify('Another handler already matches that event, filter and conditions.');
     graph(g=>{g.handlers[handlerIndex].event=nextEvent;});
    });
    if(cur){
     wireMatchEditor(fields,'handler-match',cur.match,next=>{
-     const key=cur.event+JSON.stringify(next??0);
-     if(handlers.some((h,idx)=>idx!==handlerIndex&&(h.event+JSON.stringify(h.match??0))===key))return notify('Another handler already matches that event and filter.');
+     const key=handlerKey(cur.event,next,cur.when);
+     if(handlers.some((h,idx)=>idx!==handlerIndex&&handlerKey(h.event,h.match,h.when)===key))return notify('Another handler already matches that event, filter and conditions.');
      graph(g=>{if(next)g.handlers[handlerIndex].match=next;else delete g.handlers[handlerIndex].match;});
+    },notify);
+    wireConditionsEditor(fields,g,'handler-when',cur.when,next=>{
+     const key=handlerKey(cur.event,cur.match,next);
+     if(handlers.some((h,idx)=>idx!==handlerIndex&&handlerKey(h.event,h.match,h.when)===key))return notify('Another handler already matches that event, filter and conditions.');
+     graph(g=>{if(next)g.handlers[handlerIndex].when=next;else delete g.handlers[handlerIndex].when;});
     },notify);
    }
    click('handler-add',()=>{
@@ -465,8 +479,8 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     if(!event||!eventName.test(event))return notify('Enter a valid event name.');
     if(matchId&&!safeId.test(matchId))return notify('Match ID must start with a letter and use letters, digits, _ or -.');
     const match=matchId?{id:matchId}:undefined;
-    const key=event+JSON.stringify(match??0);
-    if(handlers.some(h=>(h.event+JSON.stringify(h.match??0))===key))return notify('This event already has a handler (supply a Match ID to filter another).');
+    const key=handlerKey(event,match,undefined);
+    if(handlers.some(h=>handlerKey(h.event,h.match,h.when)===key))return notify('This event already has a handler (supply a Match ID or conditions to filter another).');
     handlerIndex=handlers.length;
     graph(g=>(g.handlers??=[]).push({event,...(match?{match}:{}),actions:[]}));
    });
