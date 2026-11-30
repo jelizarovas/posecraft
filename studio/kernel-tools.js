@@ -599,7 +599,8 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   $('loco-space').onchange=e=>patch(item=>{if(e.target.value==='placement')item.space='placement';else delete item.space;});
   $('loco-posture').onchange=e=>patch(item=>{if(e.target.value)item.posture=e.target.value;else delete item.posture;});
   if($('loco-turn'))$('loco-turn').onchange=e=>{if(e.target.value.trim()==='')return patch(item=>{delete item.turn;});if(!numValid(e.target))return notify('Turn rate must be 1..2000.');patch(item=>{item.turn=Number(e.target.value);});};
-  const setSpot=(name,spot)=>patch(item=>{if(spot)(item.spots??={})[name]=spot;else if(item.spots){delete item.spots[name];if(!Object.keys(item.spots).length)delete item.spots;}});
+  // A walker keeps at most 16 anchor spots (the validator's limit); a new one past that is refused, edits are not.
+  const setSpot=(name,spot)=>{const spots=getDocument().locomotion?.find(e=>e.actor===selectedLoco)?.spots||{};if(spot&&!Object.hasOwn(spots,name)&&Object.keys(spots).length>=16)return notify('A walker can have at most 16 anchor spots. Clear one first.');patch(item=>{if(spot)(item.spots??={})[name]=spot;else if(item.spots){delete item.spots[name];if(!Object.keys(item.spots).length)delete item.spots;}});};
   Object.keys(d.anchors||{}).forEach((name,k)=>{
    for(const axis of ['x','y'])$('loco-spot-'+axis+'-'+k).onchange=()=>{const x=$('loco-spot-x-'+k),y=$('loco-spot-y-'+k);if(x.value.trim()===''&&y.value.trim()==='')return setSpot(name,null);if(x.value.trim()===''||y.value.trim()===''||!numValid(x)||!numValid(y))return notify('Enter both X and Y for the spot, or clear both.');setSpot(name,{x:Number(x.value),y:Number(y.value)});};
    $('loco-spot-pick-'+k).onclick=()=>startPick('Click where this actor should stand for '+name+'.',(x,y)=>setSpot(name,{x:round1(x),y:round1(y)}));

@@ -2,17 +2,22 @@ import {clamp,constrainPose,forwardKinematics,mixAngle,sampleClip,wrapAngle} fro
 import {navigationObstacles,segmentClear} from './navigation.js';
 import {nodeVisible} from './scene-graph.js';
 import {resolveTarget,rootJoint} from './scene-targets.js';
-const rad=Math.PI/180,dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),POSTURE_BLEND=.35,PROFILE=22;
-// A spatial rig seen edge-on is a sliver: turning walkers show the nearest three-quarter view instead,
-// so a turn through profile cuts across the band and a sideways walk reads in three-quarter view.
-const offProfile=yaw=>{const w=wrapAngle(yaw),d=Math.abs(w)-90;return Math.abs(d)<PROFILE?Math.sign(w||1)*(d<0?90-PROFILE:90+PROFILE):w;};
+import {PROFILE,profileBand} from './profile-band.js';
+// Walks shorter than SHORT units shuffle in place without turning.
+const rad=Math.PI/180,dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),POSTURE_BLEND=.35,SHORT=8;
+// The facing a walking heading asks for (both in shown degrees): headings inside the band hold the nearest
+// three-quarter view on the side already shown. Crossing to the back needs a heading well past the band;
+// any heading toward the camera brings the front back, so a walker never approaches the viewer back first.
+const facingFor=(heading,shown)=>{const m=Math.abs(wrapAngle(heading)),s=Math.sign(wrapAngle(heading))||1,front=Math.abs(wrapAngle(shown))<90;
+ return front?m>90+PROFILE+10?heading:m>90-PROFILE?s*(90-PROFILE):heading:m<86?m>90-PROFILE?s*(90-PROFILE):heading:m<90+PROFILE?s*(90+PROFILE):heading;};
 /** Root locomotion for animated actors without Planck. Walks are plain data
  * (polyline, distance, speed and clip clock) so checkpoints and saves can copy them.
  * Routes are planned once per command: straight, a detour around the authored
  * avoid circle (planar) or a constant-side arc around it (arc). */
 export class LocomotionRuntime {
- constructor(document){this.document=document;this.entries=new Map(document.locomotion.map(e=>[e.actor,e]));this.reset();}
- // `away` holds the eased posture weight and facing (absolute root yaw) of profiles with `posture` or `turn`.
+ constructor(document){this.document=document;this.entries=new Map(document.locomotion.map(e=>[e.actor,e]));this.bands=new Map(document.locomotion.filter(e=>e.turn).map(e=>[e.actor,profileBand(e.turn)]));this.reset();}
+ // `away` holds the eased posture weight and facing of profiles with `posture` or `turn`; `yaw`, `rest` and
+ // `goal` are in band-compressed facing degrees (see profile-band.js), shown through the band's `show`.
  reset(){this.state={offsets:{},walks:{},away:{}};}
  busy(actor){return !!this.state.walks[actor];}
  // Placement space measures positions at the actor's ground point (groundY, else its root) and moves the frame placement.
@@ -44,12 +49,12 @@ export class LocomotionRuntime {
   if(!f||f.physics||f.recovery||f.sleeping)w.reason='unavailable';else if(this.plan(actor,w,frame)){this.state.walks[actor]=w;
    // Facing starts from the yaw on screen, so a turn never snaps.
    // `rest` is the authored yaw the actor turns back to once home.
-   if(e.turn){const away=this.state.away||={},s=away[actor]??={weight:0,yaw:null,rest:null},root=rootJoint(this.document.packs[this.document.actors.find(v=>v.id===actor).pack]);if(s.yaw===null||s.weight<=0)s.yaw=s.rest=f.pose[root+'.yaw']??0;}
+   if(e.turn){const away=this.state.away||={},s=away[actor]??={weight:0,yaw:null,rest:null},root=rootJoint(this.document.packs[this.document.actors.find(v=>v.id===actor).pack]);if(s.yaw===null||s.weight<=0)s.yaw=s.rest=this.bands.get(actor).face(f.pose[root+'.yaw']??0);}
    if(reduced){events.push(...this.advance(actor,w,0,true,()=>frame));this.ease(actor,0,true);}return events;}
   events.push({type:'actor.command.failed',actor,id:w.id,gen,reason:w.reason});return events;
  }
  cancel(actor){const w=this.state.walks[actor];delete this.state.walks[actor];return w?[{type:'actor.command.cancelled',actor,id:w.id,gen:w.gen}]:[];}
- advance(actor,w,dt,reduced,frame){const e=this.entries.get(actor),end=reason=>{if(e.turn&&w.heading!==undefined){const s=(this.state.away||={})[actor]??={weight:0,yaw:null,rest:null};if(reduced||s.yaw===null)s.yaw=w.heading;}delete this.state.walks[actor];return [{type:reason?'actor.command.failed':'actor.arrived',actor,id:w.id,gen:w.gen,...(reason?{reason}:{})}];};
+ advance(actor,w,dt,reduced,frame){const e=this.entries.get(actor),end=reason=>{if(e.turn&&w.heading!==undefined&&w.length>=SHORT){const s=(this.state.away||={})[actor]??={weight:0,yaw:null,rest:null},band=this.bands.get(actor);if(reduced||s.yaw===null)s.yaw=band.face(facingFor(w.heading,s.yaw===null?w.heading:band.show(s.yaw)));}delete this.state.walks[actor];return [{type:reason?'actor.command.failed':'actor.arrived',actor,id:w.id,gen:w.gen,...(reason?{reason}:{})}];};
   for(let pass=0;pass<4;pass++){const accel=w.speed*4,remaining=w.length-w.traveled;w.v=reduced?0:Math.min(w.speed,w.v+accel*dt,Math.sqrt(2*accel*remaining));w.clip+=dt;let travel=reduced?remaining:Math.min(remaining,Math.max(1,w.v)*dt);
    while(w.seg<w.path.length){const to=w.path[w.seg];if(this.document.objects?.length&&!reduced&&!this.clear(e,frame(),w.pos,to))return end('blocked');const d=dist(w.pos,to),step=Math.min(d,travel);if(d>1e-6)w.heading=Math.atan2(to.x-w.pos.x,to.y-w.pos.y)/rad;if(d)w.pos={x:w.pos.x+(to.x-w.pos.x)*step/d,y:w.pos.y+(to.y-w.pos.y)*step/d};w.traveled+=step;travel-=step;if(d-step<1e-6){w.pos={...to};w.seg++;}else break;}
    const b=this.base(actor);this.state.offsets[actor]={x:w.pos.x-b.x,y:w.pos.y-b.y};if(w.seg<w.path.length)return [];
@@ -61,28 +66,28 @@ export class LocomotionRuntime {
  tick(dt,time,frame,reduced,disabled){const events=[];for(const [actor,w] of Object.entries(this.state.walks)){if(disabled.has(actor))continue;if(w.timeout!==null&&time-w.start+1e-9>=w.timeout){delete this.state.walks[actor];events.push({type:'actor.command.failed',actor,id:w.id,gen:w.gen,reason:'timeout'});continue;}events.push(...this.advance(actor,w,dt,reduced,frame));}
   for(const actor of this.entries.keys())if(!disabled.has(actor))this.ease(actor,dt,reduced);return events;}
  // A cancelled activity leaves the actor at the yaw it showed; turning continues from there instead of snapping.
- hold(actor,pose){const s=this.state.away?.[actor],yaw=pose?.[rootJoint(this.document.packs[this.document.actors.find(a=>a.id===actor).pack])+'.yaw'];if(this.entries.get(actor)?.turn&&s&&Number.isFinite(yaw))s.yaw=wrapAngle(yaw);}
+ hold(actor,pose){const s=this.state.away?.[actor],yaw=pose?.[rootJoint(this.document.packs[this.document.actors.find(a=>a.id===actor).pack])+'.yaw'];if(this.entries.get(actor)?.turn&&s&&Number.isFinite(yaw))s.yaw=this.bands.get(actor).face(yaw);}
  /** Ease the posture weight in while the actor walks or stands away from home and out once it is back;
   * steer the facing toward the walking heading at `turn` degrees per second, and back home to the authored
-  * yaw before the posture eases out, so the actor never spins faster than its turn rate. */
+  * yaw before the posture eases out, so the actor never spins faster than its turn rate. Steering runs in
+  * band-compressed facing degrees (profile-band.js), so a turn through profile sweeps the band in a few eased frames, and turns
+  * of more than 160 degrees go round through the camera-facing side. Walks shorter than SHORT do not turn. */
  ease(actor,dt,reduced){const e=this.entries.get(actor);if(!e.posture&&!e.turn)return;const state=this.state.away||={},w=this.state.walks[actor],o=this.state.offsets[actor],away=!!w||!!o&&Math.hypot(o.x,o.y)>1e-6;let s=state[actor];if(!s&&!away)return;s??=state[actor]={weight:0,yaw:null,rest:null};
-  const step=reduced?360:(e.turn??0)*dt,steer=goal=>{const front=Math.abs(wrapAngle(s.yaw))<90,g=Math.abs(wrapAngle(goal))-90;let y=wrapAngle(s.yaw+clamp(wrapAngle(goal-s.yaw),-step,step));
-   // Facing holds at the three-quarter edge of the profile band, and cuts across only once the goal lies beyond it
-   // and the posture has fully eased in (a cut blended with the authored pose would read as a fast partial turn).
-   if(Math.abs(Math.abs(y)-90)<PROFILE)y=Math.sign(y||1)*(front!==(Math.abs(g)>=PROFILE&&g<0!==front&&(reduced||s.weight>=1))?90-PROFILE:90+PROFILE);s.yaw=y;};
+  const band=this.bands.get(actor),step=reduced?360:(e.turn??0)*dt/(band?.k??1),steer=goal=>{const y=wrapAngle(s.yaw);let d=wrapAngle(goal-y);if(Math.abs(d)>160&&y&&Math.sign(d)===Math.sign(y))d-=Math.sign(d)*360;s.yaw=wrapAngle(y+clamp(d,-step,step));};
   // Standing away from home, the actor finishes turning toward its last walking heading.
-  if(e.turn&&w?.heading!==undefined)s.goal=w.heading;if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
+  if(e.turn&&w?.heading!==undefined&&w.length>=SHORT)s.goal=band.face(facingFor(w.heading,band.show(s.yaw??band.face(w.heading))));if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
   const turning=!away&&e.turn&&s.yaw!==null&&s.rest!==null&&Math.abs(wrapAngle(s.rest-s.yaw))>.5;if(turning)steer(s.rest);
   s.weight=reduced?away?1:0:clamp(s.weight+(away||turning?1:-1)*dt/POSTURE_BLEND,0,1);
   if(!away)delete s.goal;if(!away&&!turning&&s.weight<=0)delete state[actor];}
- // Posture and facing apply only while no scene activity poses the actor; an activity is a full override.
+ // Posture and facing apply only while no scene activity poses the actor; an activity is a full override
+ // and its yaw is never changed. Facing is not blended with the posture weight: it starts from the yaw on
+ // screen and turns at the turn rate, so a crossing of the profile band is never slowed by the blend.
  apply(frame,disabled,performing=new Set()){const{offsets,walks}=this.state,away=this.state.away||{};if(!Object.keys(offsets).length&&!Object.keys(away).length)return frame;return {...frame,actors:frame.actors.map(f=>{const o=offsets[f.id],s=away[f.id];if(!o&&!s||disabled.has(f.id)||f.physics||f.recovery||f.sleeping)return f;
    const a=this.document.actors.find(a=>a.id===f.id),pack=this.document.packs[a.pack],e=this.entries.get(f.id),root=rootJoint(pack),t=f.placement||a.transform,w=walks[f.id],clip=w&&pack.clips[e.clip??'walk'],skip=key=>key===root+'.x'||key===root+'.y',mix=(pose,key,v,k)=>{pose[key]=/\.(rotation|yaw)$/.test(key)?mixAngle(pose[key]??v,v,k):key.endsWith('.z')?k<.5?pose[key]??v:v:(pose[key]??v)+(v-(pose[key]??v))*k;};let pose={...f.pose};
-   if(s&&s.weight>0&&!performing.has(f.id)){if(e.posture&&pack.clips[e.posture])for(const [key,v] of Object.entries(sampleClip({...pack.clips[e.posture],loop:false},0)))if(!skip(key))mix(pose,key,v,s.weight);if(e.turn&&s.yaw!==null)pose[root+'.yaw']=mixAngle(pose[root+'.yaw']??0,s.yaw,s.weight);}
+   if(s&&s.weight>0&&!performing.has(f.id)){if(e.posture&&pack.clips[e.posture])for(const [key,v] of Object.entries(sampleClip({...pack.clips[e.posture],loop:false},0)))if(!skip(key))mix(pose,key,v,s.weight);if(e.turn&&s.yaw!==null)pose[root+'.yaw']=this.bands.get(f.id).show(s.yaw);}
    if(clip){const sample=sampleClip({...clip,loop:true},w.clip),k=clamp(w.v/w.speed*1.5,0,1);for(const [key,v] of Object.entries(sample))if(!skip(key))mix(pose,key,v,k);}
    let placement=f.placement,groundY=f.groundY;
    if(o&&e.space==='placement'){placement={...t,x:t.x+o.x,y:t.y+o.y};const g=f.groundY??a.groundY;if(g!==undefined)groundY=g+o.y;}
    else if(o){const r=-t.rotation*rad,dx=o.x/t.scale,dy=o.y/t.scale;pose[root+'.x']=(pose[root+'.x']??0)+dx*Math.cos(r)-dy*Math.sin(r);pose[root+'.y']=(pose[root+'.y']??0)+dx*Math.sin(r)+dy*Math.cos(r);}
-   if(e.turn&&pose[root+'.yaw']!==undefined)pose[root+'.yaw']=offProfile(pose[root+'.yaw']);
    pose=constrainPose(pack.joints,pose);return {...f,pose,world:forwardKinematics(pack.joints,pose),...(placement?{placement}:{}),...(groundY!==undefined?{groundY}:{}),...(w?{state:'walk'}:{})};})};}
 }

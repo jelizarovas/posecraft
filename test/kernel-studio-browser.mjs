@@ -152,6 +152,18 @@ try{
   await change(`#loco-spot-x-${k}`,270);assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots,undefined,'one coordinate alone is not saved');await change(`#loco-spot-y-${k}`,322);
   assert.deepEqual((await saved()).locomotion.find(e=>e.actor==='pip').spots,{stageSpot:{x:270,y:322}});
   await change(`#loco-spot-x-${k}`,'');await change(`#loco-spot-y-${k}`,'');assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots,undefined);}
+  // At most 16 spots per walker: a 17th is refused with a message; editing an existing spot still works. Undo restores the scene.
+ {const before=await saved(),extra=17-Object.keys(before.anchors).length;let steps=0;await tab('anchors');
+  for(let i=0;i<extra;i++){await change('#anchor-new-name','cap'+i);await page.locator('#anchor-add').click();steps++;}
+  await tab('locomotion');await page.locator('#loco-selected').selectOption('pip');const names=Object.keys((await saved()).anchors);assert.equal(names.length,17);
+  for(let k=0;k<16;k++){await change(`#loco-spot-x-${k}`,100+k);await change(`#loco-spot-y-${k}`,200);steps++;}
+  assert.equal(Object.keys((await saved()).locomotion.find(e=>e.actor==='pip').spots).length,16);
+  await change('#loco-spot-x-16',90);await change('#loco-spot-y-16',90);
+  assert.equal(Object.keys((await saved()).locomotion.find(e=>e.actor==='pip').spots).length,16,'a 17th spot is refused');assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots[names[16]],undefined);
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('at most 16 anchor spots'));
+  await change('#loco-spot-x-0',150);steps++;assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots[names[0]].x,150,'an existing spot can still be edited at the cap');
+  for(let i=0;i<steps;i++)await page.locator('#undo').click();
+  const after=await saved();assert.deepEqual(Object.keys(after.anchors),Object.keys(before.anchors));assert.deepEqual(after.locomotion,before.locomotion);}
  await page.locator('#loco-mode').selectOption('arc');
  assert.equal(await page.locator('#loco-avoid-enabled').isDisabled(),true);
  await page.locator('#loco-mode').selectOption('planar');

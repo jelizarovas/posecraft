@@ -50,7 +50,9 @@ export class BehaviorKernel {
   if(a.type==='lookAt'){this.latest['look:'+a.actor]=gen;const old=this.gaze.command(a.actor,{...a,target:this.target(a.target)},time,gen);if(old)this.route([{type:'actor.command.cancelled',actor:a.actor,...old}]);if(c.reducedMotion)this.route(this.gaze.tick(0,time,()=>this.probe(),true,this.disabled()),'look');}
   else if(a.type==='moveTo'){this.latest['move:'+a.actor]=gen;this.route(this.locomotion.command(a.actor,a,this.probe(),time,gen,c.reducedMotion),'move');}
   else if(a.type==='cancelMotion'){this.latest['move:'+a.actor]=gen;this.route(this.locomotion.cancel(a.actor));}
-  else if(a.type==='cancelActivity'){const g=sceneGraph(c);if(g?.activities?.actions.has(a.actor)){this.locomotion?.hold(a.actor,g.actionPose(a.actor)?.pose);g.cancelActivity(a.actor);c.emit?.({type:'actor.command.cancelled',actor:a.actor,reason:'cancelActivity'});}}
+  // The cancellation reaches the scene graph, the owning actor graph and host listeners, with the perform's id
+  // (activities carry no kernel generation, so it is never dropped as stale).
+  else if(a.type==='cancelActivity'){const g=sceneGraph(c),run=g?.activities?.actions.get(a.actor);if(run){this.locomotion?.hold(a.actor,g.actionPose(a.actor)?.pose);g.cancelActivity(a.actor);this.route([{type:'actor.command.cancelled',actor:a.actor,id:run.payload?.id,reason:'cancelActivity'}]);}}
   else if(a.type==='contact'){const s=this.contacts[a.contact];this.latest['contact:'+a.contact]=gen;if(a.enabled)Object.assign(s,{enabled:true,at:time,release:null,target:a.target?this.target(a.target):null,status:'pending',id:a.id??null,gen});else if(s.enabled){const spec=this.document.contacts.find(v=>v.id===a.contact);Object.assign(s,{enabled:false,release:time,from:spec.fadeIn>0?clamp((time-s.at-spec.start)/spec.fadeIn,0,1):1,status:'off'});}}
   else if(a.type==='say'){const old=this.speech[a.actor];if(old)this.route([{type:'actor.command.cancelled',actor:a.actor,id:old.id}]);if(a.awaitAck)this.speech[a.actor]={id:a.id,text:a.text};else delete this.speech[a.actor];c.emit({type:'actor.speech.requested',actor:a.actor,id:a.id,text:a.text,awaitAck:!!a.awaitAck});}
  }

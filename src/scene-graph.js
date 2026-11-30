@@ -48,6 +48,8 @@ export function removeSceneEntity(document,kind,id){
  const targetsRemoved=t=>!!t&&(kind==='actor'&&['actor','joint'].includes(t.type)&&t.actor===id||kind==='prop'&&t.type==='prop'&&t.prop===id||kind==='object'&&t.type==='object'&&t.object===id);
  if(kind==='actor'){if(next.gaze)next.gaze=next.gaze.filter(e=>e.actor!==id);if(next.locomotion)next.locomotion=next.locomotion.filter(e=>e.actor!==id);}
  if(next.anchors)next.anchors=Object.fromEntries(Object.entries(next.anchors).filter(([,t])=>!targetsRemoved(t)));
+ // A walker's spot for an anchor goes with the anchor.
+ for(const e of next.locomotion||[])if(e.spots){for(const name of Object.keys(e.spots))if(!Object.hasOwn(next.anchors||{},name))delete e.spots[name];if(!Object.keys(e.spots).length)delete e.spots;}
  if(kind!=='actor'&&next.interactions)next.interactions=next.interactions.filter(b=>!(kind==='prop'&&b.prop===id||kind==='object'&&b.object===id));
  const roles=next.behaviorGraph?.roles;
  if(kind==='actor'&&roles)for(const [name,role] of Object.entries(roles)){if(role.initial===id)role.initial=null;if(role.candidates?.includes(id)){role.candidates=role.candidates.filter(a=>a!==id);if(!role.candidates.length)delete roles[name];}}

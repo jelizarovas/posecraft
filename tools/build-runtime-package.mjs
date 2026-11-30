@@ -14,7 +14,7 @@ export async function buildRuntimePackage(){
   const splitSources=new Set(['src/scene-objects.js','src/prop-games.js'].map(file=>path.resolve(root,file)));
   const providerImporters=new Set(['src/objects.js','src/prop-games.js'].map(file=>path.resolve(packageRoot,file)));
   const animationCoreFiles=new Set(['index','rotation-interpolation'].map(name=>path.resolve(root,`src/${name}.js`)));
-  const sharedCoreFiles=new Set(['skinned-mesh','hair-shell','scene-depth','joint-matrix','spatial','scene-graph','scene-objects','scene-attachments','contacts','action-variations','pose-bindings','behaviors','actor-behaviors','motion-layers','kernel-refs','kernel-checks-lite'].map(name=>path.resolve(root,`src/${name}.js`)));
+  const sharedCoreFiles=new Set(['skinned-mesh','hair-shell','scene-depth','joint-matrix','spatial','scene-graph','scene-objects','scene-attachments','contacts','action-variations','pose-bindings','behaviors','actor-behaviors','motion-layers','kernel-refs','kernel-checks-lite','profile-band'].map(name=>path.resolve(root,`src/${name}.js`)));
   const providerSuffix='?runtime-provider';
   const splitProviders={
     name:'posecraft-split-provider-modules',

@@ -62,14 +62,13 @@ test('each helper walks a short radial path on its own side, clear of the cast a
    for(let t=0;t<14;t+=1/60){f=c.step(1/60);const o=fireOf(d,f);phases.add(o.phase);if(o.actor!==id&&!(o.phase==='lit'&&phases.has('return')))continue;const a=frameActor(f,id),g=groundNow(d,f,id);
     for(const other of ids.filter(v=>v!==id))closest=Math.min(closest,distance(g,ground(d,other)));minFire=Math.min(minFire,distance(g,{x:fire.x,y:fire.y}));
     const yaw=a.pose['root.yaw'];
-    // Turns are smooth except one cut across the edge-on profile band (three-quarter view to three-quarter view).
-    const band=v=>Math.abs(Math.abs(((v+540)%360)-180)-90),cut=prevYaw!==null&&band(prevYaw)>=21.9&&band(yaw)>=21.9&&band(prevYaw)<=30&&band(yaw)<=30&&(Math.abs(((prevYaw+540)%360)-180)<90)!==(Math.abs(((yaw+540)%360)-180)<90);
-    if(prevYaw!==null&&!cut)maxYawStep=Math.max(maxYawStep,Math.abs(((yaw-prevYaw+540)%360)-180));prevYaw=yaw;
+    // Every turn is continuous, including the quick sweep through the edge-on profile band (walks and the relight alike).
+    if(prevYaw!==null)maxYawStep=Math.max(maxYawStep,Math.abs(((yaw-prevYaw+540)%360)-180));prevYaw=yaw;
     if(o.phase==='relight'){assert.ok(Math.abs(a.groundY-g.y)<1e-6);}
     if(o.phase==='lit'&&phases.has('return')&&!c.kernel.locomotion.busy(id)&&distance(g,ground(d,id))<1e-6)break;}
    assert.ok(phases.has('relight')&&phases.has('return'),`${id} relit the fire (${[...phases]})`);
    assert.ok(closest>=45,`${id} stays ${closest.toFixed(1)} px from the other campers`);assert.ok(minFire>=70-1e-6,`${id} stands ${minFire.toFixed(1)} px from the flame centre`);
-   assert.ok(maxYawStep<=8,`${id} turns at most ${maxYawStep.toFixed(2)} degrees per 1/60 s`);
+   assert.ok(maxYawStep<=15,`${id} turns at most ${maxYawStep.toFixed(2)} degrees per 1/60 s`);
   }finally{c.dispose();}
  }
 });
@@ -140,16 +139,50 @@ test('helpers walk to their authored hearth spots, reach with the near arm and n
  }
 });
 
-test('turning walkers never show an edge-on profile and leave a finished or cancelled activity facing where it ended',()=>{
- for(const interrupt of [null,'extinguish-fire'])for(const c of controllers(fast())){
-  try{douse(c);let f,id=null,start=null,last=null;
-   for(let t=0;t<14;t+=1/60){f=c.step(1/60);id??=helperOf(f);start??=id?f.time:null;if(interrupt&&start!==null&&f.time-start>=2.5&&f.time-start<2.5+1/60)c.dispatch(interrupt);
-    if(!id)continue;const a=frameActor(f,id),yaw=wrapAngle(a.pose['root.yaw']);
-    if(a.state==='walk'||a.placement&&distance(groundNow(d0(c),f,id),ground(d0(c),id))>1e-6)assert.ok(Math.abs(Math.abs(yaw)-90)>=21.9,`no profile sliver at ${f.time.toFixed(2)} s (yaw ${yaw.toFixed(1)})`);
-    if(last!==null&&a.state==='walk')assert.ok(Math.abs(wrapAngle(yaw-last))<=60,`no facing pop while walking at ${f.time.toFixed(2)} s (${last.toFixed(1)} → ${yaw.toFixed(1)})`);
+test('turning walkers sweep through profile in a few frames, never cut, never linger edge-on and turn at most once per leg',()=>{
+ const band=y=>Math.abs(Math.abs(wrapAngle(y))-90)<22,front=y=>Math.abs(wrapAngle(y))<90;
+ for(const interrupt of [null,'extinguish-fire'])for(const [hz,c] of [...controllers(fast()).map(c=>[60,c]),[40,new SceneController(fast())]]){
+  try{douse(c);let f,id=null,start=null,last=null,run=0,longest=0,maxStep=0,legs=new Map();
+   for(let n=0;n<14*hz;n++){f=c.step(1/hz);id??=helperOf(f);start??=id?f.time:null;if(interrupt&&start!==null&&f.time-start>=2.5&&f.time-start<2.5+1/hz)c.dispatch(interrupt);
+    if(!id)continue;const a=frameActor(f,id),yaw=wrapAngle(a.pose['root.yaw']),leg=a.state==='walk'?fireOf(d0(c),f).phase+(fireOf(d0(c),f).actor===id?'':'-home'):null;
+    run=band(yaw)?run+1:0;longest=Math.max(longest,run);
+    if(last!==null){maxStep=Math.max(maxStep,Math.abs(wrapAngle(yaw-last))*hz/60);if(leg&&front(yaw)!==front(last))legs.set(leg,(legs.get(leg)||0)+1);}
     last=yaw;}
+   assert.ok(maxStep<=20,`${interrupt||'errand'} ${hz} Hz: at most ${maxStep.toFixed(1)} degrees per 1/60 s`);
+   assert.ok(longest/hz<=.1+1e-9,`${interrupt||'errand'} ${hz} Hz: edge-on for at most 0.1 s at a time (${longest} frames)`);
+   for(const [leg,n] of legs)assert.ok(n<=1,`${interrupt||'errand'} ${hz} Hz: ${leg} walk changes between front and back at most once (${n})`);
   }finally{c.dispose();}
  }
+});
+
+test('locomotion never changes the yaw of an activity, even mid-transition through profile',()=>{
+ for(const c of controllers(fast())){
+  try{for(const other of campers(d0(c)).slice(1))retire(c,other);douse(c);let f,checked=0,inBand=0;
+   for(let t=0;t<10;t+=1/60){f=c.step(1/60);const id=helperOf(f);if(!id||!graphOf(c).hasActivity(id))continue;const shown=frameActor(f,id).pose['root.yaw'],authored=graphOf(c).actionPose(id).pose['root.yaw'];
+    assert.ok(Math.abs(wrapAngle(shown-authored))<1e-9,`activity yaw ${authored.toFixed(2)} is shown unchanged (${shown.toFixed(2)})`);checked++;if(Math.abs(Math.abs(wrapAngle(authored))-90)<22)inBand++;}
+   assert.ok(checked>60,'the relight was checked');assert.ok(inBand>0,'including frames whose activity yaw crosses the profile band');
+  }finally{c.dispose();}
+ }
+});
+
+test('short moves and headings near the profile band do not flip facing; walking toward the camera shows the front',()=>{
+ // Straight walks (planar, no avoid circle), so the heading is the one each case names.
+ const straight=()=>{const d=createCampfire();for(const e of d.locomotion){e.mode='planar';delete e.avoid;}return d;};
+ const yawOf=(c,id)=>wrapAngle(frameActor(c.frame(),id).pose['root.yaw']),walk=(c,id,target,seconds=3)=>{c.kernel.action({type:'moveTo',actor:id,target});const seen=[];for(let t=0;t<seconds;t+=1/60){c.step(1/60);seen.push(yawOf(c,id));}return seen;};
+ // A 2 px shuffle keeps the authored facing throughout.
+ {const d=createCampfire(),c=new SceneController(d),id='camper-1',g=ground(d,id),rest=yawOf(c,id);
+  try{for(const seen of [walk(c,id,{type:'point',x:g.x+2,y:g.y+.5},1),walk(c,id,{type:'home'},1)])for(const y of seen)assert.ok(Math.abs(wrapAngle(y-rest))<1e-6,`a 2 px move does not turn (${y.toFixed(1)} vs ${rest})`);}finally{c.dispose();}}
+ // A front-facing walker heading just past the band (up to 32 degrees beyond profile) keeps its front three-quarter view.
+ {const d=straight(),c=new SceneController(d),id='camper-0',g=ground(d,id);
+  try{for(const heading of [115,118,-116]){const r=heading*Math.PI/180,seen=walk(c,id,{type:'point',x:g.x+Math.sin(r)*30,y:g.y+Math.cos(r)*30},1);for(const y of seen)assert.ok(Math.abs(y)<90,`heading ${heading}: stays front (${y.toFixed(1)})`);assert.ok(Math.abs(Math.abs(seen.at(-1))-68)<1e-6,`heading ${heading}: front three-quarter view`);walk(c,id,{type:'home'},1.5);}}finally{c.dispose();}}
+ // From the back, a heading toward the camera turns the front to the viewer; a sideways heading keeps the back.
+ {const d=straight(),c=new SceneController(d),id='camper-3',g=ground(d,id);
+  try{const away=walk(c,id,{type:'point',x:g.x-40,y:g.y-40},1.2);assert.ok(Math.abs(away.at(-1))>90,'walking away shows the back');
+   const side=walk(c,id,{type:'point',x:g.x-70,y:g.y-40},1);for(const y of side)assert.ok(Math.abs(y)>90,`a level step keeps the back (${y.toFixed(1)})`);
+   const toward=walk(c,id,{type:'point',x:g.x-100,y:g.y-30},1);assert.ok(Math.abs(toward.at(-1))<90,`a step toward the camera shows the front (${toward.at(-1).toFixed(1)})`);}finally{c.dispose();}}
+ // Reduced motion snaps straight to the three-quarter facing, never edge-on and identical on repeat.
+ const snap=()=>{const d=createCampfire(),c=new SceneController(d,{reducedMotion:true}),id='camper-0',g=ground(d,id);try{c.kernel.action({type:'moveTo',actor:id,target:{type:'point',x:g.x+30,y:g.y+1}});c.tick();return yawOf(c,id);}finally{c.dispose();}};
+ const y=snap();assert.ok(Math.abs(Math.abs(y)-90)>=22-1e-6,`reduced motion facing ${y}`);assert.equal(snap(),y);
 });
 
 test('an errand interrupted mid-relight is deterministic across controllers, 60 vs 40 Hz and cold vs cached seek',()=>{
@@ -163,4 +196,34 @@ test('an errand interrupted mid-relight is deterministic across controllers, 60 
    assert.ok(full.log.length>=2,'both douses are logged');full.checkpoints.clear();close(a,view(d,full.seek(until)),`cold seek at ${until} s`);full.seek(1);close(a,view(d,full.seek(until)),`cached seek at ${until} s`);
   }finally{full.dispose();lite.dispose();slow.dispose();}
  }
+});
+
+test('a douse mid-relight routes actor.command.cancelled into the scene graph, the helper\'s actor graph and host listeners',()=>{
+ const make=()=>{const d=fast();d.behaviorGraph.variables.cancelled=false;d.behaviorGraph.handlers.push({event:'actor.command.cancelled',match:{id:'relight'},actions:[{type:'set',variable:'cancelled',value:true}]});
+  for(const s of d.actorBehaviors){s.graph.variables.stopped=false;s.graph.handlers.push({event:'actor.command.cancelled',match:{id:'relight'},actions:[{type:'set',variable:'stopped',value:true}]});}return d;};
+ for(const c of controllers(make())){
+  const heard=[];c.subscribe(e=>{if(e.type==='actor.command.cancelled')heard.push(e);});
+  try{douse(c);let f,id=null;for(let t=0;t<12;t+=1/60){f=c.step(1/60);id??=helperOf(f);if(id&&graphOf(c).activities.actions.get(id)?.elapsed>.8)break;}
+   assert.ok(id&&graphOf(c).hasActivity(id),'the helper is mid-relight');assert.equal(f.behavior.variables.cancelled,false);
+   douse(c);f=c.step(1/60);f=c.step(1/60);
+   assert.equal(f.behavior.variables.cancelled,true,'the scene graph handler ran');
+   assert.equal(f.actorBehaviors.find(s=>s.actor===id).variables.stopped,true,'the owning actor graph handler ran');
+   assert.ok(f.actorBehaviors.filter(s=>s.actor!==id).every(s=>s.variables.stopped===false),'other actor graphs did not receive it');
+   const e=heard.find(e=>e.reason==='cancelActivity');assert.ok(e,'host listeners receive it');assert.equal(e.actor,id);assert.equal(e.id,'relight');
+  }finally{c.dispose();}
+ }
+});
+
+import {assertKernelDocument} from '../src/kernel-validation.js';
+import {removeSceneEntity} from '../src/scene-graph.js';
+test('locomotion spots name existing anchors, stay within 16 and go with a removed anchor',()=>{
+ const d=createCampfire();assertKernelDocument(d);
+ const stray=structuredClone(d);stray.locomotion[0].spots.nowhere={x:300,y:300};assert.throws(()=>assertKernelDocument(stray),/each for an existing anchor/);
+ const many=structuredClone(d);for(let i=0;i<17;i++){many.anchors['a'+i]={type:'point',x:i,y:i};many.locomotion[0].spots['a'+i]={x:i,y:i};}delete many.locomotion[0].spots.fire;assert.throws(()=>assertKernelDocument(many),/at most 16 spots/);
+ delete many.locomotion[0].spots.a16;assertKernelDocument(many);
+ // Removing camper-3 removes the anchor that follows it, and with it camper-0's spot for that anchor; other spots stay.
+ const follow=structuredClone(d);follow.anchors.beside={type:'actor',actor:'camper-3'};follow.locomotion[0].spots.beside={x:500,y:400};follow.locomotion[1].spots={beside:{x:510,y:400}};
+ const removed=removeSceneEntity(follow,'actor','camper-3');assert.equal(removed.anchors.beside,undefined);
+ assert.deepEqual(Object.keys(removed.locomotion.find(e=>e.actor==='camper-0').spots),['fire']);assert.equal(removed.locomotion.find(e=>e.actor==='camper-1').spots,undefined,'an emptied spot table is removed');
+ assertKernelDocument(removed);
 });

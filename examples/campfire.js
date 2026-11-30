@@ -102,8 +102,10 @@ const hearthStandOff=88,fireGround={x:400,y:352};
 // Back campers are within reach and only lean in a step; front campers kneel in front of the fire's near
 // corner, low enough that their head stays below the back row's feet, so no seated camper is hidden.
 const hearthSpots=[{x:325,y:305},{x:468,y:297},{x:348,y:418},{x:452,y:418}];
-// Relight at the hearth: turn so the fire is beside the free hand, kneel a little (feet stay planted), reach in,
-// blow on the embers and straighten back into the carry posture the walk arrives and leaves in.
+// Relight at the hearth: face so the fire is beside the free hand, kneel a little (feet stay planted), reach in,
+// blow on the embers and straighten back into the carry posture the walk arrives and leaves in. The clip holds
+// that facing: the activity transition turns into it from the arrival (sweeping profile quickly) and the walk
+// home turns on from it, so the helper turns once each way instead of swinging through profile and back.
 function relightClip(hearth,sign,length){
  const dx=fireGround.x-hearth.x,dy=fireGround.y-hearth.y,facing=Math.atan2(dx,dy)*180/Math.PI,side=yaw=>Math.sign(dx/Math.cos(yaw*Math.PI/180))||1;
  // Keep the fire clearly to one side of the body (at most 41 degrees from facing the camera or from facing away)
@@ -111,7 +113,7 @@ function relightClip(hearth,sign,length){
  const near=Math.min(41,Math.abs(facing)),far=Math.max(139,Math.abs(facing)),turned=Math.sign(facing||1)*[Math.abs(facing)>90?far:near,Math.abs(facing)>90?near:far].find(yaw=>side(Math.sign(facing||1)*yaw)===-sign)??near,toward=-sign;
  const tracks={},add=(key,t,value,easing='linear')=>{const n=Object.is(value,-0)?0:value;(tracks[key]??=[]).push([t,n,easing]);},duration=2.6,carry=carryPose(sign,length);
  for(let n=0;n<=duration*24;n++){const t=n/24,w=ramp(t,0,.55)*(1-ramp(t,1.95,2.6)),poke=t>.75&&t<1.8?Math.sin((t-.75)*14)*3:0,reach={x:toward*44+toward*poke,y:15};
-  add('root.yaw',t,facing+wrap(turned-facing)*w);add('root.x',t,0);add('root.rotation',t,toward*Math.cos(turned*Math.PI/180)*5*w);add('root.y',t,4*w);add('root.pitch',t,0);
+  add('root.yaw',t,turned);add('root.x',t,0);add('root.rotation',t,toward*Math.cos(turned*Math.PI/180)*5*w);add('root.y',t,4*w);add('root.pitch',t,0);
   for(const foot of ['leftFoot','rightFoot']){add(foot+'.y',t,-4*w);add(foot+'.rotation',t,0);}
   carryKeys(add,t,sign,length,mix(carry.take,reach,w));
   add('head.rotation',t,Math.sin(t*2.1)*1.5);add('head.yaw',t,0);
