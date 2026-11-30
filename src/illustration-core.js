@@ -1,7 +1,7 @@
 import {HostTransitionLayer,assertHostTransitionSample} from './host-transition.js';
 import {actorBehaviorContext,tickActorBehaviors,tickSceneGraph,settleGraphs} from './actor-signals.js';
 import {kernelNeeded} from './kernel-refs.js';
-import {mountScrollBindings} from './scroll-bindings.js';
+import {checkScrollOptions,mountScrollBindings} from './scroll-bindings.js';
 import {ReplayCheckpoints} from './replay-checkpoints.js';
 import {captureIllustrationState,restoreIllustrationState} from './illustration-checkpoint.js';
 import {validateFluidCommand} from './bottle-validation.js';
@@ -17,8 +17,8 @@ function compile(pack){const defaults=poseDefaults(pack);return {joints:pack.joi
 /** Authored animation and bounded scene effects, with optional feature providers.
  * It deliberately cannot switch to a physical simulation at runtime. */
 export class IllustrationController {
-  constructor(document,{stepRate=120,reducedMotion=false,ensembleFactory,contactSolver,behaviorFactory,pointerFactory,fluidFactory,objectFactory,gameFactory,motionLayerSolver,actorBehaviorFactory,checkpoints,mountPointers,mountBottleControls,mountRenderer,...kernel}={}){
-    // Mount-only hooks (mountPointers, mountBottleControls, mountRenderer) are not controller providers.
+  constructor(document,{stepRate=120,reducedMotion=false,ensembleFactory,contactSolver,behaviorFactory,pointerFactory,fluidFactory,objectFactory,gameFactory,motionLayerSolver,actorBehaviorFactory,checkpoints,mountPointers,mountBottleControls,mountRenderer,label,autoplay,hostMotion,onEvent,onError,scroll,host,controller,...kernel}={}){
+    // Mount-only options (hooks, label, autoplay, hostMotion, onEvent, onError, scroll, host, controller) are not controller providers.
     // Simulation steps per second. 120 is the default; a host on a faster display can pass up to 240 so every frame advances.
     if(!Number.isInteger(stepRate)||stepRate<30||stepRate>240)throw new Error('stepRate must be an integer from 30 to 240.');
     if(stepRate!==120&&document.fluid)throw new Error('Bottle fluid runs at 120 steps per second.');
@@ -90,7 +90,7 @@ export class IllustrationController {
   setAcceleration(ax,ay){if(![ax,ay].every(Number.isFinite))throw new Error('Acceleration must be finite.');const next={ax:clamp(ax,-6000,6000),ay:clamp(ay,-6000,6000)},changed=next.ax!==this.motion.ax||next.ay!==this.motion.ay;this.motion=next;if(changed)this.record({type:'acceleration',...next});}
   sampleHost({x,y,time,teleport=false}){if(![x,y,time].every(Number.isFinite))throw new Error('Host samples must be finite.');const old=this.baseline,dt=old?time-old.time:0;if(teleport||!old||dt<=0||dt>.1||Math.hypot(x-old.x,y-old.y)>300){this.baseline={x,y,time,vx:null,vy:null};this.setAcceleration(0,0);return;}const blend=1-Math.exp(-dt/.06),vx=old.vx===null?(x-old.x)/dt:old.vx+((x-old.x)/dt-old.vx)*blend,vy=old.vy===null?(y-old.y)/dt:old.vy+((y-old.y)/dt-old.vy)*blend;this.setAcceleration(old.vx===null?0:(vx-old.vx)/dt,old.vy===null?0:(vy-old.vy)/dt);this.baseline={x,y,time,vx,vy};}
   rebaseline(){this.baseline=null;this.setAcceleration(0,0);this.accumulator=0;}
-  play(){this.playing=true;this.rebaseline();}pause(){this.playing=false;this.rebaseline();}
+  play(){if(this.disposed)return;this.playing=true;this.rebaseline();}pause(){this.playing=false;this.rebaseline();}
   step(dt){if(!Number.isFinite(dt)||dt<0)throw new Error('Time must be finite and nonnegative.');if(!this.playing)return this.frame();this.accumulator+=Math.min(dt,.1);while(this.accumulator+1e-10>=this.stepSize){this.tick();this.accumulator-=this.stepSize;}return this.frame();}
   tick(){
     this.time+=this.stepSize;if(this.objects&&!this.reducedMotion&&this.animationPlaying)this.objects.tick(this.stepSize,this.frame());if(this.propGames&&!this.reducedMotion&&this.animationPlaying)this.propGames.tick(this.stepSize,this.frame());if(this.fluid&&!this.reducedMotion&&this.animationPlaying)this.fluid.tick(this.stepSize);const dt=this.reducedMotion||!this.animationPlaying?0:this.stepSize,idle=this.idleActors();this.ensemble?.sync(this,this.excluded());tickSceneGraph(this,dt,idle);if(this.actorBehaviors)tickActorBehaviors(this,dt,idle);this.kernel?.tick(dt);this.pointers?.step(this.stepSize);
@@ -109,22 +109,26 @@ export class IllustrationController {
     this.replaying=true;this.reducedMotion=false;this.animationPlaying=true;this.reset();let cursor=0,lastCheckpoint=0,replayedTicks=0;
     try{
       if(checkpoint){restoreIllustrationState(this,checkpoint.state);cursor=checkpoint.cursor;lastCheckpoint=checkpoint.time;}
-      const apply=()=>{while(cursor<log.length&&log[cursor].time<=this.time+1e-9){const e=log[cursor++];if(e.type==='actor-variable')this.setActorVariable(e.actor,e.name,e.value);else if(e.type==='object')this.objectCommand(e.command);else if(e.type==='fluid'){this.replayFluidManualStep=e.manualStep;this.fluidInput(e.command);this.replayFluidManualStep=false;}else if(e.type==='input')this.setInput(e.actor,e.name,e.value);else if(e.type==='pointer')this.pointer(e.command);else if(e.type==='dispatch')this.dispatch(e.event,e.payload);else if(e.type==='variable')this.setVariable(e.name,e.value);else if(e.type==='ensemble')this.triggerEnsemble(e.event,e.payload);else if(e.type==='interaction')this.interact(e.actor,e.interaction,e.strength);else if(e.type==='behavior')this.setBehavior(e.actor,e.value);else if(e.type==='host-transition'){if(e.sample)this.setHostTransition(e.sample);else this.clearHostTransition();}else this.setAcceleration(e.ax,e.ay);}};
+      const apply=()=>{while(cursor<log.length&&log[cursor].time<=this.time+1e-9)this.replay(log[cursor++]);};
       while(this.time+this.stepSize<=time+1e-9){apply();this.tick();replayedTicks++;if(pool.enabled&&this.time-lastCheckpoint>=pool.interval-1e-9){try{pool.store(this.time,cursor,captureIllustrationState(this));}catch(error){pool.reason=error.message;}lastCheckpoint=this.time;}}apply();
     }finally{this.log=log;this.replaying=false;this.reducedMotion=reduced;this.playing=playing;this.animationPlaying=animating;pool.replayedTicks=replayedTicks;}
     return this.frame();
   }
-  dispose(){this.hostTransitions.clear();this.pause();this.listeners.clear();this.checkpoints.clear();}
+  replay(e){if(e.type==='actor-variable')this.setActorVariable(e.actor,e.name,e.value);else if(e.type==='object')this.objectCommand(e.command);else if(e.type==='fluid'){this.replayFluidManualStep=e.manualStep;this.fluidInput(e.command);this.replayFluidManualStep=false;}else if(e.type==='input')this.setInput(e.actor,e.name,e.value);else if(e.type==='pointer')this.pointer(e.command);else if(e.type==='dispatch')this.dispatch(e.event,e.payload);else if(e.type==='variable')this.setVariable(e.name,e.value);else if(e.type==='ensemble')this.triggerEnsemble(e.event,e.payload);else if(e.type==='interaction')this.interact(e.actor,e.interaction,e.strength);else if(e.type==='behavior')this.setBehavior(e.actor,e.value);else if(e.type==='host-transition'){if(e.sample)this.setHostTransition(e.sample);else this.clearHostTransition();}else this.setAcceleration(e.ax,e.ay);}
+  // A disposed controller stays paused and can never be adopted by a mount.
+  dispose(){this.disposed=true;this.source=null;this.hostTransitions.clear();this.pause();this.listeners.clear();this.checkpoints.clear();}
 }
 
 // options.controller (see docs/scene-overlays.md): an unmounted, undisposed controller built from this document object,
 // not stepped or paused, with exactly the mount's providers and effective stepRate. Any mount clears `source`, so a
-// mounted controller is never adopted again. Validation failures leave it untouched; a later mount failure disposes it.
-const adopt=(c,document,{stepRate=120,checkpoints,mountRenderer,...p})=>{const k=c.providers;if(c.source!==document||c.stepRate!==stepRate||c.time||!c.playing||Object.keys({...p,...k}).some(x=>p[x]!==k[x]))throw Error('Invalid options.controller.');return c;};
-export function mountIllustrationWithRenderer(element,document,renderMount,{host=element,hostMotion=true,reducedMotion='system',onEvent,onError,label,autoplay=true,scroll=document.scroll,mountPointers,mountBottleControls,controller:prebuilt,...providers}={}){
-  const media=matchMedia('(prefers-reduced-motion: reduce)'),reduced=reducedMotion==='system'?media.matches:!!reducedMotion;
-  let controller=prebuilt&&adopt(prebuilt,document,providers),renderer,unsubscribe,disposed=false,raf=0,last=null,visible=true,scrollBinding,bottle,pointers,observer,size;
-  function dispose(){scrollBinding?.dispose();disposed=true;cancelAnimationFrame(raf);observer?.disconnect();size?.disconnect();media.removeEventListener('change',policy);globalThis.document.removeEventListener('visibilitychange',visibility);if(typeof pointers==='function')pointers();else pointers?.dispose?.();bottle?.dispose();unsubscribe?.();renderer?.dispose();controller?.dispose();}
+// mounted or disposed controller is never adopted again. Validation failures (controller, scroll config or source) leave it
+// and the host untouched; a later mount failure disposes it.
+const adopt=(c,document,{stepRate=120,checkpoints,mountRenderer,...p})=>{const k=c?.providers;if(!(c instanceof IllustrationController)||c.source!==document||c.stepRate!==stepRate||c.time||c.accumulator||!c.playing||Object.keys({...p,...k}).some(x=>p[x]!==k[x]))throw Error('Invalid options.controller.');return c;};
+export function mountIllustrationWithRenderer(element,document,renderMount,{host=element,hostMotion=true,reducedMotion='system',onEvent,onError,label,autoplay=true,scroll,mountPointers,mountBottleControls,controller:prebuilt,...providers}={}){
+  const controller=prebuilt!==undefined?adopt(prebuilt,document,providers):new IllustrationController(document,providers),media=matchMedia('(prefers-reduced-motion: reduce)'),reduced=reducedMotion==='system'?media.matches:!!reducedMotion;
+  if(scroll===undefined)scroll=controller.document.scroll;if(scroll)checkScrollOptions(controller.document,scroll);
+  let renderer,unsubscribe,disposed=false,raf=0,last=null,visible=true,scrollBinding,bottle,pointers,observer,size;
+  function dispose(){scrollBinding?.dispose();disposed=true;cancelAnimationFrame(raf);observer?.disconnect();size?.disconnect();media.removeEventListener('change',policy);globalThis.document.removeEventListener('visibilitychange',visibility);if(typeof pointers==='function')pointers();else pointers?.dispose?.();bottle?.dispose();unsubscribe?.();renderer?.dispose();controller.dispose();}
   const resetClock=()=>{last=null;controller.rebaseline();};
   function schedule(){if(!disposed&&!raf&&visible&&!globalThis.document.hidden&&controller.playing&&!controller.reducedMotion)raf=requestAnimationFrame(tick);}
   function tick(now){raf=0;if(disposed||!visible||globalThis.document.hidden||!controller.playing||controller.reducedMotion){last=null;return;}try{if(hostMotion){const rect=host.getBoundingClientRect();controller.sampleHost({x:rect.x,y:rect.y,time:now/1000});}renderer.update(controller.step(last===null?0:(now-last)/1000));last=now;schedule();}catch(error){controller.pause();onError?.(error);if(!onError)throw error;}}
@@ -138,16 +142,16 @@ export function mountIllustrationWithRenderer(element,document,renderMount,{host
   function policy(){controller.reducedMotion=reducedMotion==='system'?media.matches:!!reducedMotion;scrollBinding?.refresh();refresh();}
   function visibility(){resetClock();schedule();}
   try{
-    controller??=new IllustrationController(document,providers);controller.source=null;controller.reducedMotion=reduced;
-    // Input given to a prebuilt controller before mount settles like player.setInput does under reduced motion.
-    if(reduced&&controller.log.length)controller.tick();
+    // Calls made on a prebuilt controller before mount are replayed under the mount's reduced-motion policy, stepping after
+    // each recorded input as player.setInput does, so the first frame equals a fresh mount followed by the same calls.
+    const {log,listeners,reducedMotion:was}=controller;controller.source=null;controller.reducedMotion=reduced;if(log.length&&(reduced||was)){controller.listeners=new Set();controller.reset();for(const e of log){controller.replay(e);if(reduced&&e.type==='input')controller.tick();}controller.listeners=listeners;}
     renderer=renderMount(element,controller.document,controller.frame(),{label,validated:true});
     unsubscribe=onEvent&&controller.subscribe(onEvent);
     bottle=mountBottleControls?.(element,controller.document,controller,{isEnabled:()=>!disposed,onUpdate:()=>renderer.update(controller.frame())});
     pointers=mountPointers?.(element,controller.document,controller,{isEnabled:()=>!disposed,onUpdate:()=>renderer.update(controller.frame())});
     observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;visibility();}):null;observer?.observe(element);
     size=typeof ResizeObserver==='function'?new ResizeObserver(resetClock):null;size?.observe(element);
-    media.addEventListener('change',policy);globalThis.document.addEventListener('visibilitychange',visibility);if(!autoplay)controller.pause();// mountScrollBindings validates the config against the controller's document and the source; a failure disposes the mount.
+    media.addEventListener('change',policy);globalThis.document.addEventListener('visibilitychange',visibility);if(!autoplay)controller.pause();
     scrollBinding=scroll?mountScrollBindings(element,controller.document,controller,scroll,{onUpdate:frame=>renderer.update(frame),onError}):null;schedule();
   }catch(error){dispose();throw error;}
   return {setHostTransition(sample){if(!controller.updateHostTransition(sample)||controller.reducedMotion)return;if(controller.playing&&visible&&!globalThis.document.hidden)schedule();else renderer.update(controller.frame());},clearHostTransition(){renderer.update(controller.clearHostTransition());},previewClip(actor,clip,time,overrides){controller.previewClip(actor,clip,time,overrides);controller.pause();cancelAnimationFrame(raf);raf=0;refresh();},clearPreview(actor){controller.clearPreview(actor);refresh();},controller,objectCommand(command){controller.objectCommand(command);renderer.update(controller.frame());},refreshScroll(){scrollBinding?.refresh();},fluidInput(command){renderer.update(controller.fluidInput(command));},enableMotion(){if(!bottle)throw new Error('This scene has no bottle controls.');return bottle.enableMotion();},disableMotion(){bottle?.disableMotion();},setVariable(name,value){controller.setVariable(name,value);invalidate();},pointer(command){renderer.update(controller.pointer(command));},setInput(actor,name,value){controller.setInput(actor,name,value);if(controller.reducedMotion)controller.tick();invalidate();},dispatch(event,payload){controller.dispatch(event,payload);invalidate();},interact(actor,type,strength){controller.interact(actor,type,strength);invalidate();},play(){if(scroll?.mode==='authored'){scrollBinding?.refresh();return;}controller.play();refresh();},pause(){controller.pause();cancelAnimationFrame(raf);raf=0;},reset(){controller.reset();scrollBinding?.refresh();refresh();},seek(time){controller.seek(time);refresh();},dispose};

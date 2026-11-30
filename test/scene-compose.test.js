@@ -222,8 +222,81 @@ test('scroll bindings validate and bind against the controller document',async()
     }finally{actor.id=id;}
     const prebuilt=new IllustrationController(scene,providers);
     assert.throws(()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,controller:prebuilt,scroll:{mode:'authored',clips:[{actor:'missing',clip}]}}),/scroll\.clips\.0/);
-    assert.equal(renderer.last.disposed,true,'an invalid scroll config disposes what the mount created');assert.equal(prebuilt.playing,false);
+    assert.equal(prebuilt.playing,true,'an invalid scroll config leaves the prebuilt controller untouched');assert.equal(prebuilt.source,scene);
+    mountIllustrationWithRenderer({},scene,renderer,{...providers,controller:prebuilt}).dispose();
     assert.throws(()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,scroll:{mode:'authored',clips:[{actor:id,clip}],source:'window'}}),/Scroll source must be a window or scrollable element/);
+  });
+});
+
+test('an invalid scroll config or source leaves the host\'s existing children intact',async()=>{
+  const {scene,providers}=await wwwzard(),actor=scene.actors[0],clip=Object.keys(scene.packs[actor.pack].clips)[0];
+  withFakeDom(()=>{
+    const host=()=>({children:['poster'],replaceChildren(...nodes){this.children=nodes;}});
+    let rendered=0;const render=element=>{rendered++;element.replaceChildren('svg');return {update(){},dispose(){element.replaceChildren();}};};
+    for(const scroll of [{mode:'authored',clips:[{actor:'missing',clip}]},{mode:'live'},{mode:'authored',clips:[{actor:actor.id,clip}],source:'window'},'yes'])
+      for(const prebuilt of [false,true]){
+        const element=host(),controller=prebuilt?new IllustrationController(scene,providers):undefined;
+        assert.throws(()=>mountIllustrationWithRenderer(element,scene,render,{...providers,hostMotion:false,scroll,...(prebuilt?{controller}:{})}));
+        assert.deepEqual(element.children,['poster'],`host children survive, prebuilt=${prebuilt}`);
+        if(controller){assert.equal(controller.source,scene);assert.equal(controller.playing,true);}
+      }
+    assert.equal(rendered,0,'nothing renders before the scroll options validate');
+    // The default scroll comes from the controller's document, not the caller's object.
+    const controller=new IllustrationController(scene,providers),saved=scene.scroll;scene.scroll={mode:'live'};
+    try{const element=host(),player=mountIllustrationWithRenderer(element,scene,render,{...providers,hostMotion:false,controller});assert.deepEqual(element.children,['svg']);player.dispose();}
+    finally{if(saved===undefined)delete scene.scroll;else scene.scroll=saved;}
+  });
+});
+
+test('invalid options.controller values throw the contract error',async()=>{
+  const {scene,providers}=await wwwzard();
+  withFakeDom(({renderer})=>{
+    const fake={document:scene,providers,stepRate:120,time:0,accumulator:0,playing:true,source:scene,log:[],dispose(){}};
+    for(const controller of [false,0,'',NaN,null,true,{},fake,Object.create(IllustrationController.prototype)])
+      assert.throws(()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,controller}),INVALID,String(controller));
+    const sub=new IllustrationController(scene,providers);sub.step(sub.stepSize/2);assert.equal(sub.time,0);
+    assert.throws(()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,controller:sub}),INVALID,'a sub-stepped controller');
+  });
+});
+
+test('a disposed controller stays disposed and cannot be adopted, even after play()',async()=>{
+  const {scene,providers}=await wwwzard();
+  withFakeDom(({renderer})=>{
+    const controller=new IllustrationController(scene,providers);controller.dispose();controller.play();
+    assert.equal(controller.playing,false);assert.equal(controller.source,null);
+    assert.throws(()=>mountIllustrationWithRenderer({},scene,renderer,{...providers,controller}),INVALID);
+  });
+});
+
+test('createIllustrationController ignores mount-only options, so the same options object works for both',async()=>{
+  const {scene,providers}=await wwwzard();
+  withFakeDom(({renderer})=>{
+    const options={...providers,label:'Wwwzard',autoplay:false,hostMotion:false,onEvent(){},onError(){},scroll:undefined,host:{},reducedMotion:false};
+    const controller=new IllustrationController(scene,options);
+    for(const key of ['label','autoplay','hostMotion','onEvent','onError','scroll','host'])assert.ok(!(key in controller.providers),key);
+    mountIllustrationWithRenderer({},scene,renderer,{...options,controller}).dispose();
+  });
+});
+
+test('pre-mount calls of every type give the first frame of a fresh mount followed by the same calls',async()=>{
+  const {scene,providers}=await wwwzard(),wz=scene.actors.find(a=>scene.packs[a.pack].inputs?.night)||scene.actors[0];
+  const [inputName,spec]=Object.entries(scene.packs[wz.pack].inputs).find(([,s])=>s.type==='number');
+  const calls={
+    setInput:c=>c.setInput(wz.id,inputName,spec.max),
+    dispatch:c=>c.dispatch('visitor',{}),
+    interact:c=>c.interact(scene.actors[0].id,'tap',1),
+    setVariable:c=>c.setVariable('mood',2),
+    'setInput, then dispatch, interact and setVariable':c=>{c.setInput(wz.id,inputName,spec.max);c.dispatch('visitor',{});c.interact(scene.actors[0].id,'pet',1);c.setVariable('mood',0);},
+    'two inputs':c=>{c.setInput(wz.id,inputName,spec.max);c.setInput(wz.id,inputName,spec.min);},
+  };
+  for(const [name,call] of Object.entries(calls))for(const [built,reduced] of [[false,true],[false,false],[true,false],[true,true]])withFakeDom(({renderer})=>{
+    const fresh=mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,reducedMotion:reduced});call(fresh);
+    const controller=new IllustrationController(scene,{...providers,reducedMotion:built}),events=[];controller.subscribe(e=>events.push(e.type));call(controller);const seen=events.length;
+    mountIllustrationWithRenderer({},scene,renderer,{...providers,hostMotion:false,reducedMotion:reduced,controller});
+    const label=`${name}: built reduced=${built}, mount reduced=${reduced}`;
+    assert.deepEqual(strip(renderer.last.frames[0]),strip(fresh.controller.frame()),label);
+    assert.equal(events.length,seen,`${label}: pre-mount listeners do not receive replayed events twice`);
+    assert.deepEqual(strip(controller.log),strip(fresh.controller.log),`${label}: the log matches the player's`);
   });
 });
 
@@ -272,7 +345,7 @@ test('reserved keys and $inherit inside arrays are checked, not ignored',()=>{
 
 test('malformed library items and very deep nesting fail with the path',()=>{
   const libs=libraries(),character=libs.find(l=>l.id==='wwwzard.character'),others=libs.filter(l=>l!==character);
-  for(const bad of [null,7,'x',[]]){
+  for(const bad of [null,7,'x',[],{},{id:7},{id:null,layer:1}]){
     const packs=structuredClone(character.packs);packs.wwzard.parts[2]=bad;
     const edited=createLibrary(character.id,packs),o=overlay('wwwzard-contact');o.libraries[edited.id]=edited.hash;
     assert.throws(()=>resolveScene(o,[edited,...others]),/Scene overlay packs\.wwzard\.parts library item \[2\]: expected an object with an id/);

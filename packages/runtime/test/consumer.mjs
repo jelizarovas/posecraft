@@ -186,7 +186,7 @@ import {mountSpritePuppet,validateSpritePuppet,compileSpritePuppet,sampleSpriteP
 import {resolveScene,isSceneOverlay,type SceneOverlay,type SceneLibrary} from '@posecraft/runtime/compose';
 const scene:SceneDocument=assertDocument(JSON.parse('{}'));
 {const overlay:unknown=JSON.parse('{}'),libraries:SceneLibrary[]=[];if(isSceneOverlay(overlay)){const typed:SceneOverlay=overlay;const resolved:SceneDocument=resolveScene(typed,libraries);
-const controller=createIllustrationController(resolved,illustrationFeatures);mountIllustration(document.createElement('div'),resolved,{...illustrationFeatures,controller}).dispose();}}
+const controller=createIllustrationController(resolved,illustrationFeatures);mountIllustration(document.createElement('div'),resolved,{...illustrationFeatures,controller}).dispose();const same={...illustrationFeatures,label:'Wwwzard',autoplay:false,hostMotion:false,reducedMotion:'system' as const,onError(error:Error){void error;}};mountIllustration(document.createElement('div'),resolved,{...same,controller:createIllustrationController(resolved,same)}).dispose();}}
 supportsIllustration(scene,{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures});
 const player=mountIllustration(document.createElement('div'),scene,{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures,reducedMotion:'system',mountRenderer:mountCanvasRenderer,onEvent:event=>console.log(event.type)});
 player.dispatch('open-laptop');player.setVariable('mood',2);player.objectCommand({type:'release',object:'gift',vx:20,vy:-40});player.fluidInput({type:'wind',value:.5});player.dispose();

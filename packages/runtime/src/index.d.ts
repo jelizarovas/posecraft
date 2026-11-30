@@ -36,18 +36,22 @@ export interface MountIllustrationOptions extends IllustrationProviders {
    * It must come from this same scene object (unmutated since), with providers identical in both directions and
    * the mount's effective stepRate (default 120), and must be fresh: not stepped, paused, mounted or disposed.
    * Otherwise the mount throws `Invalid options.controller.` and leaves it untouched. The mount applies its
-   * reducedMotion policy to it, owns it and disposes it with the player, or immediately if the mount then fails. */
+   * reducedMotion policy to it, owns it and disposes it with the player, or immediately if the mount then fails.
+   * An invalid scroll config or source throws before anything renders, leaving the host and controller untouched. */
   controller?:CoreController;
   /** Pass `mountRenderer` from `@posecraft/runtime/canvas` when mounting Canvas scenes. */
   mountRenderer?:typeof import('./types/render-mount.js').mountRenderer;
 }
+/** Controller options. Mount-only options (host, scroll, label, autoplay, hostMotion, onEvent, onError, mountRenderer) are
+ * accepted and ignored, so the options object given to mountIllustration can be passed unchanged. */
+export type ControllerOptions=Omit<MountIllustrationOptions,'controller'>;
 export const runtimeCapabilities:Readonly<{
   packageVersion:'0.1.0-alpha.6';schemaVersion:1;
   renderers:readonly ('svg'|'canvas')[];features:readonly string[];
 }>;
 export class IllustrationController extends CoreController {
-  constructor(scene:SceneDocument,options?:IllustrationProviders&{stepRate?:number;reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
+  constructor(scene:SceneDocument,options?:ControllerOptions);
 }
 export function supportsIllustration(scene:SceneDocument,features?:IllustrationProviders):boolean;
-export function createIllustrationController(scene:SceneDocument,options?:IllustrationProviders&{stepRate?:number;reducedMotion?:boolean;checkpoints?:CheckpointOptions|false}):IllustrationController;
+export function createIllustrationController(scene:SceneDocument,options?:ControllerOptions):IllustrationController;
 export function mountIllustration(element:HTMLElement,scene:SceneDocument,options?:MountIllustrationOptions):IllustrationPlayer;

@@ -37,11 +37,9 @@ export function createLibrary(id,packs,extra={}){
 const isInherit=value=>plain(value)&&value.$inherit===true&&Object.keys(value).length===1;
 const own=(value,key)=>plain(value)&&Object.hasOwn(value,key)?value[key]:undefined;
 // Keys that could change an object's prototype or shadow Object.prototype members are never data.
-const UNSAFE=new Set(['__proto__','constructor','prototype']),MAX_DEPTH=256;
+const MAX_DEPTH=256;
 function checkKey(key,where,patch){
-  const tail=patch?' in a patch.':'.';
-  if(UNSAFE.has(key))fail(where,`unsafe key "${key}"${tail}`);
-  if(key.startsWith('$'))fail(where,`reserved key "${key}"${tail}`);
+  if(/^(\$|(__proto__|constructor|prototype)$)/.test(key))fail(where,`${key[0]==='$'?'reserved':'unsafe'} key "${key}"${patch?' in a patch':''}.`);
 }
 const deeper=(depth,where)=>{if(depth>MAX_DEPTH)fail(where,`nesting deeper than ${MAX_DEPTH} levels.`);return depth+1;};
 
@@ -60,7 +58,7 @@ function mergePatch(target,patch,where,depth=0){
 // joints and parts: ordered entries, each "id" (library item), {$inherit:"id",...patch} or a scene-only item.
 function resolveItems(entries,base,where){
   const byId=new Map();
-  if(Array.isArray(base))base.forEach((item,index)=>{if(!plain(item))fail(`${where} library item [${index}]`,'expected an object with an id.');byId.set(item.id,item);});
+  if(Array.isArray(base))base.forEach((item,index)=>{if(!plain(item)||typeof item.id!=='string')fail(`${where} library item [${index}]`,'expected an object with an id.');byId.set(item.id,item);});
   const seen=new Set();
   return entries.map((entry,index)=>{
     const at=`${where}[${index}]`;let item;
