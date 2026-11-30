@@ -1,10 +1,10 @@
 # Website runtime pre-alpha
 
-The website release is `@posecraft/runtime@0.1.0-alpha.5`. The root project is the private development workspace and compatibility SDK.
+The website release is `@posecraft/runtime@0.1.0-alpha.6`. The root project is the private development workspace and compatibility SDK.
 
 ## Deliverables
 
-- The combined build writes the installable archive into `dist/releases/`. [Download the runtime](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.5.tgz)
+- The combined build writes the installable archive into `dist/releases/`. [Download the runtime](https://jelizarovas.github.io/posecraft/releases/posecraft-runtime-0.1.0-alpha.6.tgz)
 - The four portfolio scene exports, React adapters and stylesheets ship under `dist/releases/portfolio/`. [Portfolio downloads and setup](../releases/portfolio/characters-README.md)
 - `dist/studio`: standalone editor and offline PWA, with direct local-file saving where the browser supports it.
 - `dist/demos`: demonstrations and their assets. Wwwzard uses the runtime package. Existing map, physics and 3D demonstrations still use their established internal APIs and are not part of the illustration pre-alpha.
@@ -24,7 +24,7 @@ The consumer test builds, packs and installs the archive in a separate project. 
 Install the archive into a website:
 
 ```sh
-npm install ./posecraft-runtime-0.1.0-alpha.5.tgz
+npm install ./posecraft-runtime-0.1.0-alpha.6.tgz
 ```
 
 ```js

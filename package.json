@@ -347,6 +347,7 @@
     "test:new-demos": "node test/new-demos-browser.mjs",
     "test:demos": "node test/demos-browser.mjs",
     "test:embed": "node test/embed-browser.mjs",
+    "test:night-perf": "node test/night-tween-performance.mjs",
     "test:demos-fullscreen": "node test/demo-fullscreen-browser.mjs",
     "test:motion": "node test/motion-browser.mjs",
     "test:spatial": "node test/spatial-browser.mjs",

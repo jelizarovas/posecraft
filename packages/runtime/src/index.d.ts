@@ -26,6 +26,8 @@ export interface MountIllustrationOptions extends IllustrationProviders {
   scroll?:ScrollOptions|false;
   checkpoints?:CheckpointOptions|false;
   reducedMotion?:boolean|'system';
+  /** Simulation steps per second, an integer 30..240 (default 120). Pass 240 so a faster display advances the scene every frame. */
+  stepRate?:number;
   onEvent?:(event:SceneEvent)=>void;
   onError?:(error:Error)=>void;
   label?:string;
@@ -34,12 +36,12 @@ export interface MountIllustrationOptions extends IllustrationProviders {
   mountRenderer?:typeof import('./types/render-mount.js').mountRenderer;
 }
 export const runtimeCapabilities:Readonly<{
-  packageVersion:'0.1.0-alpha.5';schemaVersion:1;
+  packageVersion:'0.1.0-alpha.6';schemaVersion:1;
   renderers:readonly ('svg'|'canvas')[];features:readonly string[];
 }>;
 export class IllustrationController extends CoreController {
-  constructor(scene:SceneDocument,options?:IllustrationProviders&{reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
+  constructor(scene:SceneDocument,options?:IllustrationProviders&{stepRate?:number;reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
 }
 export function supportsIllustration(scene:SceneDocument,features?:IllustrationProviders):boolean;
-export function createIllustrationController(scene:SceneDocument,options?:IllustrationProviders&{reducedMotion?:boolean;checkpoints?:CheckpointOptions|false}):IllustrationController;
+export function createIllustrationController(scene:SceneDocument,options?:IllustrationProviders&{stepRate?:number;reducedMotion?:boolean;checkpoints?:CheckpointOptions|false}):IllustrationController;
 export function mountIllustration(element:HTMLElement,scene:SceneDocument,options?:MountIllustrationOptions):IllustrationPlayer;
