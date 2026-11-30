@@ -81,7 +81,15 @@ try{
  assert.equal(downloads.length,1,'one backup download for one reload');
  assert.equal(await studio.locator('#reload-demo').isDisabled(),false);
  await studio.close();
+ // 5. Director: an episode that cannot load opens the example episode with a notice instead of a blank page.
+ const director=await browser.newPage({viewport:{width:1366,height:768}});
+ director.on('pageerror',e=>errors.push('director: '+e.message));
+ await director.route(/\/examples\/showcase-scenes\.js/,route=>route.abort('failed'));
+ await director.goto(base+'/director.html?demo=www-after-hours');
+ await director.waitForFunction(()=>/could not load/.test(document.querySelector('#toast')?.textContent||''));
+ assert.ok(await director.locator('#episode-name').count()>0,'Director controls rendered');
+ await director.close();
 
  assert.deepEqual(errors,[]);
- console.log(`Demo switch checks passed: no stale controls while loading, the latest choice wins, failed loads show an error${recovered?' and retry recovers':''}; Studio opens the starter when a demo cannot load and reloads a demo once per click burst.`);
+ console.log(`Demo switch checks passed: no stale controls while loading, the latest choice wins, failed loads show an error${recovered?' and retry recovers':''}; Studio opens the starter when a demo cannot load and reloads a demo once per click burst; Director opens the example episode when an episode cannot load.`);
 }finally{await browser.close();}

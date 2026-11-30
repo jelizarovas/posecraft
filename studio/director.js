@@ -20,7 +20,9 @@ const requestedDemo=findDemo(new URLSearchParams(location.search).get('demo'));
 if(requestedDemo&&requestedDemo.kind!=='episode')location.replace(demoEditorURL(requestedDemo));
 const demo=requestedDemo?.kind==='episode'?requestedDemo:null;
 const key='posecraft.director.v1'+(demo?'.demo.'+demo.id:''),unique=prefix=>prefix+'-'+crypto.randomUUID().slice(0,8);
-let project;try{project=assertEpisode(JSON.parse(localStorage.getItem(key)));}catch{project=demo?await loadDemo(demo.id):structuredClone(episodeExample);}
+// An episode that cannot load (an uncached demo while offline) opens the example episode and says so, as Studio does.
+let project,startupNotice;try{project=assertEpisode(JSON.parse(localStorage.getItem(key)));}catch{try{project=demo?await loadDemo(demo.id):structuredClone(episodeExample);}catch(error){console.warn('Episode was not loaded:',error);startupNotice=`${demo.title} could not load${navigator.onLine===false?' while offline':''}, so the example episode opened instead. Reload the page to try again.`;project=structuredClone(episodeExample);}}
+if(startupNotice)queueMicrotask(()=>toast(startupNotice));
 let selected=project.shots[0].id,panel='shot',actorId,joint='head',time=0,playing=false,last=null,current,renderer,renderedScene,worker,inFlight=false,pendingTime=0,ready=false,camDraft=null,past=[],future=[],referenceURL,referenceId,mediaURL,mediaName='',toastTimer,referenceOpacity=.5,difference=false,generation=0,bakeTarget=null;
 const video=document.createElement('video');video.className='reference-video';video.controls=true;video.preload='auto';video.muted=true;video.playsInline=true;
 const shot=()=>project.shots.find(s=>s.id===selected),scene=()=>project.scenes[shot().scene],actor=()=>scene().actors.find(a=>a.id===actorId)||scene().actors[0],pack=()=>scene().packs[actor()?.pack];
