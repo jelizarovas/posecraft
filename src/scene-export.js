@@ -106,15 +106,24 @@ export function createRuntimeEmbed(document,{label=document.name,elementId='pose
     ...scene.actors.filter(actor=>(actor.behavior?.mode||'animated')!=='animated').map(actor=>`${actor.name||actor.id} uses ${actor.behavior.mode} physics.`),
     ...(scene.game?['Game commands need the full player.']:[]),
     ...(scene.ensemble?['The campfire ensemble director is not packaged yet.']:[]),
-    ...(scene.fluid?['Bottle fluid is not packaged yet.']:[]),
-    ...(scene.objects?.length?['Shared scene objects are not packaged yet.']:[]),
-    ...(scene.objectGames?.length?['Prop games are not packaged yet.']:[]),
   ];
-  const features=packageProviders.some(([key])=>scene[key]?.length),canvas=scene.renderer==='canvas',inputs=sceneHostInputs(scene);
+  const features=packageProviders.some(([key])=>key==='actorBehaviors'?scene.presentation!=='sequence'&&scene[key]?.length:scene[key]?.length);
+  const propGames=!!scene.objectGames?.length,objects=!!scene.objects?.length&&!propGames,fluid=!!scene.fluid,canvas=scene.renderer==='canvas',inputs=sceneHostInputs(scene);
   const imports=[`import { mountIllustration, assertDocument } from '@posecraft/runtime';`];
   if(features)imports.push(`import { illustrationFeatures } from '@posecraft/runtime/features';`);
+  if(objects)imports.push(`import { objectFeatures } from '@posecraft/runtime/objects';`);
+  if(propGames)imports.push(`import { propGameFeatures } from '@posecraft/runtime/prop-games';`);
+  if(fluid)imports.push(`import { fluidFeatures } from '@posecraft/runtime/fluid';`);
   if(canvas)imports.push(`import { mountRenderer } from '@posecraft/runtime/canvas';`);
-  const options=[...(features?['...illustrationFeatures']:[]),...(canvas?['mountRenderer']:[]),`label: ${JSON.stringify(String(label))}`,'onError: error => console.error(error)'];
+  const options=[
+    ...(features?['...illustrationFeatures']:[]),
+    ...(objects?['...objectFeatures']:[]),
+    ...(propGames?['...propGameFeatures']:[]),
+    ...(fluid?['...fluidFeatures']:[]),
+    ...(canvas?['mountRenderer']:[]),
+    `label: ${JSON.stringify(String(label))}`,
+    'onError: error => console.error(error)',
+  ];
   const dispatch=inputs.events.slice(0,3).map(event=>`// player.dispatch(${JSON.stringify(event)});`);
   const code=`${imports.join('\n')}
 
@@ -128,5 +137,5 @@ ${dispatch.length?dispatch.join('\n')+'\n':''}// Call player.dispose() when the 
 `;
   const css=`#${elementId} { width: 100%; aspect-ratio: ${scene.bounds.width} / ${scene.bounds.height}; }
 #${elementId} svg, #${elementId} canvas { display: block; width: 100%; height: 100%; }`;
-  return {supported:missing.length===0,reasons:missing,file,packageEntries:['@posecraft/runtime',...(features?['@posecraft/runtime/features']:[]),...(canvas?['@posecraft/runtime/canvas']:[])],features:inspection.features,html:`<div id="${elementId}" aria-label="${escapeHTML(label)}"></div>`,css,code,events:inputs.events,variables:inputs.variables};
+  return {supported:missing.length===0,reasons:missing,file,packageEntries:['@posecraft/runtime',...(features?['@posecraft/runtime/features']:[]),...(objects?['@posecraft/runtime/objects']:[]),...(propGames?['@posecraft/runtime/prop-games']:[]),...(fluid?['@posecraft/runtime/fluid']:[]),...(canvas?['@posecraft/runtime/canvas']:[])],features:inspection.features,html:`<div id="${elementId}" aria-label="${escapeHTML(label)}"></div>`,css,code,events:inputs.events,variables:inputs.variables};
 }

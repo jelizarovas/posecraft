@@ -1,3 +1,5 @@
+// Packaging note: @posecraft/runtime bundles this module twice (validators in the shared chunk, the
+// provider in @posecraft/runtime/prop-games). Keep it free of module-level mutable state and instanceof checks.
 import {PathJob,navigationObstacles,segmentClear,approachPoint} from './navigation.js';
 import {solveContact} from './contacts.js';
 import {forwardKinematics,constrainPose} from './index.js';

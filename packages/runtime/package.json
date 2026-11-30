@@ -14,6 +14,9 @@
     "./animation": {"types": "./dist/animation.d.ts", "import": "./dist/animation.js", "default": "./dist/animation.js"},
     "./features": {"types": "./dist/features.d.ts", "import": "./dist/features.js", "default": "./dist/features.js"},
     "./canvas": {"types": "./dist/canvas.d.ts", "import": "./dist/canvas.js", "default": "./dist/canvas.js"},
+    "./objects": {"types": "./dist/objects.d.ts", "import": "./dist/objects.js", "default": "./dist/objects.js"},
+    "./prop-games": {"types": "./dist/prop-games.d.ts", "import": "./dist/prop-games.js", "default": "./dist/prop-games.js"},
+    "./fluid": {"types": "./dist/fluid.d.ts", "import": "./dist/fluid.js", "default": "./dist/fluid.js"},
     "./package.json": "./package.json"
   },
   "peerDependencies": {"react": ">=18"},

@@ -1,3 +1,5 @@
+// Packaging note: @posecraft/runtime bundles this module twice (validators in the shared chunk, the
+// provider in @posecraft/runtime/objects). Keep it free of module-level mutable state and instanceof checks.
 import {spatialKinematics} from './spatial.js';
 import {forwardKinematics} from './index.js';
 import {nodeVisible} from './scene-graph.js';
