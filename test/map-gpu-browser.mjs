@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
+import {stubViteClient} from './helpers/vite-client-stub.mjs';
 const base=process.env.POSECRAFT_URL||'http://localhost:5246';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2}),errors=[];
-  await page.route('**/@vite/client',r=>r.fulfill({contentType:'application/javascript',body:'export function createHotContext(){return {on(){},accept(){},dispose(){},prune(){}}} export function updateStyle(id,css){let e=document.getElementById(id);if(!e){e=document.createElement("style");e.id=id;document.head.append(e)}e.textContent=css} export function removeStyle(id){document.getElementById(id)?.remove()}'}));
+  await stubViteClient(page);
   await page.route('**/favicon.ico',r=>r.fulfill({status:204}));page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.goto(base+'/play.html?renderer=webgl2');await page.waitForFunction(()=>window.mapPlay?.view);
   await page.evaluate(()=>mapPlay.view.ready);
