@@ -18,6 +18,10 @@ export class BehaviorKernel {
  host(scoped){const c=this.controller;return {Runtime:CommandBehaviorRuntime,
   available(actor){const a=c.actors.find(a=>a.actor.id===actor);return !!a&&!a.sleeping&&!a.preview&&!a.physics&&!a.recovery&&(a.behavior?.mode||'animated')==='animated';},
   variable:(actor,name)=>c.actorBehaviors?.scopes.find(s=>s.spec.actor===actor)?.runtime.variables[name],
+  // Numeric and boolean actor inputs; anything else (or an undeclared input) reads as missing.
+  input(actor,name){const a=c.actors.find(a=>a.actor.id===actor),v=a?.pack.inputs?.[name]?a.runtime.inputs[name]:undefined;return typeof v==='number'||typeof v==='boolean'?v:undefined;},
+  // An actor graph performs a scene activity recipe; the scene graph owns, plays and completes it.
+  perform(activity,payload){const g=sceneGraph(c);return !!g?.activities&&g.activities.start(activity,g.time,payload);},
   scopes:()=>c.actorBehaviors?.scopes.map(s=>s.spec.actor)||[],
   starting:()=>this.starting,
   reduced:()=>!!c.reducedMotion,
@@ -62,7 +66,7 @@ export class BehaviorKernel {
    else if(time-s.at+1e-9>=(spec.timeout??1)+spec.start+(spec.fadeIn||0)){s.status='failed';this.route([{...base,type:'actor.command.failed',reason:!activations[contact].enabled?'unbound-role':r?.reason==='target-unavailable'?'lost-target':'unreachable'}],'contact');}
   }
  }
- apply(frame){const disabled=this.disabled();let f=this.locomotion?this.locomotion.apply(frame,disabled):frame;if(this.gaze&&!this.probing)f=this.gaze.apply(f,disabled);const speech=Object.entries(this.speech);return speech.length?{...f,speech:speech.map(([actor,s])=>({actor,...s}))}:f;}
+ apply(frame){const disabled=this.disabled(),g=sceneGraph(this.controller),performing=new Set(g?.activities?[...g.activities.actions.keys()]:[]);let f=this.locomotion?this.locomotion.apply(frame,disabled,performing):frame;if(this.gaze&&!this.probing)f=this.gaze.apply(f,disabled);const speech=Object.entries(this.speech);return speech.length?{...f,speech:speech.map(([actor,s])=>({actor,...s}))}:f;}
  capture(){return structuredClone({clock:this.clock,serial:this.serial,latest:this.latest,speech:this.speech,contacts:this.contacts,gaze:this.gaze?.state??null,locomotion:this.locomotion?.state??null});}
  restore(state){const s=structuredClone(state);this.starting=false;this.clock=s.clock??0;this.serial=s.serial;this.latest=s.latest;this.speech=s.speech;this.contacts=s.contacts;if(this.gaze)this.gaze.state=s.gaze;if(this.locomotion)this.locomotion.state=s.locomotion;}
 }

@@ -12,12 +12,12 @@ export function validBehaviorInput(document,actor,input,value){const a=document.
 export function validateBehaviorEvent(document,event,payload={}){if(typeof event!=='string'||!eventName.test(event)||!object(payload)||Object.entries(payload).some(([k,v])=>{if(v===undefined)return false;const list={actor:'actors',object:'objects',prop:'props',contact:'contacts',game:'objectGames'}[k];return list?!document[list]?.some(o=>o.id===v):['id','reason'].includes(k)?!id.test(v):!['x','y','error'].includes(k)||!number(v);}))throw Error('Invalid scene event or payload.');return {...payload};}
 export function validateBehaviorVariable(graph,name,next){if(!graph||!Object.hasOwn(graph.variables,name)||!value(next)||typeof next!==typeof graph.variables[name])throw Error('Unknown behavior variable or invalid value.');}
 /** Data-only validation shared by scene loading and the lightweight runtime. */
-export function validateBehaviorGraph(document,check,{roles,owner}={}){
+export function validateBehaviorGraph(document,check,{roles,owner,activities}={}){
  validatePoseBindings(document,check);
  if(document.presentation!==undefined)check(['live','sequence'].includes(document.presentation),'presentation','Expected live or sequence.');
  const g=document.behaviorGraph;if(g===undefined)return;
  check(object(g),'behaviorGraph','Expected behavior graph.');if(!object(g))return;
- const ctx={roles:owner?roles:g.roles,owner};kernelGraphCheck(document,g,check,ctx);
+ const ctx={roles:owner?roles:g.roles,owner,activities};kernelGraphCheck(document,g,check,ctx);
  check(Number.isInteger(g.seed)&&g.seed>=0&&g.seed<=4294967295,'behaviorGraph.seed','Expected unsigned seed.');
  check(object(g.variables)&&Object.keys(g.variables).length<=32,'behaviorGraph.variables','Expected at most 32 variables.');
  for(const [name,v] of Object.entries(object(g.variables)?g.variables:{}))check(id.test(name)&&value(v),'behaviorGraph.variables.'+name,'Expected named boolean or finite number within +/-1000000.');
@@ -29,7 +29,8 @@ export function validateBehaviorGraph(document,check,{roles,owner}={}){
   for(const action of actions){check(object(action),p,'Expected action.');if(!object(action))continue;if(kernelConstruct(action)){const error=kernelActionError(document,action,ctx);check(!error,p,error);}
    if(action.type==='set')check(object(g.variables)&&Object.hasOwn(g.variables,action.variable)&&value(action.value)&&typeof action.value===typeof g.variables[action.variable],p,'Invalid variable assignment.');
    else if(action.type==='add')check(typeof g.variables?.[action.variable]==='number'&&number(action.value),p,'Invalid numeric variable addition.');
-   else if(action.type==='perform')check(allowPerform&&object(g.activities)&&Object.hasOwn(g.activities,action.activity),p,'Invalid activity or recursive perform effect.');
+   // An actor graph may perform a scene recipe that animates its own actor (a graph-commands construct).
+   else if(action.type==='perform')check(owner?object(activities)&&Object.hasOwn(activities,action.activity)&&activities[action.activity]?.actor===owner&&!!document.requiredFeatures?.includes('graph-commands'):allowPerform&&object(g.activities)&&Object.hasOwn(g.activities,action.activity),p,owner?'Actor graphs perform an existing scene activity of their own actor and need graph-commands.':'Invalid activity or recursive perform effect.');
    else if(action.type==='input')check(actor(action.actor)&&(action.actor[0]==='$'?document.actors.some(a=>validBehaviorInput(document,a.id,action.input,action.value)):validBehaviorInput(document,action.actor,action.input,action.value)),p,'Invalid actor input action.');
    else if(action.type==='emitter')check(document.emitters?.some(e=>e.id===action.emitter)&&typeof action.enabled==='boolean',p,'Invalid emitter action.');
    else if(action.type==='ensemble')check(!!document.ensemble&&behaviorEnsembleEvents.includes(action.event)&&(action.actor===undefined||actor(action.actor)),p,'Invalid ensemble event action.');
@@ -57,7 +58,7 @@ const condition=(w,variables)=>!w||({eq:(a,b)=>a===b,neq:(a,b)=>a!==b,gt:(a,b)=>
 /** A seeded finite-state machine with no timers, callbacks in data or history replay.
  * The command kernel extends it with roles, broadcasts and routed outcomes. */
 export class BehaviorRuntime {
- constructor(document,{apply=()=>{},host={},owner}={}){const errors=[];validateBehaviorGraph(document,(ok,path,message)=>{if(!ok)errors.push(path+': '+message);},{roles:host.roles,owner});if(errors.length||!document.behaviorGraph)throw Error(errors.join('; ')||'Missing behavior graph.');this.document=document;this.bindings=new PoseBindings(document);this.graph=document.behaviorGraph;this.apply=apply;this.host=host;this.owner=owner;this.handlers=new Map((this.graph.handlers||[]).map(h=>[h.event,h.actions]));this.outgoing=new Map(Object.keys(this.graph.states).map(state=>[state,this.graph.edges.filter(e=>e.from===state||e.from==='*')]));this.reset();}
+ constructor(document,{apply=()=>{},host={},owner}={}){const errors=[];validateBehaviorGraph(document,(ok,path,message)=>{if(!ok)errors.push(path+': '+message);},{roles:host.roles,owner,activities:host.activities});if(errors.length||!document.behaviorGraph)throw Error(errors.join('; ')||'Missing behavior graph.');this.document=document;this.bindings=new PoseBindings(document);this.graph=document.behaviorGraph;this.apply=apply;this.host=host;this.owner=owner;this.handlers=new Map((this.graph.handlers||[]).map(h=>[h.event,h.actions]));this.outgoing=new Map(Object.keys(this.graph.states).map(state=>[state,this.graph.edges.filter(e=>e.from===state||e.from==='*')]));this.reset();}
  random(){this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;return this.rng/4294967296;}
  reset(){this.time=0;this.rng=this.graph.seed>>>0;this.variables={...this.graph.variables};for(const name of Object.keys(this.variables))this.variables[name]=this.boundedVariable(name,this.variables[name]);this.activities=new ActionVariations(this.document,{random:()=>this.random(),variables:()=>this.variables,effects:(actions,payload)=>this.runActions(actions,payload)});this.queue=[];this.emitterOverrides={};this.transitions=0;this.droppedEvents=0;this.enter(this.graph.initial,{});return this.snapshot();}
  enter(state,payload){this.state=state;this.enteredAt=this.time;this.payload={...payload};this.deadlines=new Map();for(const edge of this.outgoing.get(state))if(edge.after)this.deadlines.set(edge.id,this.time+edge.after.min+(edge.after.max-edge.after.min)*(edge.after.max===edge.after.min?0:this.random()));
