@@ -220,7 +220,14 @@ function validateStructure(doc) {
     }
     for (const [emotion, pose] of Object.entries(pack.expressions || {})) {
       check(pack.inputs.emotion?.options?.includes(emotion) && record(pose), `${p}.expressions.${emotion}`, 'Expression needs an emotion input.');
-      for (const [key, value] of Object.entries(pose)) check(channels.has(key) && finite(value,-180,180), `${p}.expressions.${emotion}.${key}`, 'Invalid expression channel.');
+      // Expressions are additive offsets. Spatial packs may also offset their
+      // spatial channels (bend, yaw, pitch, z, opacity) within one channel span;
+      // the summed value is clamped where the channel is consumed.
+      for (const [key, value] of Object.entries(pose)) {
+        const [joint, property] = key.split('.'), spatial = pack.spatial === true && joints.has(joint) && Object.hasOwn(spatialChannels, property) && key === `${joint}.${property}`;
+        const span = spatial ? spatialChannels[property].max - spatialChannels[property].min : 180;
+        check((channels.has(key) || spatial) && finite(value, -span, span), `${p}.expressions.${emotion}.${key}`, 'Invalid expression channel.');
+      }
     }
   }
   check(doc.props === undefined || Array.isArray(doc.props), 'props', 'Expected prop array.');
