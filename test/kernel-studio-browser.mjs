@@ -147,6 +147,11 @@ try{
  assert.deepEqual(pipLoco.avoid,{x:400,y:310,radius:42});
  await page.locator('#loco-space').selectOption('placement');await page.locator('#loco-posture').selectOption({index:1});const posture=await page.locator('#loco-posture').inputValue();
  {const e=(await saved()).locomotion.find(e=>e.actor==='pip');assert.equal(e.space,'placement');assert.equal(e.posture,posture);if(await page.locator('#loco-turn').count()){await change('#loco-turn',240);assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').turn,240);await change('#loco-turn','');}await page.locator('#loco-space').selectOption('pose');await page.locator('#loco-posture').selectOption('');const back=(await saved()).locomotion.find(e=>e.actor==='pip');assert.equal(back.space,undefined);assert.equal(back.posture,undefined);assert.equal(back.turn,undefined);}
+ // Anchor spots: where this walker stands for a named anchor (blank X and Y clears it).
+ {const names=Object.keys((await saved()).anchors),k=names.indexOf('stageSpot');assert.ok(k>=0);
+  await change(`#loco-spot-x-${k}`,270);assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots,undefined,'one coordinate alone is not saved');await change(`#loco-spot-y-${k}`,322);
+  assert.deepEqual((await saved()).locomotion.find(e=>e.actor==='pip').spots,{stageSpot:{x:270,y:322}});
+  await change(`#loco-spot-x-${k}`,'');await change(`#loco-spot-y-${k}`,'');assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots,undefined);}
  await page.locator('#loco-mode').selectOption('arc');
  assert.equal(await page.locator('#loco-avoid-enabled').isDisabled(),true);
  await page.locator('#loco-mode').selectOption('planar');
@@ -300,6 +305,20 @@ try{
  await page.locator('#action-add').click();
  await page.locator('#action-actor-0').selectOption('$role.leader');
  assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'cancelMotion',actor:'$role.leader'});
+
+ // cancelActivity: a scene recipe for pip (added through storage, then reopened); the editor is an actor picker
+ // limited to performers, never a Send event form, and its use declares graph-commands.
+ await page.evaluate(k=>{const d=JSON.parse(localStorage.getItem(k));d.behaviorGraph.activities={...(d.behaviorGraph.activities||{}),'pip-wave':{actor:'pip',variants:[{id:'once',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]}};d.requiredFeatures=[...new Set([...d.requiredFeatures,'action-variations'])];localStorage.setItem(k,JSON.stringify(d));},key);
+ await page.reload();await page.locator('#scene-workspace').click();await page.locator('#scene-behaviors').click();await tab('events');
+ await addHandler('run-cancel-activity');
+ await page.locator('#action-add-type').selectOption('cancelActivity');
+ await page.locator('#action-add').click();
+ assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'cancelActivity',actor:'pip'});
+ assert.equal(await page.locator('#action-event-0').count(),0,'cancelActivity has its own editor');
+ assert.deepEqual(await page.locator('#action-actor-0 option').evaluateAll(o=>o.map(v=>v.value)),['$actor','pip']);
+ await page.locator('#action-actor-0').selectOption('$actor');
+ assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'cancelActivity',actor:'$actor'});
+ assert.ok((await saved()).requiredFeatures.includes('graph-commands'));
 
  // contact action with target override
  await addHandler('run-contact');
@@ -543,7 +562,7 @@ try{
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({
   passed:true,
-  primitives:['roles','reserve','release','broadcast','lookAt','gaze-rig','moveTo','cancelMotion','locomotion-profile','anchors','graph-contacts','say','match','role-when','prop-object-clicks','live-inspector','export-entries','cold-load-lazy-kernel'],
+  primitives:['roles','reserve','release','broadcast','lookAt','gaze-rig','moveTo','cancelMotion','cancelActivity','locomotion-profile','anchor-spots','anchors','graph-contacts','say','match','role-when','prop-object-clicks','live-inspector','export-entries','cold-load-lazy-kernel'],
   screenshots:[`${shotDir}/roles.png`,`${shotDir}/anchors.png`,`${shotDir}/gaze.png`,`${shotDir}/locomotion.png`,`${shotDir}/contact-kernel.png`,`${shotDir}/actions-and-match.png`,`${shotDir}/live-inspector.png`,`${shotDir}/export.png`,`${shotDir}/mobile-390.png`],
  }));
 }finally{await browser.close();}

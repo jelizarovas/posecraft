@@ -229,7 +229,7 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
   // Only actors a scene recipe animates can have an activity to stop.
   const performers=new Set(Object.values(sceneDoc.behaviorGraph?.activities||{}).map(r=>r?.actor).filter(Boolean));
   const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>performers.has(id)});
-  return select('action-actor-'+i,'Actor',actorOpts,a.actor)+'<p class="note">Stops the actor's running recipe without its success or failure actions; the graph receives <code>actor.command.cancelled</code>.</p>';
+  return select('action-actor-'+i,'Actor',actorOpts,a.actor)+'<p class="note">Stops the running recipe without its success or failure actions; the graph receives <code>actor.command.cancelled</code>.</p>';
  }
  if(a.type==='contact'){
   return optId
