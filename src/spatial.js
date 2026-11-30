@@ -130,6 +130,8 @@ function limbFragments(pack,part,pose,world,view){
  }));
 }
 
+// A mask child of a split contour follows its last (high) fragment, so no
+// fragment of the host it is clipped to can paint over it.
 function attachSurfaces(pack,parts,fragments){
  const children=new Map(),attached=new Set(),byPart=new Map();
  for(const [id,fragment]of fragments)(byPart.get(fragment.partId)||byPart.set(fragment.partId,[]).get(fragment.partId)).push(id);
@@ -138,7 +140,7 @@ function attachSurfaces(pack,parts,fragments){
   if(!hostId||!parts.has(hostId)||hostId===part.id)continue;
   const host=pack.parts[parts.get(hostId).index],skin=host.spatial?.softLimb;
   if(host.spatial?.mesh){parts.get(part.id).visible&&=parts.get(hostId).visible;continue;}
-  const split=host.spatial?.depthSplit,kind=skin?(part.joint===skin.hand?'palm':part.joint===skin.elbow?'forearm':'upper'):split?'depth-low':null,hostFragment=kind?hostId+'--'+kind:hostId;
+  const split=host.spatial?.depthSplit,kind=skin?(part.joint===skin.hand?'palm':part.joint===skin.elbow?'forearm':'upper'):split?'depth-'+(part.spatial.surfaceOf?'low':'high'):null,hostFragment=kind?hostId+'--'+kind:hostId;
   if(!fragments.has(hostFragment))continue;
   const view=parts.get(part.id),hostView=parts.get(hostId);view.depth=hostView.depth;view.visible&&=hostView.visible;
   for(const id of byPart.get(part.id)||[]){const fragment=fragments.get(id),target=(skin||split)&&fragment.kind!=='part'?hostId+'--'+fragment.kind:hostFragment;fragment.depth=fragments.get(target).depth;fragment.visible&&=fragments.get(target).visible;(children.get(target)||children.set(target,[]).get(target)).push(id);attached.add(id);}

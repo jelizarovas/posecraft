@@ -3,7 +3,7 @@
 // including every morph frame and layer and the joint chain. Attachment is
 // measured on the drawn contours, not on channel values, so a new sleeve or
 // hand channel cannot hide a detachment from these checks.
-import {morphPath, spatialKinematics, spatialChannels} from '../../src/spatial.js';
+import {morphPath, spatialKinematics, spatialChannels, spatialParts} from '../../src/spatial.js';
 import {apply} from '../../src/joint-matrix.js';
 
 const numbers = /[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g;
@@ -93,8 +93,38 @@ export function armGaps(pack, pose) {
     const lit = shape('left-forearm-lit'), sleeve = shape('left-sleeve'), clipped = pack.parts.find(p => p.id === 'left-forearm-lit').spatial?.mask === 'left-sleeve';
     result.lit = pointToShape(mid(point('left-forearm-lit', 7), point('left-forearm-lit', 8)), hand);
     result.litSleeve = clipped ? 0 : Math.max(...lit.flat().map(corner => pointToShape(corner, sleeve)));
+    Object.assign(result, litCoverage(pack, pose));
   }
   return result;
+}
+
+// The lit facet's contour in its joint's local space.
+const localShape = (pack, pose, id) => {
+  const part = pack.parts.find(item => item.id === id), offset = part.transform ? values(part.transform) : [0, 0];
+  return polygons(morphPath(part, pose[part.spatial.morph.channel], pose)).map(polygon => polygon.map(([x, y]) => [x + offset[0], y + offset[1]]));
+};
+/** What the renderer leaves of the lit facet: `litUnder` counts sleeve
+ * fragments the engine draws after it (each paints over the facet), and
+ * `litHidden` is the share of the facet's own area that its mask and those
+ * later fragments remove, sampled on the shared joint's local grid. */
+export function litCoverage(pack, pose) {
+  const order = spatialParts(pack, {pose}).fragmentOrder, at = order.indexOf('left-forearm-lit');
+  const sleevePart = pack.parts.find(p => p.id === 'left-sleeve'), split = sleevePart.spatial?.depthSplit;
+  const later = order.slice(at + 1).filter(id => id.startsWith('left-sleeve--'));
+  const lit = localShape(pack, pose, 'left-forearm-lit'), sleeve = localShape(pack, pose, 'left-sleeve');
+  const covers = ([x, y]) => later.some(id => {
+    if (!split) return true;
+    const v = split.axis === 'x' ? x : y, high = id.endsWith('--depth-high');
+    return high ? v >= split.at - .15 : v <= split.at + .15;
+  });
+  const points = lit.flat(), xs = points.map(p => p[0]), ys = points.map(p => p[1]), step = 1;
+  let area = 0, shown = 0;
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) {
+    if (!lit.some(polygon => inside([x, y], polygon))) continue;
+    area++;
+    if (sleeve.some(polygon => inside([x, y], polygon)) && !covers([x, y])) shown++;
+  }
+  return {litUnder: later.length, litHidden: area ? 1 - shown / area : 1};
 }
 
 /** Channels whose evaluated value exceeds its joint limit or unit range. */

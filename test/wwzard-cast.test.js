@@ -172,12 +172,16 @@ function inspect(pack, record) {
     if (hunch > .5 + 1e-6) record.clamps.push(`${label} torso.bend=${hunch.toFixed(2)} (lean-back contour)`);
   };
 }
-const fresh = () => ({near: [0, ''], far: [0, ''], lit: [0, ''], litSleeve: [0, ''], nearSlip: [0, ''], farSlip: [0, ''], farDrift: [0, ''], clamps: []});
+const fresh = () => ({near: [0, ''], far: [0, ''], lit: [0, ''], litSleeve: [0, ''], litUnder: [0, ''], litHidden: [0, ''], nearSlip: [0, ''], farSlip: [0, ''], farDrift: [0, ''], clamps: []});
 // Contour attachment (armGaps), slip along the sleeve against the relation the
 // drivers author (wristSlip) and, for the far arm, whose cuff keeps one wrist
 // relation in every drawing, drift from the rest drawing (wristDrift).
 function measure(pack, pose, record, label) {
   const slip = wristSlip(pack, pose), values = {...armGaps(pack, pose), nearSlip: slip.near, farSlip: slip.far, farDrift: wristDrift(pack, pose, poseDefaults(pack)).far};
+  // Mid-transition (labels with '->') the held poses' forearm-only lit contour
+  // leaves the blending sleeve and the mask hides most of it for a few frames;
+  // the coverage floor applies to settled poses, draw order everywhere.
+  if (label.includes('->')) values.litHidden = 0;
   for (const [key, value] of Object.entries(values)) if (value > record[key][0]) record[key] = [value, label];
 }
 const report = (record, bound) => {
@@ -185,6 +189,11 @@ const report = (record, bound) => {
   // A 4-7 unit slip keeps the wrist edge inside the hand; measured directly it must stay under half a unit.
   for (const key of ['nearSlip', 'farSlip', 'farDrift']) assert.ok(record[key][0] <= .5, `${key} ${record[key][0].toFixed(2)} at ${record[key][1]}`);
   assert.ok(record.litSleeve[0] <= 1.5, `lit forearm leaves its sleeve by ${record.litSleeve[0].toFixed(2)} at ${record.litSleeve[1]}`);
+  // Clipped facets are measured as drawn: above every sleeve fragment, and in
+  // settled poses never carved below 90% of their own area by the mask or a
+  // later fragment.
+  assert.equal(record.litUnder[0], 0, `lit forearm draws under ${record.litUnder[0]} sleeve fragment(s) at ${record.litUnder[1]}`);
+  assert.ok(record.litHidden[0] <= .1, `${(record.litHidden[0] * 100).toFixed(1)}% of the lit forearm is hidden at ${record.litHidden[1]}`);
   assert.deepEqual(record.clamps.slice(0, 8), [], `${record.clamps.length} clamped samples`);
 };
 
