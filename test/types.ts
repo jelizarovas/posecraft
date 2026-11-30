@@ -251,3 +251,26 @@ function mapAudioTypes(view: MapAudioMountView, map: ReturnType<typeof generateM
   void soundForMapEvent(event);
 }
 void mapAudioTypes;
+
+import {validateSpritePuppet,spriteAtlasDimensions,spriteTileRect} from 'posecraft/sprite-puppet';
+import {mountSpritePuppet,spriteAtlasCacheStats,createSpritePuppetEmbed,type SpritePuppetPlayer} from 'posecraft/sprite-puppet-browser';
+function spritePuppetTypes(host: HTMLElement){
+  const doc = validateSpritePuppet(incoming);
+  const dims = spriteAtlasDimensions(doc.atlas);
+  const rect = spriteTileRect(doc.atlas, 0);
+  const mounted: SpritePuppetPlayer = mountSpritePuppet(host, doc, {autoplay: false, reducedMotion: 'system', label: 'Puppet'});
+  mounted.play(); mounted.pause(); mounted.seek(1.2); mounted.setOverrides({mouth: 2}, 'head'); mounted.dispose();
+  const stats = spriteAtlasCacheStats();
+  const embed = createSpritePuppetEmbed(doc, {puppetURL: '/puppets/porch-zombie.web.puppet.json'});
+  void [dims.decodedBytes, rect[0], stats.decodedBytes, embed.code];
+}
+void spritePuppetTypes;
+import type { KernelAction } from 'posecraft/behaviors';
+import type { ActorBehaviorRuntime } from 'posecraft/actor-behaviors';
+const kernelActionTypes: KernelAction[] = [
+  { type: 'reserve', id: 'relight', roles: ['helper'], order: 'reverse', where: [{ input: 'busy', op: 'eq', value: false }, { variable: 'cooking', op: 'eq', value: false }] },
+  { type: 'reserve', id: 'single', roles: ['helper'], where: { input: 'busy', op: 'eq', value: false } },
+  { type: 'cancelActivity', actor: '$role.helper' },
+];
+const senseActors = (runtime: ActorBehaviorRuntime) => runtime.sense({ disabledActors: new Set(['a']) });
+void kernelActionTypes; void senseActors;

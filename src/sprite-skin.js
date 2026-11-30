@@ -11,11 +11,14 @@ function surface(width,height){
 }
 
 function sourcePixels(atlas,doc,tile,steps,cache){
-  const key=[doc.atlas.tile,doc.atlas.columns,tile,steps].join('/');
+  const {tile:size,columns,width,height,rects}=doc.atlas;
+  const key=[size,columns??0,width??0,height??0,tile,steps].join('/');
   if(cache.sources.has(key))return cache.sources.get(key);
-  const {tile:size,columns}=doc.atlas;
   const canvas=surface(size,size),ctx=canvas.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(atlas,tile%columns*size,Math.floor(tile/columns)*size,size,size,0,0,size,size);
+  if(rects){
+    const r=rects[tile];
+    if(r&&r[2]>0&&r[3]>0)ctx.drawImage(atlas,r[0],r[1],r[2],r[3],r[4],r[5],r[6]??r[2],r[7]??r[3]);
+  }else ctx.drawImage(atlas,tile%columns*size,Math.floor(tile/columns)*size,size,size,0,0,size,size);
   const straight=ctx.getImageData(0,0,size,size).data,pixels=straight.slice();
   const visible=new Uint8Array(steps*steps);
   for(let row=0;row<steps;row++)for(let col=0;col<steps;col++){

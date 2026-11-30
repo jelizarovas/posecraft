@@ -154,6 +154,12 @@ export function wireMatchEditor(root,prefix,match,onChange,notify){
 }
 
 /** Render fields for kernel action types inside `behavior-tools.js` `actions()`. */
+// Reservation conditions: one object or a list (1-4) of actor-graph variable or actor input checks.
+const reserveWhere=a=>a.where===undefined?[]:structuredClone(Array.isArray(a.where)?a.where:[a.where]);
+const reserveKey=w=>w.input!==undefined?'input:'+w.input:'variable:'+w.variable;
+function reserveSignals(d){const out=actorGraphVariables(d).map(v=>({key:'variable:'+v.name,name:v.name,label:`${v.name} (decision variable, ${v.type})`,type:v.type,sample:v.sample})),seen=new Set();
+ for(const a of d.actors)for(const [name,spec] of Object.entries(d.packs[a.pack]?.inputs||{}))if(['number','boolean'].includes(spec?.type)&&!seen.has(name)){seen.add(name);out.push({key:'input:'+name,name,input:true,label:`${name} (actor input, ${spec.type})`,type:spec.type,sample:spec.default??(spec.type==='boolean'?false:0)});}
+ return out;}
 export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
  const scene=!owner;
  const roles=sceneDoc.behaviorGraph?.roles||{};
@@ -176,16 +182,12 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
   return select('action-role-'+i,'Role',roleNames,a.role)+select('action-role-actor-'+i,'Assign actor',actorOpts,a.actor===null?'':a.actor);
  }
  if(a.type==='reserve'){
-  const vars=actorGraphVariables(sceneDoc);
-  const w=a.where;
-  const varInfo=w?vars.find(v=>v.name===w.variable):null;
-  const ops=varInfo?.type==='number'?['eq','neq','gt','gte','lt','lte']:['eq','neq'];
+  const signals=reserveSignals(sceneDoc),conds=reserveWhere(a);
   return input('action-id-'+i,'Reservation ID',a.id||'','text','required')
    +`<fieldset class="kernel-sub"><legend>Roles to reserve (1–4)</legend><div class="check-list">${roleNames.map(r=>`<label class="check-item"><input type="checkbox" data-reserve-role="${i}" value="${esc(r)}" ${(a.roles||[]).includes(r)?'checked':''}>${esc(r)}</label>`).join('')}</div></fieldset>`
    +`<fieldset class="kernel-sub"><legend>Candidate pool (empty = all)</legend><div class="check-list">${sceneDoc.actors.map(x=>`<label class="check-item"><input type="checkbox" data-reserve-pool="${i}" value="${esc(x.id)}" ${(a.pool||[]).includes(x.id)?'checked':''}>${esc(x.name)}</label>`).join('')}</div></fieldset>`
-   +select('action-reserve-order-'+i,'Selection order',[['random','Random (seeded)'],['document','Document order']],a.order||'random')
-   +(vars.length?select('action-reserve-where-var-'+i,'Require actor variable',[['','No variable filter'],...vars.map(v=>[v.name,`${v.name} (${v.type})`])],w?.variable||'')
-   +(w&&varInfo?`<div class="two-col">${select('action-reserve-where-op-'+i,'Op',ops,w.op)}${varInfo.type==='boolean'?select('action-reserve-where-val-'+i,'Value',['true','false'],String(w.value)):input('action-reserve-where-val-'+i,'Value',w.value,'number','step="any"')}</div>`:''):'<p class="note">Add character decision variables to filter candidates with <code>where</code>.</p>')
+   +select('action-reserve-order-'+i,'Selection order (pool, else document order)',[['random','Random (seeded)'],['document','First candidate'],['reverse','Last candidate']],a.order||'random')
+   +`<fieldset class="kernel-sub"><legend>Candidate conditions (all must hold)</legend>${conds.map((w,j)=>{const info=signals.find(v=>v.key===reserveKey(w)),ops=info?.type==='number'?['eq','neq','gt','gte','lt','lte']:['eq','neq'];return `<div class="two-col">${select(`action-reserve-where-src-${i}-${j}`,'Signal',signals.map(v=>[v.key,v.label]),reserveKey(w))}${select(`action-reserve-where-op-${i}-${j}`,'Op',ops,w.op)}</div>${info?.type==='boolean'?select(`action-reserve-where-val-${i}-${j}`,'Value',['true','false'],String(w.value)):input(`action-reserve-where-val-${i}-${j}`,'Value',w.value,'number','step="any"')}${button(`action-reserve-where-remove-${i}-${j}`,'Remove condition')}`;}).join('')}${signals.length?conds.length<4?button('action-reserve-where-add-'+i,'Add condition'):'':'<p class="note">Add character decision variables or numeric/boolean inputs to filter candidates.</p>'}<p class="note">Candidates without the variable or input never match.</p></fieldset>`
    +`<div class="two-col">${input('action-reserve-ok-'+i,'On success event',a.onSuccess||'','text','placeholder="reservation.succeeded"')}${input('action-reserve-fail-'+i,'On failure event',a.onFailure||'','text','placeholder="reservation.failed"')}</div>`;
  }
  if(a.type==='release'){
@@ -222,6 +224,12 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
  if(a.type==='cancelMotion'){
   const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>walkers.has(id)});
   return select('action-actor-'+i,'Actor',actorOpts,a.actor);
+ }
+ if(a.type==='cancelActivity'){
+  // Only actors a scene recipe animates can have an activity to stop.
+  const performers=new Set(Object.values(sceneDoc.behaviorGraph?.activities||{}).map(r=>r?.actor).filter(Boolean));
+  const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>performers.has(id)});
+  return select('action-actor-'+i,'Actor',actorOpts,a.actor)+'<p class="note">Stops the running recipe without its success or failure actions; the graph receives <code>actor.command.cancelled</code>.</p>';
  }
  if(a.type==='contact'){
   return optId
@@ -278,19 +286,14 @@ export function wireKernelActionFields(root,sceneDoc,g,a,i,mutate,{owner=null,st
    mutate(list=>{if(picked.length)list[i].pool=picked;else delete list[i].pool;});
   });
   on('action-reserve-order-'+i,el=>mutate(list=>{if(el.value==='random')delete list[i].order;else list[i].order=el.value;}));
-  const vars=actorGraphVariables(sceneDoc);
-  on('action-reserve-where-var-'+i,el=>mutate(list=>{
-   if(!el.value){delete list[i].where;return;}
-   const info=vars.find(v=>v.name===el.value);
-   list[i].where={variable:el.value,op:'eq',value:info.sample};
-  }));
-  on('action-reserve-where-op-'+i,el=>mutate(list=>{if(list[i].where)list[i].where.op=el.value;}));
-  on('action-reserve-where-val-'+i,el=>{
-   const info=vars.find(v=>v.name===a.where?.variable);
-   if(!info)return;
-   if(info.type==='boolean'){mutate(list=>{list[i].where.value=el.value==='true';});return;}
-   if(!numValid(el))return notify('Enter a finite number.');
-   mutate(list=>{list[i].where.value=Number(el.value);});
+  const signals=reserveSignals(sceneDoc),conds=reserveWhere(a),write=(list,next)=>{if(!next.length)delete list[i].where;else list[i].where=next.length===1?next[0]:next;};
+  const make=info=>({...(info.input?{input:info.name}:{variable:info.name}),op:'eq',value:info.sample});
+  const addBtn=root.querySelector('#action-reserve-where-add-'+i);if(addBtn)addBtn.onclick=()=>{const used=new Set(conds.map(reserveKey)),info=signals.find(v=>!used.has(v.key))||signals[0];if(info)mutate(list=>write(list,[...reserveWhere(list[i]),make(info)]));};
+  conds.forEach((w,j)=>{
+   on(`action-reserve-where-src-${i}-${j}`,el=>{const info=signals.find(v=>v.key===el.value);if(info)mutate(list=>{const next=reserveWhere(list[i]);next[j]=make(info);write(list,next);});});
+   on(`action-reserve-where-op-${i}-${j}`,el=>mutate(list=>{const next=reserveWhere(list[i]);next[j].op=el.value;write(list,next);}));
+   on(`action-reserve-where-val-${i}-${j}`,el=>{const info=signals.find(v=>v.key===reserveKey(w));if(!info)return;if(info.type!=='boolean'&&!numValid(el))return notify('Enter a finite number.');mutate(list=>{const next=reserveWhere(list[i]);next[j].value=info.type==='boolean'?el.value==='true':Number(el.value);write(list,next);});});
+   const rm=root.querySelector(`#action-reserve-where-remove-${i}-${j}`);if(rm)rm.onclick=()=>mutate(list=>{const next=reserveWhere(list[i]);next.splice(j,1);write(list,next);});
   });
   for(const [suffix,key] of [['ok','onSuccess'],['fail','onFailure']])on('action-reserve-'+suffix+'-'+i,el=>{
    const val=el.value.trim();
@@ -562,13 +565,16 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   if(entry&&(locoPreview.x===null||locoPreview.y===null)){
    locoPreview={x:round1(Math.min(d.bounds.width-40,actorObj.transform.x+100)),y:round1(actorObj.transform.y)};
   }
-  fields.innerHTML=`<h3>Locomotion profiles</h3><p class="note">Root-offset walking with authored clips and obstacle/circle avoidance (no Planck needed).</p>`
+  fields.innerHTML=`<h3>Locomotion profiles</h3><p class="note">Walking with authored clips and obstacle/circle avoidance (no Planck needed). Placement space moves the frame placement and ground line; targets are then feet positions.</p>`
    +renderPickBanner()
    +select('loco-selected','Profile',list.length?list.map(e=>[e.actor,(d.actors.find(a=>a.id===e.actor)?.name||e.actor)+' · '+e.mode]):[['','No locomotion profiles']],selectedLoco)
    +(available.length?select('loco-new-actor','Add profile for',available.map(a=>[a.id,a.name]),available[0].id)+button('loco-add','Add locomotion profile'):'<p class="note">Every actor already has a locomotion profile.</p>')
    +(entry?select('loco-mode','Movement mode',[['ground-x','Ground X (horizontal)'],['planar','Planar (2D + detour)'],['arc','Arc (orbit avoid circle)']],entry.mode)
     +`<div class="two-col">${input('loco-speed','Speed (px/s)',entry.speed,'number','min="1" max="1000" step="any" required')}${select('loco-clip','Walk clip',[['','Default (walk)'],...Object.keys(pack.clips).map(c=>[c,c])],entry.clip||'')}</div>`
     +`<div class="two-col">${input('loco-clearance','Clearance (px)',entry.clearance??'','number','min="0" max="500" step="any" placeholder="12"')}${input('loco-timeout','Timeout (s)',entry.timeout??'','number','min=".1" max="600" step="any" placeholder="None"')}</div>`
+    +`<div class="two-col">${select('loco-space','Moves',[['pose','Root pose offset'],['placement','Placement and ground (feet)']],entry.space||'pose')}${select('loco-posture','Posture while away',[['','None'],...Object.keys(pack.clips).map(c=>[c,c])],entry.posture||'')}</div>`
+    +(pack.spatial?input('loco-turn','Turn to face the walk (°/s)',entry.turn??'','number','min="1" max="2000" step="any" placeholder="Off"'):'')
+    +(Object.keys(d.anchors||{}).length?`<fieldset class="kernel-sub"><legend>Anchor spots</legend><p class="note">Where this actor stands when it walks to an anchor. Leave blank to walk to the anchor itself (minus the stop distance).</p>${Object.keys(d.anchors).map((name,k)=>`<div class="two-col">${input('loco-spot-x-'+k,name+' · X',entry.spots?.[name]?.x??'','number','min="-10000" max="10000" step="any" placeholder="Anchor"')}${input('loco-spot-y-'+k,name+' · Y',entry.spots?.[name]?.y??'','number','min="-10000" max="10000" step="any" placeholder="Anchor"')}</div>${button('loco-spot-pick-'+k,'Pick spot for '+name)}`).join('')}</fieldset>`:'')
     +`<fieldset class="kernel-sub"><legend>Avoid circle (drawn on canvas)</legend><label class="face-auto"><input id="loco-avoid-enabled" type="checkbox" ${entry.avoid?'checked':''} ${entry.mode==='arc'?'disabled':''}>Enable avoid circle${entry.mode==='arc'?' (required for arc)':''}</label><label class="face-auto"><input id="loco-guides" type="checkbox" ${showAvoid?'checked':''}>Show avoid circle on canvas</label>${entry.avoid?`<div class="two-col">${input('loco-avoid-x','Center X',entry.avoid.x,'number','min="-10000" max="10000" step="any" required')}${input('loco-avoid-y','Center Y',entry.avoid.y,'number','min="-10000" max="10000" step="any" required')}</div>${input('loco-avoid-radius','Radius (px)',entry.avoid.radius,'number','min="1" max="2000" step="any" required')}${button('loco-avoid-pick','Place center on canvas')}`:''}</fieldset>`
     +`<fieldset class="kernel-sub"><legend>Try walk now</legend><div class="two-col">${input('loco-preview-x','Goal X',locoPreview.x??0,'number','min="0" max="'+d.bounds.width+'" step="any"')}${input('loco-preview-y','Goal Y',locoPreview.y??0,'number','min="0" max="'+d.bounds.height+'" step="any"')}</div><div class="two-col">${button('loco-preview-pick','Pick & walk')}${button('loco-preview-walk','Walk to point')}</div>${button('loco-preview-cancel','Cancel walk')}</fieldset>`
     +button('loco-remove','Remove locomotion profile'):'');
@@ -590,6 +596,15 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   });
   $('loco-speed').onchange=e=>{if(!numValid(e.target))return notify('Speed must be 1..1000.');patch(item=>{item.speed=Number(e.target.value);});};
   $('loco-clip').onchange=e=>patch(item=>{if(e.target.value)item.clip=e.target.value;else delete item.clip;});
+  $('loco-space').onchange=e=>patch(item=>{if(e.target.value==='placement')item.space='placement';else delete item.space;});
+  $('loco-posture').onchange=e=>patch(item=>{if(e.target.value)item.posture=e.target.value;else delete item.posture;});
+  if($('loco-turn'))$('loco-turn').onchange=e=>{if(e.target.value.trim()==='')return patch(item=>{delete item.turn;});if(!numValid(e.target))return notify('Turn rate must be 1..2000.');patch(item=>{item.turn=Number(e.target.value);});};
+  // A walker keeps at most 16 anchor spots (the validator's limit); a new one past that is refused, edits are not.
+  const setSpot=(name,spot)=>{const spots=getDocument().locomotion?.find(e=>e.actor===selectedLoco)?.spots||{};if(spot&&!Object.hasOwn(spots,name)&&Object.keys(spots).length>=16)return notify('A walker can have at most 16 anchor spots. Clear one first.');patch(item=>{if(spot)(item.spots??={})[name]=spot;else if(item.spots){delete item.spots[name];if(!Object.keys(item.spots).length)delete item.spots;}});};
+  Object.keys(d.anchors||{}).forEach((name,k)=>{
+   for(const axis of ['x','y'])$('loco-spot-'+axis+'-'+k).onchange=()=>{const x=$('loco-spot-x-'+k),y=$('loco-spot-y-'+k);if(x.value.trim()===''&&y.value.trim()==='')return setSpot(name,null);if(x.value.trim()===''||y.value.trim()===''||!numValid(x)||!numValid(y))return notify('Enter both X and Y for the spot, or clear both.');setSpot(name,{x:Number(x.value),y:Number(y.value)});};
+   $('loco-spot-pick-'+k).onclick=()=>startPick('Click where this actor should stand for '+name+'.',(x,y)=>setSpot(name,{x:round1(x),y:round1(y)}));
+  });
   for(const [id,key,msg] of [['loco-clearance','clearance','Clearance must be 0..500.'],['loco-timeout','timeout','Timeout must be 0.1..600.']]){
    $(id).onchange=e=>{if(e.target.value.trim()==='')return patch(item=>{delete item[key];});if(!numValid(e.target))return notify(msg);patch(item=>{item[key]=Number(e.target.value);});};
   }
@@ -651,7 +666,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   $('anchor-remove').onclick=()=>{
    const refs=anchorReferences(d,selectedAnchor);
    if(refs.length)return notify('Remove anchor references first: '+refs.join(', '));
-   change(doc=>{delete doc.anchors[selectedAnchor];});
+   change(doc=>{delete doc.anchors[selectedAnchor];for(const e of doc.locomotion||[])if(e.spots?.[selectedAnchor]){delete e.spots[selectedAnchor];if(!Object.keys(e.spots).length)delete e.spots;}});
   };
  }
 

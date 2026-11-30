@@ -45,6 +45,8 @@ const fluidAdapter=await import(pathToFileURL(path.join(installed,'dist/fluid.js
 const kernelAdapter=await import(pathToFileURL(path.join(installed,'dist/kernel.js')));
 const locomotionAdapter=await import(pathToFileURL(path.join(installed,'dist/locomotion.js')));
 const stateAdapter=await import(pathToFileURL(path.join(installed,'dist/state.js')));
+const spritePuppetAdapter=await import(pathToFileURL(path.join(installed,'dist/sprite-puppet.js')));
+const webPuppet=JSON.parse(await fs.readFile(path.join(root,'examples/characters/porch-zombie.web.puppet.json'),'utf8'));
 
 // Graph kernel, locomotion and semantic-save entries: frozen providers, full validation, mount, walk and save.
 for(const [features,keys] of [[kernelAdapter.kernelFeatures,['kernelFactory','gazeFactory']],[locomotionAdapter.locomotionFeatures,['locomotionFactory']],[stateAdapter.stateFeatures,['gameState']]]){assert.equal(Object.isFrozen(features),true);assert.deepEqual(Object.keys(features).sort(),keys.sort());}
@@ -140,6 +142,18 @@ bottleController.step(.1);
 assert(bottleController.frame().fluid.slosh>0,'Expected ship-in-a-bottle fluid slosh after nudge');
 bottleController.dispose();
 
+assert.equal(typeof spritePuppetAdapter.mountSpritePuppet,'function');
+assert.equal(typeof spritePuppetAdapter.spriteAtlasCacheStats,'function');
+assert.equal(typeof spritePuppetAdapter.createSpritePuppetEmbed,'function');
+const validatedPuppet=spritePuppetAdapter.validateSpritePuppet(webPuppet);
+const puppetAtlasStats=spritePuppetAdapter.spriteAtlasDimensions(validatedPuppet.atlas);
+assert(puppetAtlasStats.decodedBytes<=8*1024*1024,`Website puppet decoded RGBA exceeds 8 MiB: ${puppetAtlasStats.decodedBytes}`);
+const puppetRig=spritePuppetAdapter.compileSpritePuppet(validatedPuppet);
+assert.equal(spritePuppetAdapter.sampleSpritePuppet(puppetRig,1.3).length,validatedPuppet.parts.length);
+const puppetSnippet=spritePuppetAdapter.createSpritePuppetEmbed(validatedPuppet,{puppetURL:'/puppets/porch-zombie.web.puppet.json'});
+assert.deepEqual(puppetSnippet.packageEntries,['@posecraft/runtime/sprite-puppet']);
+assert(puppetSnippet.code.includes("'@posecraft/runtime/sprite-puppet'"));
+
 await fs.writeFile(path.join(consumer,'types.ts'),`import {mountIllustration,createIllustrationController,assertDocument,renderSVG,supportsIllustration,type SceneDocument,type ActivityRecipe,type Frame} from '@posecraft/runtime';
 import {AnimationController,sampleClip} from '@posecraft/runtime/animation';
 import {PosecraftIllustration,type PosecraftIllustrationHandle} from '@posecraft/runtime/react';
@@ -151,6 +165,7 @@ import {fluidFeatures,BottleFluid,mountBottleControls,waterSurface,type FluidCom
 import {kernelFeatures,assertKernelDocument,validateKernelDocument,BehaviorKernel,GazeRuntime,type GazeRig,type GazeState,type KernelEvent,type ContactActivation,type KernelTarget,type KernelAction} from '@posecraft/runtime/kernel';
 import {locomotionFeatures,LocomotionRuntime,type LocomotionProfile,type LocomotionState} from '@posecraft/runtime/locomotion';
 import {stateFeatures,captureGameState,restoreGameState,type GameSceneSnapshot} from '@posecraft/runtime/state';
+import {mountSpritePuppet,validateSpritePuppet,compileSpritePuppet,sampleSpritePuppet,spriteAtlasDimensions,spriteAtlasCacheStats,createSpritePuppetEmbed,type SpritePuppet,type SpritePuppetPlayer,type SpritePuppetMountOptions} from '@posecraft/runtime/sprite-puppet';
 const scene:SceneDocument=assertDocument(JSON.parse('{}'));
 supportsIllustration(scene,{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures});
 const player=mountIllustration(document.createElement('div'),scene,{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures,reducedMotion:'system',mountRenderer:mountCanvasRenderer,onEvent:event=>console.log(event.type)});
@@ -169,7 +184,13 @@ const sampleObject:SceneObject|null=null;
 const sampleCommand:ObjectCommand={type:'enable',object:'gift',enabled:true};
 const sampleGame:PropGame|null=null;
 const sampleFluidCommand:FluidCommand={type:'nudge',ax:100,ay:0};
-void [transition,AnimationController,sampleClip,PosecraftIllustration,reactHandle,illustrationFeatures,reactFeatures,SceneObjects,objectGrip,PropGameRuntime,predictIntercept,BottleFluid,mountBottleControls,waterSurface,sampleObject,sampleCommand,sampleGame,sampleFluidCommand];
+const puppetDoc:SpritePuppet=validateSpritePuppet(JSON.parse('{}'));
+const puppetDims=spriteAtlasDimensions(puppetDoc.atlas);
+const puppetOpts:SpritePuppetMountOptions={autoplay:true,reducedMotion:'system',label:'Zombie'};
+const puppetPlayer:SpritePuppetPlayer=mountSpritePuppet(document.createElement('div'),puppetDoc,puppetOpts);
+puppetPlayer.play();puppetPlayer.pause();puppetPlayer.seek(.5);puppetPlayer.setOverrides({mouth:3},null);puppetPlayer.dispose();
+const puppetEmbed=createSpritePuppetEmbed(puppetDoc);
+void [transition,AnimationController,sampleClip,PosecraftIllustration,reactHandle,illustrationFeatures,reactFeatures,SceneObjects,objectGrip,PropGameRuntime,predictIntercept,BottleFluid,mountBottleControls,waterSurface,sampleObject,sampleCommand,sampleGame,sampleFluidCommand,puppetDims,puppetEmbed,compileSpritePuppet,sampleSpritePuppet,spriteAtlasCacheStats];
 `);
 execFileSync(process.execPath,[path.join(root,'node_modules/typescript/bin/tsc'),'--noEmit','--strict','--module','nodenext','--target','es2022',path.join(consumer,'types.ts')],{cwd:consumer,encoding:'utf8'});
 
@@ -178,7 +199,8 @@ await fs.writeFile(path.join(consumer,'handoff.json'),JSON.stringify(handoffScen
 await fs.writeFile(path.join(consumer,'catch.json'),JSON.stringify(catchScene));
 await fs.writeFile(path.join(consumer,'bottle.json'),JSON.stringify(bottleScene));
 await fs.writeFile(path.join(consumer,'walk.json'),JSON.stringify(walkScene()));
-await fs.writeFile(path.join(consumer,'index.html'),`<!doctype html><html><head><style>body{margin:0}.stage{width:340px;height:340px}svg{width:100%;height:100%}</style></head><body><div id="host" class="stage"></div><div id="second" class="stage"></div><div id="handoff" class="stage"></div><div id="catch" class="stage"></div><div id="bottle" class="stage"></div><div id="walk" class="stage"></div><script type="module">
+await fs.writeFile(path.join(consumer,'puppet.json'),JSON.stringify(webPuppet));
+await fs.writeFile(path.join(consumer,'index.html'),`<!doctype html><html><head><style>body{margin:0}.stage{width:340px;height:340px}.puppet-stage{width:220px;height:250px}svg,canvas{width:100%;height:100%}</style></head><body><div id="host" class="stage"></div><div id="second" class="stage"></div><div id="handoff" class="stage"></div><div id="catch" class="stage"></div><div id="bottle" class="stage"></div><div id="walk" class="stage"></div><div id="puppet-a" class="puppet-stage"></div><div id="puppet-b" class="puppet-stage"></div><div id="puppet-reduced" class="puppet-stage"></div><script type="module">
 import {mountIllustration} from './node_modules/@posecraft/runtime/dist/index.js';
 import {illustrationFeatures} from './node_modules/@posecraft/runtime/dist/features.js';
 import {objectFeatures} from './node_modules/@posecraft/runtime/dist/objects.js';
@@ -186,13 +208,19 @@ import {propGameFeatures} from './node_modules/@posecraft/runtime/dist/prop-game
 import {fluidFeatures} from './node_modules/@posecraft/runtime/dist/fluid.js';
 import {kernelFeatures,assertKernelDocument} from './node_modules/@posecraft/runtime/dist/kernel.js';
 import {locomotionFeatures} from './node_modules/@posecraft/runtime/dist/locomotion.js';
-const [scene,handoff,catchScene,bottle,walk]=await Promise.all(['./scene.json','./handoff.json','./catch.json','./bottle.json','./walk.json'].map(url=>fetch(url).then(r=>r.json())));
+import {mountSpritePuppet,spriteAtlasCacheStats} from './node_modules/@posecraft/runtime/dist/sprite-puppet.js';
+const [scene,handoff,catchScene,bottle,walk,puppet]=await Promise.all(['./scene.json','./handoff.json','./catch.json','./bottle.json','./walk.json','./puppet.json'].map(url=>fetch(url).then(r=>r.json())));
 window.player=mountIllustration(document.querySelector('#host'),scene,{reducedMotion:false});
 window.second=mountIllustration(document.querySelector('#second'),scene,{reducedMotion:true});
 window.handoff=mountIllustration(document.querySelector('#handoff'),handoff,{...illustrationFeatures,...objectFeatures,reducedMotion:false,autoplay:false});
 window.catchPlayer=mountIllustration(document.querySelector('#catch'),catchScene,{...propGameFeatures,reducedMotion:false,autoplay:false});
 window.bottle=mountIllustration(document.querySelector('#bottle'),bottle,{...fluidFeatures,reducedMotion:false,autoplay:false});
 window.walker=mountIllustration(document.querySelector('#walk'),assertKernelDocument(walk),{...kernelFeatures,...locomotionFeatures,reducedMotion:false,autoplay:false});
+window.spriteAtlasCacheStats=spriteAtlasCacheStats;
+window.puppetA=mountSpritePuppet(document.querySelector('#puppet-a'),puppet,{reducedMotion:false,label:'Zombie A'});
+window.puppetB=mountSpritePuppet(document.querySelector('#puppet-b'),puppet,{reducedMotion:false,autoplay:false,label:'Zombie B'});
+window.puppetReduced=mountSpritePuppet(document.querySelector('#puppet-reduced'),puppet,{reducedMotion:true,label:'Zombie Reduced'});
+await Promise.all([window.puppetA.ready,window.puppetB.ready,window.puppetReduced.ready]);
 window.ready=true;
 </script></body></html>`);
 const server=http.createServer(async(req,res)=>{
@@ -208,6 +236,7 @@ try{
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.ready);
   for(const id of ['#host','#second','#handoff','#catch','#bottle','#walk'])assert.equal(await page.locator(`${id} svg`).count(),1,id);
+  for(const id of ['#puppet-a','#puppet-b','#puppet-reduced'])assert.equal(await page.locator(`${id} canvas`).count(),1,id);
   const result=await page.evaluate(async()=>{
     const next=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     player.dispatch('close-laptop');const closing=player.controller.frame().behavior.state;
@@ -246,11 +275,51 @@ try{
     bottle.disableMotion();
 
     const walkEvents=[];walker.controller.subscribe(e=>walkEvents.push(e.type));walker.dispatch('walk-a');walker.play();for(let i=0;i<40;i++)walker.controller.step(.1);walker.pause();const walkerArrived=walkEvents.includes('actor.arrived')&&walker.controller.kernel.locomotion.position('a').x===400;
+
+    // Sprite puppet: shared decoded atlas across multiple embeds, playback, pause/seek, reduced motion, offscreen suspension and disposal.
+    const puppetHostA=document.querySelector('#puppet-a');
+    puppetHostA.scrollIntoView();
+    await new Promise(resolve=>setTimeout(resolve,80));
+    const puppetSharedImage=puppetA.atlas instanceof HTMLImageElement&&puppetA.atlas===puppetB.atlas&&puppetA.atlas===puppetReduced.atlas;
+    const cacheWhileMounted=spriteAtlasCacheStats();
+    const puppetCacheThreeRefs=cacheWhileMounted.entries===1&&cacheWhileMounted.totalRefs===3&&cacheWhileMounted.decodedBytes<=8*1024*1024;
+    const puppetTime0=puppetA.time;
+    await new Promise(resolve=>setTimeout(resolve,120));
+    const puppetPlayed=puppetA.time>puppetTime0;
+    puppetA.pause();
+    const puppetPausedAt=puppetA.time;
+    await next();
+    const puppetStayedPaused=puppetA.time===puppetPausedAt;
+    const beforeSeekPng=puppetB.canvas.toDataURL();
+    puppetB.seek(3.2);
+    const puppetSeekChanged=puppetB.time===3.2&&puppetB.canvas.toDataURL()!==beforeSeekPng;
+    const reducedPuppetStart=puppetReduced.time;
+    await next();
+    const puppetReducedStill=puppetReduced.time===reducedPuppetStart&&puppetReduced.playing===false;
+    puppetA.play();
+    await next();
+    puppetHostA.style.marginTop='2400px';
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const puppetOffscreenAt=puppetA.time;
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const puppetOffscreenPaused=puppetA.time===puppetOffscreenAt;
+    puppetHostA.style.marginTop='0';
+    puppetHostA.scrollIntoView();
+    await new Promise(resolve=>setTimeout(resolve,120));
+    const puppetOffscreenResumed=puppetA.time>puppetOffscreenAt;
+
+    puppetA.dispose();
+    const cacheAfterOneDispose=spriteAtlasCacheStats();
+    const puppetCacheKeptForPeers=cacheAfterOneDispose.entries===1&&cacheAfterOneDispose.totalRefs===2&&puppetB.atlas instanceof HTMLImageElement;
+    puppetB.dispose();puppetReduced.dispose();
+    const cacheAfterAllDispose=spriteAtlasCacheStats();
+    const puppetCacheCleared=cacheAfterAllDispose.entries===0&&cacheAfterAllDispose.totalRefs===0&&cacheAfterAllDispose.decodedBytes===0;
+
     player.dispose();second.dispose();handoff.dispose();catchPlayer.dispose();bottle.dispose();walker.dispose();await next();
     const bottleControlsCleaned=bottleHost.style.touchAction==='';
-    return {closing,opening,stayedPaused,reducedStill,reducedResponds,resumed,offscreenPaused,offscreenResumed,handoffMoved,catchThrew,bottleControlsMounted,bottleSloshed,bottleControlsCleaned,walkerArrived,remaining:document.querySelectorAll('svg,canvas').length};
+    return {closing,opening,stayedPaused,reducedStill,reducedResponds,resumed,offscreenPaused,offscreenResumed,handoffMoved,catchThrew,bottleControlsMounted,bottleSloshed,bottleControlsCleaned,walkerArrived,puppetSharedImage,puppetCacheThreeRefs,puppetPlayed,puppetStayedPaused,puppetSeekChanged,puppetReducedStill,puppetOffscreenPaused,puppetOffscreenResumed,puppetCacheKeptForPeers,puppetCacheCleared,remaining:document.querySelectorAll('svg,canvas').length};
   });
-  assert.deepEqual(result,{closing:'closingLaptop',opening:'openingLaptop',stayedPaused:true,reducedStill:true,reducedResponds:true,resumed:true,offscreenPaused:true,offscreenResumed:true,handoffMoved:true,catchThrew:true,bottleControlsMounted:true,bottleSloshed:true,bottleControlsCleaned:true,walkerArrived:true,remaining:0});
+  assert.deepEqual(result,{closing:'closingLaptop',opening:'openingLaptop',stayedPaused:true,reducedStill:true,reducedResponds:true,resumed:true,offscreenPaused:true,offscreenResumed:true,handoffMoved:true,catchThrew:true,bottleControlsMounted:true,bottleSloshed:true,bottleControlsCleaned:true,walkerArrived:true,puppetSharedImage:true,puppetCacheThreeRefs:true,puppetPlayed:true,puppetStayedPaused:true,puppetSeekChanged:true,puppetReducedStill:true,puppetOffscreenPaused:true,puppetOffscreenResumed:true,puppetCacheKeptForPeers:true,puppetCacheCleared:true,remaining:0});
   assert.deepEqual(errors,[]);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 
@@ -269,15 +338,15 @@ function select(file,target=new Set()){
   return target;
 }
 const stripHash=name=>name.replace(/-[\w-]{8}\.js$/,'.js');
-const forbiddenIndexName=/(?:objects|prop-games|fluid|kernel|locomotion|state|canvas|navigation|planck)/;
+const forbiddenIndexName=/(?:objects|prop-games|fluid|kernel|locomotion|state|canvas|navigation|planck|sprite-puppet|sprite-skin|sprite-projection|sprite-collision)/;
 const selected=select('index.js');
-for(const forbiddenEntry of ['canvas.js','objects.js','prop-games.js','fluid.js','kernel.js','locomotion.js','state.js'])assert(!selected.has(forbiddenEntry),`Root runtime entry must not pull in ${forbiddenEntry}`);
+for(const forbiddenEntry of ['canvas.js','objects.js','prop-games.js','fluid.js','kernel.js','locomotion.js','state.js','sprite-puppet.js'])assert(!selected.has(forbiddenEntry),`Root runtime entry must not pull in ${forbiddenEntry}`);
 for(const file of selected){
   const item=fileByName.get(file),mods=item.modules||[];
   assert(!forbiddenIndexName.test(stripHash(file)),`Root runtime entry must not import chunk ${file}`);
   for(const ref of [...(item.imports||[]),...(item.dynamicImports||[])])assert(!forbiddenIndexName.test(stripHash(ref)),`Root runtime chunk ${file} must not import ${ref}`);
-  assert(!mods.some(m=>/src\/(?:behavior-kernel|graph-extensions|gaze|locomotion|kernel-validation|kernel-targets|kernel-checks|scene-targets|game-state|canvas|canvas-depth|render-evaluation|render-mount)\.js/.test(m)),`Root runtime entry must not bundle kernel, locomotion, canvas or save modules in ${file}`);
-  assert(!mods.some(m=>/planck|bottle-fluid|bottle-browser|liquid-waves|device-motion|navigation|\?runtime-provider|packages\/runtime\/src\/(?:objects|prop-games|fluid|canvas|kernel|locomotion|state)\.js/.test(m)),`Root runtime entry must not bundle optional provider module in ${file}: ${mods.join(', ')}`);
+  assert(!mods.some(m=>/src\/(?:behavior-kernel|graph-extensions|gaze|locomotion|kernel-validation|kernel-targets|kernel-checks|scene-targets|game-state|canvas|canvas-depth|render-evaluation|render-mount|sprite-puppet|sprite-puppet-browser|sprite-skin|sprite-projection|sprite-collision)\.js/.test(m)),`Root runtime entry must not bundle kernel, locomotion, canvas, sprite-puppet or save modules in ${file}`);
+  assert(!mods.some(m=>/planck|bottle-fluid|bottle-browser|liquid-waves|device-motion|navigation|\?runtime-provider|packages\/runtime\/src\/(?:objects|prop-games|fluid|canvas|kernel|locomotion|state|sprite-puppet)\.js/.test(m)),`Root runtime entry must not bundle optional provider module in ${file}: ${mods.join(', ')}`);
   const code=fileBuffers.get(file).toString('utf8');
   for(const marker of ['Incompatible object checkpoint.','Incompatible prop game checkpoint.','Missing bottle fluid configuration.','planck'])assert(!code.includes(marker),`Root runtime chunk ${file} unexpectedly contains ${marker}`);
 }
@@ -295,10 +364,13 @@ const entryIncrementalGzipLimits={
   'prop-games.js':11500,
   'fluid.js':9950,
   'kernel.js':11350,
-  'locomotion.js':5850,
+  // Fire-1: placement space, eased posture, turn-to-face with the profile band, anchor spots and the activity
+  // yaw hand-off grew the walker from 5.85 KB to about 6.2 KB gzip; about 10% headroom above that.
+  'locomotion.js':6800,
   'state.js':5750,
   'react.js':650,
   'animation.js':250,
+  'sprite-puppet.js':12000,
 };
 const entryNames=Object.keys(entryIncrementalGzipLimits);
 const entriesGzip=Object.fromEntries(entryNames.map(entry=>{
@@ -321,7 +393,7 @@ const entryTable=[
   }),
 ].join('\n');
 
-const report={archive,archiveBytes:packed.size,unpackedBytes:packed.unpackedSize,files:packed.files.length,runtimeGzipBytes:runtimeGzip,runtimeWithFeaturesGzipBytes:runtimeWithFeaturesGzip,sceneGzipBytes:sceneGzip,websiteGzipBytes:runtimeWithFeaturesGzip+sceneGzip,entriesGzip,chunksGzip,checks:['archive boundaries','zero runtime dependencies','installed package imports','canvas split entry','objects opt-in entry and a-little-handoff mount/step','prop-games opt-in entry and game-of-catch mount/step','fluid opt-in entry and ship-in-a-bottle mount/step','index.js isolation including dynamicImports (no objects/prop-games/fluid/kernel/locomotion/state/canvas/navigation/planck)','per-entry incremental gzip limits','shared scene playback','immediate interruption','unsupported feature rejection','opt-in motion provider playback','strict TypeScript consumer including React, Canvas, objects, prop-games and fluid','React server rendering','browser SVG mount','two embeds','pause/resume','offscreen suspension and resume','reduced motion response','disposal','100 KiB website transfer budget (index + features + scene)']};
+const report={archive,archiveBytes:packed.size,unpackedBytes:packed.unpackedSize,files:packed.files.length,runtimeGzipBytes:runtimeGzip,runtimeWithFeaturesGzipBytes:runtimeWithFeaturesGzip,sceneGzipBytes:sceneGzip,websiteGzipBytes:runtimeWithFeaturesGzip+sceneGzip,entriesGzip,chunksGzip,checks:['archive boundaries','zero runtime dependencies','installed package imports','canvas split entry','objects opt-in entry and a-little-handoff mount/step','prop-games opt-in entry and game-of-catch mount/step','fluid opt-in entry and ship-in-a-bottle mount/step','sprite-puppet opt-in entry, shared decoded atlas across multiple embeds, playback, pause/seek, reduced motion, offscreen suspension and disposal','index.js isolation including dynamicImports (no objects/prop-games/fluid/kernel/locomotion/state/canvas/sprite-puppet/navigation/planck)','per-entry incremental gzip limits','shared scene playback','immediate interruption','unsupported feature rejection','opt-in motion provider playback','strict TypeScript consumer including React, Canvas, objects, prop-games, fluid and sprite-puppet','React server rendering','browser SVG mount','two embeds','pause/resume','offscreen suspension and resume','reduced motion response','disposal','100 KiB website transfer budget (index + features + scene)']};
 await fs.writeFile(path.join(root,'test-results/runtime-consumer-report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(entryTable+'\n');
 console.log(JSON.stringify(report,null,2));

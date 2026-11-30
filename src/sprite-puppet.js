@@ -9,19 +9,68 @@ const turn=(x,y,degrees)=>({
   y:x*Math.sin(degrees*radians)+y*Math.cos(degrees*radians),
 });
 
+const atlasSrcPattern=/^(?:data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+|(?:https?:\/\/|\.{0,2}\/)[^\s"'<>]+)$/;
+
+export function spriteAtlasDimensions(atlas){
+  const width=atlas.rects?atlas.width:atlas.columns*atlas.tile;
+  const height=atlas.rects?atlas.height:(atlas.height??Math.ceil(atlas.images.length/atlas.columns)*atlas.tile);
+  return {width,height,decodedBytes:width*height*4};
+}
+
+export function spriteTileRect(atlas,index){
+  if(atlas.rects){
+    const rect=atlas.rects[index];
+    if(!rect)return [0,0,0,0,0,0,0,0];
+    return [rect[0],rect[1],rect[2],rect[3],rect[4],rect[5],rect[6]??rect[2],rect[7]??rect[3]];
+  }
+  const {tile,columns}=atlas;
+  return [index%columns*tile,Math.floor(index/columns)*tile,tile,tile,0,0,tile,tile];
+}
+
+function validAtlasRect(rect,atlasWidth,atlasHeight,tile,allowOutside=false){
+  if(rect===null)return true;
+  if(!Array.isArray(rect)||(rect.length!==6&&rect.length!==8))return false;
+  const [sx,sy,sw,sh,ox,oy,lw=sw,lh=sh]=rect;
+  if(![sx,sy,sw,sh].every(Number.isInteger)||sx<0||sy<0||sw<0||sh<0||sx+sw>atlasWidth||sy+sh>atlasHeight)return false;
+  if(![ox,oy,lw,lh].every(Number.isFinite)||lw<0||lh<0||lw>tile+1e-6||lh>tile+1e-6)return false;
+  return allowOutside||(ox>=0&&oy>=0&&ox+lw<=tile+1e-6&&oy+lh<=tile+1e-6);
+}
+
+function atlasRectsOverlap(rects){
+  const boxes=rects.filter(r=>r&&r[2]>0&&r[3]>0).sort((a,b)=>a[0]-b[0]);
+  for(let i=0;i<boxes.length;i++){
+    const [ax,ay,aw,ah]=boxes[i];
+    for(let j=i+1;j<boxes.length&&boxes[j][0]<ax+aw;j++){
+      const [,by,,bh]=boxes[j];
+      if(by<ay+ah&&ay<by+bh)return true;
+    }
+  }
+  return false;
+}
+
 export function validateSpritePuppet(doc){
   const require=(condition,field)=>{if(!condition)throw TypeError('Invalid sprite puppet '+field);};
   require(doc?.format==='posecraft-sprite-puppet'&&doc.version===1,'format');
   require(typeof doc.name==='string'&&doc.name.trim(),'name');
   require(doc.bounds?.length===4&&doc.bounds.every(Number.isFinite)&&doc.bounds[2]>0&&doc.bounds[3]>0,'bounds');
   const {atlas,clip,parts,channels}=doc;
-  require(atlas&&Number.isInteger(atlas.tile)&&atlas.tile>0&&Number.isInteger(atlas.columns)&&atlas.columns>0&&
+  const packed=atlas?.rects!==undefined;
+  require(atlas&&Number.isInteger(atlas.tile)&&atlas.tile>0&&
+    (packed?(Number.isInteger(atlas.width)&&atlas.width>0&&Number.isInteger(atlas.height)&&atlas.height>0&&(atlas.columns===undefined||(Number.isInteger(atlas.columns)&&atlas.columns>0))):
+      (Number.isInteger(atlas.columns)&&atlas.columns>0))&&
     Array.isArray(atlas.images)&&atlas.images.length&&new Set(atlas.images).size===atlas.images.length&&
-    /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(atlas.src),'atlas');
+    typeof atlas.src==='string'&&atlasSrcPattern.test(atlas.src),'atlas');
   require(clip&&Number.isFinite(clip.duration)&&clip.duration>0&&typeof clip.loop==='boolean'&&clip.tracks,'clip');
   require(channels&&Object.values(channels).every(options=>Array.isArray(options)&&options.length&&options.every(s=>typeof s==='string')),'drawing channels');
-  const baseHeight=Math.ceil(atlas.images.length/atlas.columns)*atlas.tile;
-  require(atlas.height===undefined||Number.isInteger(atlas.height)&&atlas.height>=baseHeight,'atlas height');
+  if(!packed){
+    const baseHeight=Math.ceil(atlas.images.length/atlas.columns)*atlas.tile;
+    require(atlas.height===undefined||Number.isInteger(atlas.height)&&atlas.height>=baseHeight,'atlas height');
+  }
+  const {width:atlasWidth,height:atlasHeight}=spriteAtlasDimensions(atlas);
+  if(packed){
+    require(Array.isArray(atlas.rects)&&atlas.rects.length===atlas.images.length&&
+      atlas.rects.every(rect=>validAtlasRect(rect,atlasWidth,atlasHeight,atlas.tile))&&!atlasRectsOverlap(atlas.rects),'atlas rects');
+  }
   require(doc.interpolated===undefined||Array.isArray(doc.interpolated)&&doc.interpolated.every(name=>Object.hasOwn(channels,name)),'interpolated channels');
   const ids=new Set();
   require(Array.isArray(parts)&&parts.length>0,'parts');
@@ -56,8 +105,13 @@ export function validateSpritePuppet(doc){
       require(l.emptyValue===undefined||Number.isInteger(l.emptyValue)&&channels[l.channel][l.emptyValue]!==undefined,'empty layer value');
       require([l.width,l.height].every(n=>Number.isInteger(n)&&n>0&&n<=atlas.tile),'layer size');
       for(const v of l.views){
-        require([v.x,v.y,v.left,v.top].every(Number.isInteger)&&v.x>=0&&v.y>=0&&
-          v.x+l.width*channels[l.channel].length<=atlas.columns*atlas.tile&&v.y+l.height<=atlas.height,'layer strip');
+        if(v.cells!==undefined){
+          require(Array.isArray(v.cells)&&v.cells.length===channels[l.channel].length&&
+            v.cells.every(cell=>validAtlasRect(cell,atlasWidth,atlasHeight,atlas.tile,true)),'layer cells');
+        }else{
+          require([v.x,v.y,v.left,v.top].every(Number.isInteger)&&v.x>=0&&v.y>=0&&
+            v.x+l.width*channels[l.channel].length<=atlasWidth&&v.y+l.height<=atlasHeight,'layer strip');
+        }
       }
     }
     for(const {image,when} of part.variants){
@@ -220,9 +274,15 @@ export function sampleSpritePuppet(rig,seconds,overrides,inspectCollisions=false
     const drawing=part.switches.find(v=>v.conditions.every(([channel,value])=>selected(channel)===value));
     const base=drawing?.tile??part.defaultTile,angles=part.directional.get(base);
     const layers=part.layers?.map(l=>{
-      const view=l.views[selected(l.viewChannel)];
-      return {channel:l.channel,x:view.x+l.width*pose[l.channel],y:view.y,
-        left:view.left,top:view.top,width:l.width,height:l.height,empty:l.emptyValue===pose[l.channel]};
+      const view=l.views[selected(l.viewChannel)],option=pose[l.channel];
+      if(view.cells){
+        const cell=view.cells[option],isEmpty=l.emptyValue===option;
+        if(!cell||isEmpty)return {channel:l.channel,x:-1-option,y:-1,left:0,top:0,width:0,height:0,drawWidth:0,drawHeight:0,empty:isEmpty};
+        const [x,y,width,height,left,top,drawWidth=width,drawHeight=height]=cell;
+        return {channel:l.channel,x,y,left,top,width,height,drawWidth,drawHeight,empty:false};
+      }
+      return {channel:l.channel,x:view.x+l.width*option,y:view.y,
+        left:view.left,top:view.top,width:l.width,height:l.height,empty:l.emptyValue===option};
     });
     let deformation;
     if(part.skin){
@@ -266,23 +326,26 @@ export function drawSpritePuppet(ctx,atlas,rig,seconds,overrides,focus){
 
 // The host can share sampled, depth-sorted poses across identical bind poses.
 export function drawSpriteFrame(ctx,atlas,doc,pose,baked){
-  const {tile,columns}=doc.atlas;
+  const {tile}=doc.atlas;
   for(const p of pose){
-    const size=9*p.size;
+    const size=9*p.size,scale=size/tile;
     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation*radians);
     if(p.stretch!==undefined&&Math.abs(p.stretch-1)>1e-6)ctx.scale(1,p.stretch);
     const region=p.deformation&&baked?.frames[[p.id,p.tile,p.deformation.view,...p.deformation.angles].join('/')];
     if(region){
-      const [x,y,w,h,left,top]=region,scale=size/tile;
+      const [x,y,w,h,left,top]=region;
       ctx.drawImage(baked.image,x,y,w,h,left*scale-size/2,top*scale-size/2,w*scale,h*scale);
     }else if(p.deformation){
-      const {canvas,left,top}=skinnedTile(atlas,doc,p),scale=size/tile;
+      const {canvas,left,top}=skinnedTile(atlas,doc,p);
       ctx.drawImage(canvas,left*scale-size/2,top*scale-size/2,canvas.width*scale,canvas.height*scale);
-    }else ctx.drawImage(atlas,p.tile%columns*tile,Math.floor(p.tile/columns)*tile,tile,tile,-size/2,-size/2,size,size);
+    }else{
+      const [sx,sy,sw,sh,ox,oy,lw,lh]=spriteTileRect(doc.atlas,p.tile);
+      if(sw>0&&sh>0)ctx.drawImage(atlas,sx,sy,sw,sh,ox*scale-size/2,oy*scale-size/2,lw*scale,lh*scale);
+    }
     for(const r of p.layers??[]){
       if(r.empty)continue;
-      const scale=size/tile;
-      ctx.drawImage(atlas,r.x,r.y,r.width,r.height,r.left*scale-size/2,r.top*scale-size/2,r.width*scale,r.height*scale);
+      const dw=r.drawWidth??r.width,dh=r.drawHeight??r.height;
+      if(r.width>0&&r.height>0)ctx.drawImage(atlas,r.x,r.y,r.width,r.height,r.left*scale-size/2,r.top*scale-size/2,dw*scale,dh*scale);
     }
     ctx.restore();
   }
@@ -294,7 +357,7 @@ export function drawSpriteFrame(ctx,atlas,doc,pose,baked){
 // into the moving root's coordinate system. All actors of one bind share it.
 export function compileSpriteDrawList(doc,frames,rootId,baked){
   const values=[],offsets=new Uint32Array(frames.length+1);
-  const {tile,columns}=doc.atlas;
+  const {tile}=doc.atlas;
   for(let i=0;i<frames.length;i++){
     offsets[i]=values.length;
     const pose=frames[i],root=pose.find(p=>p.id===rootId);
@@ -304,16 +367,20 @@ export function compileSpriteDrawList(doc,frames,rootId,baked){
       const turn=(p.rotation-root.rotation)*radians,a=Math.cos(turn),b=Math.sin(turn);
       const stretch=p.stretch??1,ax=-b*stretch,ay=a*stretch;
       const size=9*p.size,scale=size/tile;
-      const add=(source,sx,sy,w,h,left,top)=>{
+      const add=(source,sx,sy,w,h,left,top,lw=w,lh=h)=>{
+        if(w<=0||h<=0||lw<=0||lh<=0)return;
         const u=left*scale-size/2,v=top*scale-size/2;
-        values.push(source,sx,sy,w,h,a*w*scale,b*w*scale,ax*h*scale,ay*h*scale,x+a*u+ax*v,y+b*u+ay*v);
+        values.push(source,sx,sy,w,h,a*lw*scale,b*lw*scale,ax*lh*scale,ay*lh*scale,x+a*u+ax*v,y+b*u+ay*v);
       };
       if(p.deformation){
         const region=baked?.[[p.id,p.tile,p.deformation.view,...p.deformation.angles].join('/')];
         if(!region)return null;
         add(1,...region);
-      }else add(0,p.tile%columns*tile,Math.floor(p.tile/columns)*tile,tile,tile,0,0);
-      for(const r of p.layers??[])if(!r.empty)add(0,r.x,r.y,r.width,r.height,r.left,r.top);
+      }else{
+        const [sx,sy,sw,sh,ox,oy,lw,lh]=spriteTileRect(doc.atlas,p.tile);
+        add(0,sx,sy,sw,sh,ox,oy,lw,lh);
+      }
+      for(const r of p.layers??[])if(!r.empty)add(0,r.x,r.y,r.width,r.height,r.left,r.top,r.drawWidth??r.width,r.drawHeight??r.height);
     }
   }
   offsets[frames.length]=values.length;

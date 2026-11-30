@@ -3,6 +3,7 @@ import {mountSiteNav} from './site-nav.js';
 import initial from '../examples/characters/porch-zombie.puppet.json';
 import {validateSpritePuppet} from '../src/sprite-puppet.js';
 import {spritePlayer} from './sprite-player.js';
+import {optimizeSpritePuppetForWebsite} from './puppet-export.js';
 import {jointLimitGuide} from './joint-limit-guide.js';
 import {sampleClip} from '../src/index.js';
 import runtime from 'virtual:posecraft-sprite-embed';
@@ -198,7 +199,12 @@ $('open').onchange=async()=>{
 };
 $('website').onclick=async()=>{
   try{
-    const data=JSON.stringify(doc).replaceAll('<','\\u003c');
+    // Studio keeps the full-resolution atlas for authoring, and downscales oversized atlases
+    // to website display sizes on HTML export. The player is `@posecraft/runtime/sprite-puppet`
+    // bundled as a standalone IIFE (`virtual:posecraft-sprite-embed`) so the downloaded file
+    // plays offline over `file://` and inside `iframe.srcdoc` without a server or bundler.
+    const webDoc=await optimizeSpritePuppetForWebsite(doc);
+    const data=JSON.stringify(webDoc).replaceAll('<','\\u003c');
     const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Posecraft puppet</title><style>html,body,canvas{margin:0;width:100%;height:100%;display:block}</style><canvas aria-label="Animated puppet"></canvas><script type="application/json" id="puppet">'+data+'</script><script>'+runtime.replace(/<\/script/gi,'<\\/script')+'</script>';
     download(new Blob([html],{type:'text/html'}),'puppet.html');
   }catch(e){report(e);}

@@ -170,6 +170,10 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
   const names=g?Object.keys(g.states):[];
 
   function actions(container,items,mutate,allowPerform=true){
+   // A character graph performs the scene recipes that animate its own character.
+   // Adding the first one declares graph-commands (see syncKernelFeatures).
+   const recipes=owned?Object.keys(sd.behaviorGraph?.activities||{}).filter(k=>sd.behaviorGraph.activities[k].actor===owned):Object.keys(g.activities||{});
+   const performers=Object.values(sd.behaviorGraph?.activities||{}).map(r=>r?.actor).filter(v=>v&&(!owned||v===owned));
    const roles=sd.behaviorGraph?.roles||{};
    const roleNames=Object.keys(roles);
    const hasGaze=(sd.gaze?.length||0)>0&&(!owned||sd.gaze.some(e=>e.actor===owned));
@@ -204,12 +208,13 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     lookAt:'Look at target',
     moveTo:'Move to target',
     cancelMotion:'Cancel motion',
+    cancelActivity:'Cancel activity',
     contact:'Switch contact',
     say:'Say speech',
    }[type]||type);
    const types=[
     'event',
-    ...(allowPerform&&!owned&&Object.keys(g.activities||{}).length?['perform']:[]),
+    ...(allowPerform&&recipes.length?['perform']:[]),
     ...(Object.values(g.variables).some(v=>typeof v==='number')?['add']:[]),
     ...(Object.keys(g.variables).length?['set']:[]),
     ...(d.actors.some(a=>Object.keys(d.packs[a.pack].inputs).length)?['input']:[]),
@@ -220,6 +225,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     ...(hasScopes?['broadcast']:[]),
     ...(hasGaze?['lookAt']:[]),
     ...(hasLoco?['moveTo','cancelMotion']:[]),
+    ...(performers.length?['cancelActivity']:[]),
     ...(hasGraphContacts?['contact']:[]),
     'say',
    ];
@@ -255,7 +261,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
      +'<p class="note">Transfers require the named owner and hand contact. Static objects only support enable/disable.</p>';
    };
 
-   const kernelTypes=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','contact','say'];
+   const kernelTypes=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say'];
    container.innerHTML=kernelTools.renderPickBanner()
     +items.map((a,i)=>`<fieldset data-action="${i}"><legend>${i+1}. ${esc(actionLabel(a.type))}</legend>`
      +select('action-type-'+i,'Action',types.map(t=>[t,actionLabel(t)]),a.type)
@@ -264,7 +270,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
       :a.type==='object'
        ?objectFields(a,i)
        :a.type==='perform'
-        ?input('action-id-'+i,'Command ID (optional)',a.id||'','text','placeholder="Optional ID"')+select('action-activity-'+i,'Recipe',Object.keys(g.activities||{}),a.activity)
+        ?input('action-id-'+i,'Command ID (optional)',a.id||'','text','placeholder="Optional ID"')+select('action-activity-'+i,'Recipe',recipes,a.activity)
         :['set','add'].includes(a.type)
          ?select('action-variable-'+i,a.type==='add'?'Stat':'Variable',Object.keys(g.variables).filter(k=>a.type!=='add'||typeof g.variables[k]==='number'),a.variable)+input('action-value-'+i,a.type==='add'?'Change (+ or −)':'Value',a.value,a.type==='add'?'number':'text','step="any"')
          :a.type==='input'
@@ -280,7 +286,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
 
    const defaultAction=type=>{
     if(type==='object')return {type,command:objectDefault('enable',sd.objects[0].id)};
-    if(type==='perform')return {type,activity:Object.keys(g.activities)[0]};
+    if(type==='perform')return {type,activity:recipes[0]};
     if(type==='add')return {type,variable:Object.keys(g.variables).find(k=>typeof g.variables[k]==='number'),value:1};
     if(type==='set'){const variable=Object.keys(g.variables)[0];return {type,variable,value:g.variables[variable]};}
     if(type==='input'){const actor=d.actors.find(a=>Object.keys(d.packs[a.pack].inputs||{}).length),inp=Object.keys(d.packs[actor.pack].inputs)[0];return {type,actor:actor.id,input:inp,value:d.packs[actor.pack].inputs[inp].default};}
@@ -292,6 +298,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     if(type==='lookAt'){const a=owned||sd.gaze[0].actor;return {type,actor:a,target:defaultTarget(sd,'point')};}
     if(type==='moveTo'){const a=owned||sd.locomotion[0].actor;return {type,actor:a,target:defaultTarget(sd,'point')};}
     if(type==='cancelMotion'){const a=owned||sd.locomotion[0].actor;return {type,actor:a};}
+    if(type==='cancelActivity')return {type,actor:owned?'$actor':performers[0]};
     if(type==='contact'){const c=sd.contacts.find(x=>x.gate==='graph');return {type,contact:c.id,enabled:true};}
     if(type==='say'){let n=1;while(items.some(x=>x.id==='say-'+n))n++;return {type,id:'say-'+n,actor:owned||sd.actors[0].id,text:'Hello.'};}
     return {type,event:type==='ensemble'?'conversation':'scene-event'};
