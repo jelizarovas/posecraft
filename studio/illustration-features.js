@@ -2,8 +2,6 @@ import {supportsIllustration} from '@posecraft/runtime';
 import {applyMotionLayers,ActorBehaviorRuntime} from '@posecraft/runtime/features';
 import {SceneObjects} from '../src/scene-objects.js';
 import {PropGameRuntime} from '../src/prop-games.js';
-import {BottleFluid} from '../src/bottle-fluid.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
 import {applyContacts} from '../src/contacts.js';
 import {kernelNeeded} from '../src/kernel-refs.js';
 
@@ -11,20 +9,20 @@ import {kernelNeeded} from '../src/kernel-refs.js';
  * Base optional providers for Studio and the showcase gallery. Heavy opt-in
  * kernel, locomotion and state entries load lazily only for scenes that
  * declare `graph-*` capabilities, so non-kernel bundles do not carry them.
+ * Like the website entry, ensemble and fluid providers load only for scenes
+ * that have an ensemble or fluid.
  */
 export const basePreviewFeatures=Object.freeze({
  motionLayerSolver:applyMotionLayers,
  actorBehaviorFactory:ActorBehaviorRuntime,
  objectFactory:SceneObjects,
  gameFactory:PropGameRuntime,
- fluidFactory:BottleFluid,
- ensembleFactory:CampfireEnsemble,
  contactSolver:applyContacts,
 });
 
 export const previewFeatures=basePreviewFeatures;
 
-const previewSupportProbe=Object.freeze({...basePreviewFeatures,kernelFactory:true,gazeFactory:true,locomotionFactory:true});
+const previewSupportProbe=Object.freeze({...basePreviewFeatures,fluidFactory:true,ensembleFactory:true,kernelFactory:true,gazeFactory:true,locomotionFactory:true});
 /** Whether `@posecraft/runtime` can play this scene once any required lazy providers are loaded. */
 export const canUseIllustrationPreview=scene=>supportsIllustration(scene,previewSupportProbe);
 
@@ -34,17 +32,29 @@ export const needsLocomotionPreview=scene=>!!scene&&(!!scene.locomotion?.length|
 let cachedKernel=null,kernelPromise=null;
 let cachedLocomotion=null,locomotionPromise=null;
 let cachedState=null,statePromise=null;
+let cachedEnsemble=null,ensemblePromise=null;
+let cachedFluid=null,fluidPromise=null;
 
 export function currentPreviewFeatures(scene){
- if(!needsKernelPreview(scene))return basePreviewFeatures;
+ if(scene?.ensemble&&!cachedEnsemble||scene?.fluid&&!cachedFluid)return null;
+ const scoped=scene?.ensemble||scene?.fluid?Object.freeze({...basePreviewFeatures,...(scene.ensemble?cachedEnsemble:{}),...(scene.fluid?cachedFluid:{})}):basePreviewFeatures;
+ if(!needsKernelPreview(scene))return scoped;
  if(!cachedKernel||!cachedState)return null;
  if(needsLocomotionPreview(scene)&&!cachedLocomotion)return null;
- return Object.freeze({...basePreviewFeatures,...cachedKernel,...(cachedLocomotion||{}),...cachedState});
+ return Object.freeze({...scoped,...cachedKernel,...(cachedLocomotion||{}),...cachedState});
 }
 
 export async function loadPreviewFeatures(scene){
- if(!needsKernelPreview(scene))return basePreviewFeatures;
  const tasks=[];
+ if(scene?.ensemble&&!cachedEnsemble){
+  ensemblePromise??=import('../src/ensemble.js').then(m=>(cachedEnsemble={ensembleFactory:m.CampfireEnsemble}),error=>{ensemblePromise=null;throw error;});
+  tasks.push(ensemblePromise);
+ }
+ if(scene?.fluid&&!cachedFluid){
+  fluidPromise??=import('../src/bottle-fluid.js').then(m=>(cachedFluid={fluidFactory:m.BottleFluid}),error=>{fluidPromise=null;throw error;});
+  tasks.push(fluidPromise);
+ }
+ if(!needsKernelPreview(scene)){if(tasks.length)await Promise.all(tasks);return currentPreviewFeatures(scene);}
  if(!cachedKernel){
   kernelPromise??=import('@posecraft/runtime/kernel').then(m=>(cachedKernel=m.kernelFeatures),error=>{kernelPromise=null;throw error;});
   tasks.push(kernelPromise);
