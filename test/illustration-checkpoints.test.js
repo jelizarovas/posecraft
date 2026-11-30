@@ -3,7 +3,7 @@ import {ActorBehaviorRuntime} from '../src/actor-behaviors.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {IllustrationController} from '../src/illustration.js';import {ReplayCheckpoints} from '../src/replay-checkpoints.js';
 import {createCampfire} from '../examples/campfire.js';import {createBottle} from '../examples/bottle.js';import {CampfireEnsemble} from '../src/ensemble.js';import {BehaviorRuntime} from '../src/behaviors.js';import {BottleFluid} from '../src/bottle-fluid.js';import {ScenePointerInteraction} from '../src/pointer-interactions.js';import {applyContacts} from '../src/contacts.js';import {createDrawing} from '../src/vector-authoring.js';
-const providers={motionLayerSolver:applyMotionLayers,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,behaviorFactory:BehaviorRuntime,fluidFactory:BottleFluid,pointerFactory:ScenePointerInteraction,contactSolver:applyContacts};
+const providers={...kernelProviders,motionLayerSolver:applyMotionLayers,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,behaviorFactory:BehaviorRuntime,fluidFactory:BottleFluid,pointerFactory:ScenePointerInteraction,contactSolver:applyContacts};
 function fixture(){const d=createDrawing();d.packs.drawing.clips.idle={duration:2,loop:true,tracks:{'root.rotation':[[0,-20,'linear'],[2,20,'linear']]},events:[{time:1,name:'beat'}]};d.packs.drawing.inputs={speed:{type:'number',default:0,min:0,max:1}};return d;}
 function pair(d,limits={}){return [new IllustrationController(d,{...providers,checkpoints:{interval:.5,...limits}}),new IllustrationController(d,{...providers,checkpoints:false})];}
 function equalAt(a,b,t){assert.deepEqual(a.seek(t),b.seek(t));}
@@ -16,6 +16,7 @@ test('campfire cached replay preserves seeded social state, fire dependencies an
 
 test('bottle checkpoints preserve waves, droplets, held anchors and manual-step replay',()=>{const[a,b]=pair(createBottle());try{for(const c of[a,b]){c.seek(.5);c.fluidInput({type:'nudge',ax:650,ay:180});c.seek(1);c.fluidInput({type:'motion',ax:180,ay:80,turn:14,gravityX:.3,gravityY:.9});c.seek(1.4);c.pause();c.fluidInput({type:'wind',value:1.2});c.play();}equalAt(a,b,4);equalAt(a,b,2.3);equalAt(a,b,3.6);assert.ok(a.checkpointStats().hits>=2);assert.ok(a.checkpointStats().replayedTicks<=61);}finally{a.dispose();b.dispose();}});
 import {SceneController} from '../src/scene.js';
+import {kernelProviders} from './helpers/choreography.js';
 import fs from 'node:fs';
 
 test('seeded activity choices and effects replay through illustration and animated full checkpoints',()=>{
