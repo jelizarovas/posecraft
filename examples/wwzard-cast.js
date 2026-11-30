@@ -69,9 +69,10 @@ function withdrawn(rest, amount) {
 // The far sleeve folds cleanly only to about half bend without a rotation.
 const farLift = y => ({'rightHand.y': y, 'rightArm.bend': Math.min(.5, -y / 10)});
 
-// The near arm's raise and lower follow greet's own keys (hand arc, sleeve
-// morph, fold depth and their easings); only the hold between them is new.
-const nearArm = /^(waveNear|leftHand|leftArm|leftGrip)\./;
+// The near arm's raise and lower follow greet's own keys (sleeve morph, fold
+// depth and their easings); only the hold between them is new. The wave morph
+// frames place the hand, so leftHand.x/y/rotation stay pinned to 0 below.
+const nearArm = /^(waveNear|leftArm|leftGrip)\./;
 function segment(source, from, to, at) {
   const tracks = {};
   for (const [channel, values] of Object.entries(source.tracks)) {
@@ -101,10 +102,7 @@ function join(...pieces) {
 function raisedHold(greet, from, to, swings = [[0, 0], [1, 0]]) {
   const base = heldPose(greet, .78), tracks = {};
   for (const [channel, value] of Object.entries(base)) if (nearArm.test(channel)) tracks[channel] = [[from, value], [to, value]];
-  const at = s => swings.map(([phase, amount]) => [from + phase * (to - from), amount]);
-  tracks['waveNear.bend'] = at().map(([time, s]) => [time, base['waveNear.bend'] + .3 * s]);
-  tracks['leftHand.x'] = at().map(([time, s]) => [time, base['leftHand.x'] + 9 * s]);
-  tracks['leftHand.y'] = at().map(([time, s]) => [time, base['leftHand.y'] - 3 * s]);
+  tracks['waveNear.bend'] = swings.map(([phase, amount]) => [from + phase * (to - from), base['waveNear.bend'] + .3 * amount]);
   return tracks;
 }
 // Raise (greet 0–0.78 s), hold from `up` to `down`, lower (greet 1.65–2.2 s,
@@ -143,7 +141,6 @@ function feelingClips(clips) {
       'hatTip.bend': [[0, 0], [up + .1, .3], [up + .3, 0], [up + .5, .26], [up + .7, 0], [up + .9, .26], [up + 1.1, 0], [up + 1.3, .26], [up + 1.5, 0], [3.2, 0]],
       'rightHand.y': [[0, 0], [.4, -5], [up + .3, -7], [up + .6, -5], [up + .9, -7], [up + 1.2, -5], [down + .3, -5], [down + .6, 0], [3.2, 0]],
       'rightArm.bend': [[0, 0], [.4, .5], [down + .3, .5], [down + .6, 0], [3.2, 0]],
-      'leftHand.rotation': [[0, 0], [up, 0], [up + .2, 10], [up + .5, -8], [up + .8, 10], [up + 1.1, -8], [down - .1, 0], [3.2, 0]],
       'head.rotation': [[0, 0], [up, -4], [up + .4, 0], [up + .8, -4], [up + 1.2, 0], [3.2, 0]],
     })),
     // Hands slip back from the keys; a slow sigh every few seconds.
@@ -227,7 +224,6 @@ function feelingClips(clips) {
     // Lifts the near hand to the brim and tips the hat down over the hidden
     // eye with a small seated bow, then lowers the hand back to the keys.
     'feel-wink': raiseHoldLower(greet, 3, 1.92, undefined, (up, down) => ({
-      'leftHand.rotation': [[0, 0], [up, -4], [up + .25, 10], [down - .4, 10], [down - .1, -2], [down + .64, 0], [3, 0]],
       'hat.rotation': [[0, 0], [up, 0], [up + .25, 12], [down - .4, 12], [down - .1, 2], [3, 0]],
       'hat.y': [[0, 0], [up, 0], [up + .25, 2], [down - .4, 2], [down - .1, 0], [3, 0]],
       'head.rotation': [[0, 0], [up, -2], [up + .25, 8], [down - .4, 8], [down, 0], [3, 0]],
@@ -264,7 +260,6 @@ function celebrateClip(greet) {
     'torso.y': [[0, 0], [up - .1, -2], [up + .15, -6], [up + .35, 0], [up + .55, -6], [up + .75, 0], [2.6, 0]],
     'hat.y': [[0, 0], [up + .2, -5], [up + .4, 0], [up + .6, -5], [up + .8, 0], [2.6, 0]],
     'hatTip.bend': [[0, 0], [up + .25, .4], [up + .45, 0], [up + .65, .4], [up + .9, 0], [2.6, 0]],
-    'leftHand.rotation': [[0, 0], [up, 0], [up + .15, 12], [up + .35, -10], [up + .55, 12], [up + .75, -10], [down - .1, 0], [2.6, 0]],
     'rightHand.y': [[0, 0], [.4, -5], [up + .2, -7], [up + .4, -5], [up + .6, -7], [down + .3, -5], [down + .6, 0], [2.6, 0]],
     'rightArm.bend': [[0, 0], [.4, .5], [down + .3, .5], [down + .6, 0], [2.6, 0]],
     'torso.rotation': [[0, 0], [up, -3], [up + .4, 3], [down, 0], [2.6, 0]],
