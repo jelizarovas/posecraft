@@ -78,6 +78,8 @@ export class LocomotionRuntime {
   const band=this.bands.get(actor),step=reduced?360:(e.turn??0)*dt/(band?.k??1),steer=goal=>{const y=wrapAngle(s.yaw),g=wrapAngle(goal);let d=wrapAngle(g-y);if(Math.abs(d)>160)d=g-y;s.yaw=wrapAngle(y+clamp(d,-step,step));};
   // Standing away from home, the actor finishes turning toward its last walking heading.
   if(e.turn&&!w?.keep&&w?.heading!==undefined&&w.length>=SHORT)s.goal=band.face(facingFor(w.heading,band.show(s.yaw??band.face(w.heading))));if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
+  // A `keep` walk holds the facing the actor left home with: one that a cancelled activity left turned elsewhere turns back first.
+  if(e.turn&&w?.keep&&s.yaw!==null&&s.rest!==null)steer(s.rest);
   const turning=!away&&e.turn&&s.yaw!==null&&s.rest!==null&&Math.abs(wrapAngle(s.rest-s.yaw))>.5;if(turning)steer(s.rest);
   s.weight=reduced?away?1:0:clamp(s.weight+(away||turning?1:-1)*dt/POSTURE_BLEND,0,1);
   if(!away)delete s.goal;if(!away&&!turning&&s.weight<=0)delete state[actor];}

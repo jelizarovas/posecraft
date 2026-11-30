@@ -84,6 +84,8 @@ const coreActions=['set','add','perform','input','emitter','ensemble','object','
 export function kernelGraphCheck(doc,g,check,ctx){
  if(!ctx.owner)validateRoles(doc,g,check);else check(g.roles===undefined,'behaviorGraph.roles','Only the scene graph owns roles.');const commands=doc.requiredFeatures?.includes('graph-commands');ctx.reserves=new Set(actionLists(g).flat().filter(a=>a?.type==='reserve').map(a=>a.id));ctx.timers=new Set(actionLists(g).flat().filter(a=>a?.type==='timer').map(a=>a.id));
  for(const h of Array.isArray(g.handlers)?g.handlers:[]){if(h?.match!==undefined)check(commands&&validMatch(doc,h.match,ctx),'behaviorGraph.handlers','Invalid handler match; declare graph-commands.');if(h?.when!==undefined)check(doc.requiredFeatures?.includes('graph-conditions')&&validConditions(doc,g,h.when,ctx),'behaviorGraph.handlers','Handler conditions are one to four variable conditions (role conditions in the scene graph); declare graph-conditions.');}
+ // Held recipes keep their pose until `cancelActivity`, which only the command kernel provides.
+ for(const [name,r] of Object.entries(record(g.activities)?g.activities:{}))if(r?.hold!==undefined)check(commands,'behaviorGraph.activities.'+name+'.hold','Held activity recipes need graph-commands.');
  for(const e of Array.isArray(g.edges)?g.edges:[]){if(e?.match!==undefined)check(commands&&e.event!==undefined&&validMatch(doc,e.match,ctx),'behaviorGraph.edges','Event edges may match actor, id or contact; declare graph-commands.');if(e?.when?.role!==undefined)check(!ctx.owner&&validRoleCondition(doc,e.when,ctx),'behaviorGraph.edges','Invalid role condition.');}
 }
 /** Handler `when`: one condition or a list of up to four, each on a graph variable or (scene graph only) a role. */

@@ -1,5 +1,5 @@
 import {HostTransitionLayer,assertHostTransitionSample} from './host-transition.js';
-import {actorBehaviorContext,tickActorBehaviors,tickSceneGraph} from './actor-signals.js';
+import {actorBehaviorContext,tickActorBehaviors,tickSceneGraph,settleGraphs} from './actor-signals.js';
 import {kernelNeeded} from './kernel-refs.js';
 import {mountScrollBindings,assertScrollConfig} from './scroll-bindings.js';
 import {ReplayCheckpoints} from './replay-checkpoints.js';
@@ -64,7 +64,7 @@ export class IllustrationController {
     else if(action.type==='event')this.emit({type:action.event,...payload});
     else this.kernel?.action(action);
   }finally{this.applyingGraph=previous;}}
-  dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.behaviors&&!this.actorBehaviors)return false;this.record({type:'dispatch',event,payload:safe});this.ensemble?.sync(this,this.excluded());const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.behaviors?.dispatch(event,safe)||false;tickSceneGraph(this,0,this.idleActors());{const idle=this.idleActors();this.kernel?.settle(()=>{tickActorBehaviors(this,0,idle);tickSceneGraph(this,0,idle);});}return accepted||scoped;}
+  dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.behaviors&&!this.actorBehaviors)return false;this.record({type:'dispatch',event,payload:safe});this.ensemble?.sync(this,this.excluded());const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.behaviors?.dispatch(event,safe)||false;settleGraphs(this);return accepted||scoped;}
   setActorVariable(actor,name,value){const spec=this.document.actorBehaviors?.find(s=>s.actor===actor);validateBehaviorVariable(spec?.graph,name,value);if(!this.actorBehaviors)return;this.actorBehaviors.setVariable(actor,name,value);this.record({type:'actor-variable',actor,name,value});}
   dispatchActor(actor,event,payload={}){return this.dispatch(event,{...payload,actor});}
   setVariable(name,value){validateBehaviorVariable(this.document.behaviorGraph,name,value);if(!this.behaviors)return;this.record({type:'variable',name,value});this.behaviors.setVariable(name,value);tickSceneGraph(this,0,this.idleActors());}
@@ -75,7 +75,7 @@ export class IllustrationController {
     return this.frame();
   }
   pointer(command){if(!this.pointers)throw new Error('This scene has no pointer interactions.');this.frame();this.applyingPointer=true;try{this.pointers?.input(command);}finally{this.applyingPointer=false;}this.record({type:'pointer',command:{...command}});return this.frame();}
-  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble)throw new Error('This scene has no ensemble.');this.ensemble.sync(this,this.excluded());this.ensemble.trigger(type,payload,this.applyingGraph);this.ensemble?.drain(this);this.record({type:'ensemble',event:type,payload});}
+  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble)throw new Error('This scene has no ensemble.');this.ensemble.sync(this,this.excluded());this.ensemble.trigger(type,payload,this.applyingGraph);this.ensemble?.drain(this);this.record({type:'ensemble',event:type,payload});if(this.reducedMotion&&!this.applyingGraph)settleGraphs(this);}
   // Members another action owns (previewed or with a non-campfire action) sit out the ensemble.
   excluded(){return new Set(this.actors.filter(a=>a.preview||a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire').map(a=>a.actor.id));}
   idleActors(){return new Set(this.actors.filter(a=>a.preview).map(a=>a.actor.id));}

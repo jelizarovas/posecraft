@@ -3,3 +3,5 @@ export function actorBehaviorContext(controller){return {host:controller.kernel?
 export function tickActorBehaviors(controller,dt,disabledActors){if(!controller.actorBehaviors)return;for(const {event,...payload}of controller.ensemble?.drainActorEvents?.()||[])controller.actorBehaviors.dispatch(event,payload);controller.actorBehaviors.tick(dt,{disabledActors});}
 /** One scene-graph step: actor signals are made current first, so reservations see what actor graphs will read. */
 export function tickSceneGraph(controller,dt,disabledActors){controller.actorBehaviors?.sense({disabledActors});(controller.graph||controller.behaviors)?.tick(dt);}
+/** After a host input: one zero-time scene step, then (under reduced motion) the kernel settles every scope. */
+export function settleGraphs(controller){const idle=controller.idleActors();tickSceneGraph(controller,0,idle);controller.kernel?.settle(()=>{tickActorBehaviors(controller,0,idle);tickSceneGraph(controller,0,idle);});}

@@ -26,7 +26,7 @@ const roles=c=>(c.graph||c.behaviors).roles;
 const state=c=>(c.graph||c.behaviors).state;
 function until(c,when,limit=40,dt=.05){for(let t=0;t<limit;t+=dt){if(when(c))return c.time;c.step(dt);}assert.fail('condition not reached by '+c.time.toFixed(2));}
 function hand(d,f,id){const a=f.actors.find(v=>v.id===id),src=d.actors.find(v=>v.id===id),w=spatialKinematics(d.packs[src.pack],a.pose)['take-hand'],t=a.placement||src.transform;return {x:t.x+t.scale*w.x,y:t.y+t.scale*w.y};}
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),listen=c=>{const list=[];c.subscribe(e=>list.push(e));return list;};
 // A compact, comparable view of a frame during a share.
 const view=(d,f)=>{const o=observeCampfire(d,f),s=snack(f);return {share:o.share,actors:o.actors,snack:{visible:s.visible,owner:s.owner?.actor??null,x:+s.x.toFixed(3),y:+s.y.toFixed(3)},poses:f.actors.filter(a=>/^camper-/.test(a.id)).map(a=>[a.id,a.activity||'',+a.pose['take-hand.rotation'].toFixed(4),+a.pose['root.yaw'].toFixed(4)])};};
 
@@ -45,6 +45,7 @@ test('held activities, walks that keep facing, object artwork and graph contacts
  bad(d=>{d.behaviorGraph.activities['share-give-camper-0'].hold='yes';},/hold/);
  bad(d=>{d.actorBehaviors[2].graph.states['share-carrying'].actions.find(a=>a.type==='moveTo').face='sideways';},/actorBehaviors/);
  bad(d=>{d.objects[0].path='<script>';},/objects\.0\.path/);
+ bad(d=>{d.objects[0].path='   ';},/objects\.0\.path/);bad(d=>{d.objects[0].path='';},/objects\.0\.path/);bad(d=>{d.objects[0].path='L4 4';},/objects\.0\.path/);
  bad(d=>{d.objects[0].stroke='red';},/objects\.0\.stroke/);
  const many=createCampfire();for(let i=0;i<21;i++)many.behaviorGraph.activities['extra-'+i]={...many.behaviorGraph.activities['serve-camper-0']};const v=validateDocument(many);assert.equal(v.valid,false);assert.match(v.errors[0].message,/64 activity/);
 });
@@ -100,8 +101,9 @@ test('reduced motion holds the meteor streak where the noticer points, so the ar
 });
 
 test('graph contacts settle under reduced motion and the transfer rechecks the held grip on that frame',()=>{
- const d=createCampfire(),c=new SceneController(d,{reducedMotion:true});try{c.triggerEnsemble('share');
-  const events=[];c.subscribe(e=>events.push(e.type));for(let i=0;i<240;i++)c.step(1/60);
+ const d=createCampfire(),c=new SceneController(d,{reducedMotion:true});try{const events=[];c.subscribe(e=>events.push(e.type));
+  // The host request itself settles the share (no tick needed).
+  c.triggerEnsemble('share');assert.ok(events.includes('share-reached'),'settled by the request');for(let i=0;i<240;i++)c.step(1/60);
   assert.ok(events.includes('share-reached'),'the reach contact is satisfied without a clock');assert.equal(events.filter(e=>e==='object-attached').length,1,'the snack is in the giver’s hand');
   // When motion resumes the held beat finishes and the transfer rechecks the grip on that frame (objects do not tick meanwhile).
   c.reducedMotion=false;for(let i=0;i<60;i++)c.step(1/60);assert.equal(events.filter(e=>e==='object-attached').length,2,'then transferred to the receiver');
@@ -121,4 +123,17 @@ test('removing a camper drops role conditions that name it; the pre-share fixtur
  const old=preShareCampfire(),c=new SceneController(old);try{assert.equal(c.ensemble.constructor.name,'LegacyCampfireEnsemble');c.triggerEnsemble('share');c.step(.2);assert.ok(c.frame().ensemble.share.phase);}finally{c.dispose();}
  const converted=convertCampfireSharing(old);assert.equal(converted.revision,old.revision+1);assert.equal(validateDocument(converted).valid,true);assert.throws(()=>convertCampfireSharing(createCampfire().behaviorGraph.roles.chatA?{...old,behaviorGraph:{...old.behaviorGraph,roles:{}}}:old),/conversations, dozing and meteors first/);
  const fresh=createCampfire();for(const key of ['behaviorGraph','actorBehaviors','objects','contacts','packs'])assert.deepEqual(converted[key],fresh[key],key);
+});
+
+test('under reduced motion one share request settles every pair to the held hand-off with zero steps, on both controllers',()=>{
+ const pairs=new Set();
+ for(const seed of [20260917,1,3,16])for(const request of ['dispatch','triggerEnsemble'])for(const make of [d=>new SceneController(d,{reducedMotion:true}),d=>lite(d,{reducedMotion:true})]){
+  const d=createCampfire();d.behaviorGraph.seed=seed;const c=make(d);
+  try{const seen=listen(c);c[request]('share');const r=roles(c),f=c.frame(),s=snack(f);pairs.add(r.giver+'>'+r.receiver);
+   assert.equal(state(c),'share-hold',`seed ${seed} ${request}: ${r.giver}>${r.receiver} rests on both hands on the snack`);
+   assert.ok(seen.some(e=>e.type==='share-reached'),'the reach contact was consumed');assert.ok(!seen.some(e=>e.type==='behavior.settle-limit'));
+   assert.equal(s.owner?.actor,r.giver);assert.ok(dist(s,hand(d,f,r.receiver))<=3,'the receiver’s hand is on the snack');
+  }finally{c.dispose();}
+ }
+ assert.deepEqual([...pairs].sort(),['camper-0>camper-2','camper-1>camper-3','camper-2>camper-0','camper-3>camper-1']);
 });
