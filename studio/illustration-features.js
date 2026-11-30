@@ -1,19 +1,17 @@
 import {applyMotionLayers,ActorBehaviorRuntime} from '@posecraft/runtime/features';
-import {kernelFeatures} from '@posecraft/runtime/kernel';
-import {locomotionFeatures} from '@posecraft/runtime/locomotion';
-import {stateFeatures} from '@posecraft/runtime/state';
 import {SceneObjects} from '../src/scene-objects.js';
 import {PropGameRuntime} from '../src/prop-games.js';
 import {BottleFluid} from '../src/bottle-fluid.js';
 import {CampfireEnsemble} from '../src/ensemble.js';
 import {applyContacts} from '../src/contacts.js';
+import {kernelNeeded} from '../src/kernel-refs.js';
 
 /**
- * The optional providers an exported scene can load (see src/illustration-entry.js),
- * installed eagerly so Studio and the showcase preview scenes on the same
- * `@posecraft/runtime` controller that their website export uses.
+ * Base optional providers for Studio and the showcase gallery. Heavy opt-in
+ * kernel, locomotion and state entries load lazily only for scenes that
+ * declare `graph-*` capabilities, so non-kernel bundles do not carry them.
  */
-export const previewFeatures=Object.freeze({
+export const basePreviewFeatures=Object.freeze({
  motionLayerSolver:applyMotionLayers,
  actorBehaviorFactory:ActorBehaviorRuntime,
  objectFactory:SceneObjects,
@@ -21,7 +19,39 @@ export const previewFeatures=Object.freeze({
  fluidFactory:BottleFluid,
  ensembleFactory:CampfireEnsemble,
  contactSolver:applyContacts,
- ...kernelFeatures,
- ...locomotionFeatures,
- ...stateFeatures,
 });
+
+export const previewFeatures=basePreviewFeatures;
+
+export const needsKernelPreview=scene=>!!scene&&(kernelNeeded(scene)||!!scene.gaze?.length||!!scene.locomotion?.length);
+export const needsLocomotionPreview=scene=>!!scene&&(!!scene.locomotion?.length||!!scene.requiredFeatures?.includes?.('graph-locomotion'));
+
+let cachedKernel=null,kernelPromise=null;
+let cachedLocomotion=null,locomotionPromise=null;
+let cachedState=null,statePromise=null;
+
+export function currentPreviewFeatures(scene){
+ if(!needsKernelPreview(scene))return basePreviewFeatures;
+ if(!cachedKernel||!cachedState)return null;
+ if(needsLocomotionPreview(scene)&&!cachedLocomotion)return null;
+ return Object.freeze({...basePreviewFeatures,...cachedKernel,...(cachedLocomotion||{}),...cachedState});
+}
+
+export async function loadPreviewFeatures(scene){
+ if(!needsKernelPreview(scene))return basePreviewFeatures;
+ const tasks=[];
+ if(!cachedKernel){
+  kernelPromise??=import('@posecraft/runtime/kernel').then(m=>(cachedKernel=m.kernelFeatures),error=>{kernelPromise=null;throw error;});
+  tasks.push(kernelPromise);
+ }
+ if(!cachedState){
+  statePromise??=import('@posecraft/runtime/state').then(m=>(cachedState=m.stateFeatures),error=>{statePromise=null;throw error;});
+  tasks.push(statePromise);
+ }
+ if(needsLocomotionPreview(scene)&&!cachedLocomotion){
+  locomotionPromise??=import('@posecraft/runtime/locomotion').then(m=>(cachedLocomotion=m.locomotionFeatures),error=>{locomotionPromise=null;throw error;});
+  tasks.push(locomotionPromise);
+ }
+ if(tasks.length)await Promise.all(tasks);
+ return currentPreviewFeatures(scene);
+}

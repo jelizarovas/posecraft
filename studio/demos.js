@@ -1,6 +1,5 @@
 import {siteNavHTML,siteURL} from './site-nav.js';
 import {mountDemoFullscreen} from './demo-fullscreen.js';
-import {mountGameDemo} from '../examples/game-demo.js';
 import {mountMapDemo,mapThumbnail} from '../examples/map-demo.js';
 import {mountWorkoutDemo} from './workout-demo.js';
 import {handoffReviews} from '../examples/handoff.js';
@@ -20,7 +19,7 @@ import {demoCatalog,demoGroups,createDemo,findDemo} from '../examples/showcase.j
 import {EpisodeController,episodeDuration} from '../src/episode.js';
 import {SceneController} from '../src/scene.js';
 import {createIllustrationController,supportsIllustration} from '@posecraft/runtime';
-import {previewFeatures as galleryFeatures} from './illustration-features.js';
+import {currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
 import {WorkerSceneController} from '../src/worker.js';
 import {renderSVG} from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
@@ -29,7 +28,7 @@ import {SoundEffects} from '../src/audio.js';
 const $=id=>document.getElementById(id),icon=name=>`<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
 const media=matchMedia('(prefers-reduced-motion: reduce)'),sound=new SoundEffects();
 let ensembleSoundTime=-Infinity,ensembleSoundEvents=new Set();
-let nativeGym,gameDemo,mapDemo,galleryFrame=0;
+let nativeGym,gameDemo,mountingGame=false,mapDemo,galleryFrame=0;
 let pointers,bottleControls,reviewLive=false,bottleWide=false;
 let playbackRate=1,reviewBeat=null,loopBeat=false;
 let scrubPending=null,selected,documentData,controller,worker,renderer,frame,renderedScene,token=0,ready=false,inFlight=false,pending=null,time=0,last=null,playing=!media.matches,offset={x:0,y:0},drag=null,debug=false,shakeStart=null,wander=false,nextWalk=0;
@@ -64,7 +63,7 @@ for(const group of demoGroups){const items=demoCatalog.filter(d=>d.group===group
   const doc=createDemo(d.id),episode=doc.kind==='episode',engine=episode?new EpisodeController(doc):new SceneController(doc),f=engine.frame(0),scene=episode?doc.scenes[f.scene]:doc;
  const button=document.createElement('button');button.className='demo-card';button.dataset.demo=d.id;button.style.setProperty('--demo-color',d.color);button.innerHTML=`<span class="demo-thumb">${renderSVG(scene,f)}</span><span class="demo-card-copy"><strong>${d.title}</strong><small>${d.category}</small></span>`;button.onclick=()=>select(d.id);$('demo-list').append(button);engine.dispose?.();
 }}
-function cleanup(){cancelAnimationFrame(galleryFrame);galleryFrame=0;mapDemo?.dispose();mapDemo=null;gameDemo?.dispose();gameDemo=null;nativeGym?.dispose();nativeGym=null;bottleWide=false;$('demo-art').style.background='';bottleControls?.dispose();bottleControls=null;reviewLive=false;pointers?.dispose();pointers=null;playbackRate=1;reviewBeat=null;loopBeat=false;ensembleSoundTime=-Infinity;ensembleSoundEvents.clear();scrubPending=null;stopMotion();wander=false;nextWalk=0;token++;worker?.terminate();worker=null;controller?.dispose();controller=null;renderer?.dispose();renderer=null;renderedScene=null;ready=false;inFlight=false;pending=null;offset={x:0,y:0};drag=null;$('demo-stage').style.transform='';}
+function cleanup(){cancelAnimationFrame(galleryFrame);galleryFrame=0;mapDemo?.dispose();mapDemo=null;gameDemo?.dispose();gameDemo=null;mountingGame=false;onRuntime=false;nativeGym?.dispose();nativeGym=null;bottleWide=false;$('demo-art').style.background='';bottleControls?.dispose();bottleControls=null;reviewLive=false;pointers?.dispose();pointers=null;playbackRate=1;reviewBeat=null;loopBeat=false;ensembleSoundTime=-Infinity;ensembleSoundEvents.clear();scrubPending=null;stopMotion();wander=false;nextWalk=0;token++;worker?.terminate();worker=null;controller?.dispose();controller=null;renderer?.dispose();renderer=null;renderedScene=null;ready=false;inFlight=false;pending=null;offset={x:0,y:0};drag=null;$('demo-stage').style.transform='';}
 const timedScenes=new Set(['campfire-night','ship-in-a-bottle','loveseat-stairs','gym-routine']);
 const actionReview=()=>{if(nativeGym||selected?.id!=='gym-routine')return null;const review=gymActionReviews.find(r=>r.clip===documentData?.actors.find(a=>a.id==='atlas')?.inputs.action);return review?{...review,duration:documentData.packs.atlas.clips[review.clip].duration}:null;};
 const sceneDuration=()=>selected?.id==='campfire-night'||documentData?.fluid?180:Math.min(180,Math.max(...documentData.actors.map(a=>{const p=documentData.packs[a.pack],state=p.states[a.inputs?.action]||p.states[p.initial];return p.clips[state.clip].duration;})));
@@ -77,7 +76,16 @@ function select(id,seed,mode){
  $('demo-title').textContent=selected.title;$('demo-category').textContent=selected.category;$('demo-description').textContent=selected.description;$('demo-instruction').textContent=selected.instruction;$('demo-features').replaceChildren(...selected.features.map(v=>{const span=document.createElement('span');span.textContent=v;return span;}));
  const episode=documentData.kind==='episode',isMap=selected.kind==='map',isWwzard=selected.id==='wwzard-desk',mapQuery=new URLSearchParams(location.search).get('renderer')==='webgl2'?'?renderer=webgl2':'';$('standalone-demo').hidden=!isMap&&!isWwzard;$('standalone-demo').href=isWwzard?'./wwwzard.html':'./play.html'+mapQuery;$('edit-demo').hidden=false;$('edit-demo').href=isMap?'./map-editor.html'+mapQuery:(import.meta.env.MODE==='demos'?(episode?'../studio/director.html':'../studio/'):(episode?'./director.html':'./'))+'?demo='+selected.id+(routed?'&obstacles=1':'');$('edit-demo').innerHTML=icon('edit')+(isMap?'Map editor':episode?'Edit in Director':'Edit in Studio');$('demo-scrub').hidden=documentData.presentation==='live'||!episode&&!timedScenes.has(selected.id);if(documentData.kind!=='workout3d'&&!episode&&timedScenes.has(selected.id))$('demo-scrub').max=sceneDuration();$('demo-sound').hidden=episode;$('demo-sound').classList.toggle('active',sound.enabled);$('demo-sound').innerHTML=icon('play_arrow')+(sound.enabled?'Sound on':'Sound off');$('demo-stage').classList.toggle('draggable',selected.id==='zero-gravity');$('demo-status').textContent='Preparing demo…';
  if(selected.kind==='map'){const mapRenderer=new URLSearchParams(location.search).get('renderer');mapDemo=mountMapDemo(documentData,{playing,sound:sound.enabled,...(['canvas2d','webgl2'].includes(mapRenderer)?{renderer:mapRenderer}:{}),onPlayingChange:value=>{playing=value;transport();},onError:error=>{if(mine===token)fail(error.message);}});transport();return;}
- if(selected.id==='corner-shop'){gameDemo=mountGameDemo(documentData,{playing,onPlayingChange:value=>{playing=value;transport();},onEvent:event=>sound.handle(event),onError:error=>{if(mine===token)fail(error.message);}});transport();return;}
+ if(selected.id==='corner-shop'){
+  mountingGame=true;
+  import('../examples/game-demo.js').then(({mountGameDemo})=>{
+   if(mine!==token)return;
+   mountingGame=false;
+   gameDemo=mountGameDemo(documentData,{playing,onPlayingChange:value=>{playing=value;transport();},onEvent:event=>sound.handle(event),onError:error=>{if(mine===token)fail(error.message);}});
+   transport();
+  }).catch(error=>{if(mine===token){mountingGame=false;fail(error.message);}});
+  transport();return;
+ }
  if(selected.id==='gym-routine'&&nativeGymRequested()){
   nativeGym=mountWorkoutDemo({playing,onPlayingChange:value=>{playing=value;transport();},onError:error=>{if(mine===token)fail(error.message);}});transport();return;
  }
@@ -86,7 +94,13 @@ function select(id,seed,mode){
   for(const s of documentData.shots){const t=start,b=document.createElement('button');b.textContent=s.name;b.dataset.shot=s.id;b.onclick=()=>{time=t;playing=false;requestFrame();transport();};$('demo-shots').append(b);start+=s.duration;}
   worker=new Worker(new URL('../src/episode-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data:m})=>{if(mine!==token)return;if(m.type==='ready'){ready=true;requestFrame();}else if(m.type==='frame'){inFlight=false;show(m.frame);if(pending!==null)send();}else if(m.type==='error')fail(m.message);};worker.onerror=e=>{if(mine===token)fail(e.message);};worker.postMessage({type:'init',project:documentData});
  }else{
-  onRuntime=supportsIllustration(documentData,galleryFeatures);drawControls();controller=onRuntime?redrawAfterCommands(createIllustrationController(documentData,galleryFeatures),mine):new WorkerSceneController(documentData,{onError:e=>fail(e.message)});controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):'Live · '+documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).length+' characters';}).catch(()=>{});
+  const mountScene=features=>{
+   if(mine!==token)return;
+   onRuntime=supportsIllustration(documentData,features);drawControls();controller=onRuntime?redrawAfterCommands(createIllustrationController(documentData,features),mine):new WorkerSceneController(documentData,{onError:e=>fail(e.message)});controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):'Live · '+documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).length+' characters';}).catch(()=>{});transport();
+  };
+  const readyFeatures=currentPreviewFeatures(documentData);
+  if(readyFeatures)mountScene(readyFeatures);
+  else loadPreviewFeatures(documentData).then(mountScene).catch(error=>{if(mine===token)fail(error.message);});
  }
  transport();
 }
@@ -102,7 +116,7 @@ function show(f){
 }
 function send(){if(!ready||inFlight||pending===null)return;inFlight=true;worker.postMessage({type:'frame',time:pending});pending=null;}
 function requestFrame(){pending=Math.min(time,episodeDuration(documentData));send();}
-function transport(){scheduleGalleryFrame();const episode=documentData?.kind==='episode';$('demo-play').innerHTML=icon(playing?'pause':'play_arrow');$('demo-play').setAttribute('aria-label',playing?'Pause demo':'Play demo');if(mapDemo||gameDemo||nativeGym||documentData?.presentation==='live'&&!reviewLive){$('demo-time').textContent=playing?'Live illustration':'Paused';}else if(timedScenes.has(selected?.id)){const duration=sceneDuration(),t=scrubPending??(documentData.presentation==='live'||actionReview()?Math.min(duration,frame?.time||0):(frame?.time||0)%duration);$('demo-scrub').value=t;$('demo-time').textContent=(reviewLive?'Replay: ':'')+t.toFixed(1)+' / '+duration+' s';}else if(episode){$('demo-scrub').value=time;$('demo-time').textContent=time.toFixed(1)+' / '+episodeDuration(documentData).toFixed(0)+' s';}else $('demo-time').textContent=playing?'Live preview':'Paused';}
+function transport(){scheduleGalleryFrame();const episode=documentData?.kind==='episode';$('demo-play').innerHTML=icon(playing?'pause':'play_arrow');$('demo-play').setAttribute('aria-label',playing?'Pause demo':'Play demo');if(mapDemo||gameDemo||mountingGame||nativeGym||documentData?.presentation==='live'&&!reviewLive){$('demo-time').textContent=playing?'Live illustration':'Paused';}else if(timedScenes.has(selected?.id)){const duration=sceneDuration(),t=scrubPending??(documentData.presentation==='live'||actionReview()?Math.min(duration,frame?.time||0):(frame?.time||0)%duration);$('demo-scrub').value=t;$('demo-time').textContent=(reviewLive?'Replay: ':'')+t.toFixed(1)+' / '+duration+' s';}else if(episode){$('demo-scrub').value=time;$('demo-time').textContent=time.toFixed(1)+' / '+episodeDuration(documentData).toFixed(0)+' s';}else $('demo-time').textContent=playing?'Live preview':'Paused';}
 const targets=()=>documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).filter(a=>$('demo-target')?.value==='all'||a.id===$('demo-target')?.value);
 function resume(){playing=true;last=null;controller?.play();transport();}
 function drawControls(){
@@ -226,7 +240,7 @@ $('demo-stage').onpointermove=e=>{if(!drag)return;offset={x:Math.max(-55,Math.mi
 window.addEventListener('hashchange',()=>{if(location.hash.slice(1)!==selected.id)select(location.hash.slice(1));});document.addEventListener('visibilitychange',()=>{last=null;controller?.rebaseline();scheduleGalleryFrame();if(document.hidden){stopMotion();sound.mute();$('demo-sound').classList.remove('active');$('demo-sound').innerHTML=icon('play_arrow')+'Sound off';$('demo-sound').setAttribute('aria-label','Enable interaction sounds');}});window.addEventListener('pagehide',()=>{cleanup();sound.dispose();});
 media.addEventListener('change',e=>{if(e.matches){stopMotion();playing=false;mapDemo?.pause();gameDemo?.pause();nativeGym?.pause();controller?.pause();transport();}last=null;scheduleGalleryFrame();});
 select(location.hash.slice(1),undefined,new URLSearchParams(location.search).get('obstacles')==='1'?'obstacles':undefined);
-function galleryCanPlay(){return playing&&!document.hidden&&!mapDemo&&!gameDemo&&!nativeGym;}
+function galleryCanPlay(){return playing&&!document.hidden&&!mapDemo&&!gameDemo&&!mountingGame&&!nativeGym;}
 function scheduleGalleryFrame(){
  if(galleryCanPlay()){if(!galleryFrame)galleryFrame=requestAnimationFrame(tick);}
  else if(galleryFrame){cancelAnimationFrame(galleryFrame);galleryFrame=0;}
@@ -251,7 +265,7 @@ function tick(now){
    if(wander&&now>nextWalk){walkCast(110+Math.random()*(documentData.bounds.width-220));nextWalk=now+4500;}
   }else controller?.sampleHost({...offset,time:now/1000});
   const nextFrame=controller?.step(dt);
-  if(usesIllustrationPackage())show(nextFrame);
+  if(usesIllustrationPackage()&&nextFrame)show(nextFrame);
  }
  scheduleGalleryFrame();
 }

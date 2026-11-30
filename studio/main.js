@@ -28,7 +28,7 @@ import { DocumentStore } from '../src/commands.js';
 import { SceneController } from '../src/scene.js';
 import {createIllustrationController, supportsIllustration} from '@posecraft/runtime';
 import { WorkerSceneController } from '../src/worker.js';
-import {previewFeatures} from './illustration-features.js';
+import {basePreviewFeatures,currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
 import { mountSVG, renderSVG } from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
 import { SoundEffects } from '../src/audio.js';
@@ -64,7 +64,7 @@ let selectedProp=null, propPanel='shape', colliders=true;
 let sceneSelection=store.document.emitters?.length?{kind:'emitter',id:(store.document.emitters.find(e=>e.type==='flame')||store.document.emitters[0]).id}:store.document.groups?.length?{kind:'group',id:store.document.groups[0].id}:null, sidebarView=store.document.emitters?.length||store.document.groups?.length||demo?.id==='campfire-night'?'scene':'character', effectsTime=0;
 let effectFrameSource,effectFrame,effectFrameTime;
 const prop=()=>store.document.props?.find(p=>p.id===selectedProp);
-let last=null, scenario=null, drag=null, offset={x:0,y:0}, toastTimer, transitionIndex=0;
+let last=null, scenario=null, drag=null, offset={x:0,y:0}, toastTimer, transitionIndex=0, rebuildToken=0;
 const actor=()=>store.document.actors.find(a=>a.id===selected);
 const pack=()=>store.document.packs[actor()?.pack];
 const rigJoint=()=>pack()?.joints.find(j=>j.id===joint);
@@ -97,7 +97,23 @@ function rebuild(){
  if(pack()&&!pack().joints.some(j=>j.id===joint))joint=pack().joints[0].id;
  if(pack()&&!pack().clips[clip])clip=Object.keys(pack().clips)[0];
  if(pack())previewTime=Math.min(previewTime,pack().clips[clip].duration);
- controller=supportsIllustration(store.document,previewFeatures)?createIllustrationController(store.document,{...previewFeatures,reducedMotion:reduced()}):new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()});behaviorTools.attachController?.(controller);controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+ const mine=++rebuildToken;
+ const features=currentPreviewFeatures(store.document);
+ const useRuntime=!!features&&supportsIllustration(store.document,features);
+ const canUseRuntimeLater=!features&&supportsIllustration(store.document,{...basePreviewFeatures,kernelFactory:true,gazeFactory:true,locomotionFactory:true});
+ controller=useRuntime?createIllustrationController(store.document,{...features,reducedMotion:reduced()}):new (typeof Worker==='undefined'||canUseRuntimeLater?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()});behaviorTools.attachController?.(controller);controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+ if(canUseRuntimeLater){
+  loadPreviewFeatures(store.document).then(loaded=>{
+   if(mine!==rebuildToken||!loaded||!supportsIllustration(store.document,loaded))return;
+   const previous=controller,wasPlaying=previous?.playing!==false;
+   controller=createIllustrationController(store.document,{...loaded,reducedMotion:reduced()});
+   if(!wasPlaying)controller.pause();
+   previous?.dispose();
+   behaviorTools.attachController?.(controller);
+   controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+   mount();refresh();
+  }).catch(e=>{if(mine===rebuildToken)toast(e.message);});
+ }
  $('stage').style.aspectRatio=`${store.document.bounds.width}/${store.document.bounds.height}`;
  $('undo').disabled=!store.past.length;$('redo').disabled=!store.future.length;
  $('delete').disabled=$('duplicate').disabled=!actor();
