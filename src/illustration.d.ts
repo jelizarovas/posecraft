@@ -16,14 +16,18 @@ export interface IllustrationProviders {
  fluidFactory?:typeof BottleFluid;
  mountBottleControls?:typeof mountBottleControls;
  ensembleFactory?:new(document:SceneDocument)=>{advance(time:number,excluded:Set<string>):void;trigger(event:string,payload?:unknown):void;apply(frame:Frame,excluded:Set<string>):Frame;setEmitterEnabled?(id:string,enabled:boolean):void;drainEvents?():Array<{event:string;actor?:string}>};
- contactSolver?:(document:SceneDocument,frame:Frame)=>Frame;
- behaviorFactory?:new(document:SceneDocument,options:{apply:(action:any,payload:any)=>void})=>any;
+ contactSolver?:(document:SceneDocument,frame:Frame,options?:{activations?:Record<string,unknown>;roles?:Record<string,string|null>})=>Frame;
+ kernelFactory?:typeof import('./behavior-kernel.js').BehaviorKernel;
+ gazeFactory?:typeof import('./gaze.js').GazeRuntime;
+ locomotionFactory?:typeof import('./locomotion.js').LocomotionRuntime;
+ gameState?:{capture(controller:any):import('./game-state.js').GameSceneSnapshot;restore(controller:any,state:unknown):Frame};
+ behaviorFactory?:new(document:SceneDocument,options:{apply:(action:any,payload:any)=>void;host?:any})=>any;
  pointerFactory?:new(document:SceneDocument,options:{dispatch:(event:string,payload?:any)=>void})=>any;
  mountPointers?:(element:HTMLElement,document:SceneDocument,controller:IllustrationController,options:any)=>(()=>void)|{dispose():void};
 }
 export class IllustrationController {
  constructor(document:SceneDocument,options?:IllustrationProviders&{stepRate?:number;reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
- invalidateCheckpoints():void;checkpointStats():CheckpointStats;objectCommand(command:ObjectCommand):Frame;
+ invalidateCheckpoints():void;snapshot():import('./game-state.js').GameSceneSnapshot;restore(snapshot:unknown):Frame;checkpointStats():CheckpointStats;objectCommand(command:ObjectCommand):Frame;
  document:SceneDocument;time:number;playing:boolean;animationPlaying:boolean;reducedMotion:boolean;
  setInput(actor:string,name:string,value:string|number|boolean):void;
  setBehavior(actor:string,settings:BehaviorSettings):void;

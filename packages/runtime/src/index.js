@@ -4,6 +4,7 @@ import {BehaviorRuntime} from '../../../src/behaviors.js';
 import {ScenePointerInteraction} from '../../../src/pointer-interactions.js';
 import {mountScenePointers} from '../../../src/pointer-browser.js';
 import {mountSVG} from '../../../src/svg.js';
+import {kernelNeeded} from '../../../src/kernel-refs.js';
 
 export {assertDocument,validateDocument} from '../../../src/schema.js';
 export {renderSVG} from '../../../src/svg.js';
@@ -29,7 +30,8 @@ export function supportsIllustration(scene,features={}){
     &&!scene.game&&(!scene.ensemble||!!features.ensembleFactory)&&(!scene.fluid||!!features.fluidFactory)
     &&(!scene.objects?.length||!!features.objectFactory)&&(!scene.objectGames?.length||!!features.gameFactory)
     &&(!scene.contacts?.length||!!features.contactSolver)&&(!scene.motionLayers?.length||!!features.motionLayerSolver)
-    &&(!scene.actorBehaviors?.length||scene.presentation==='sequence'||!!features.actorBehaviorFactory);
+    &&(!scene.actorBehaviors?.length||scene.presentation==='sequence'||!!features.actorBehaviorFactory)
+    &&(!kernelNeeded(scene)||!!features.kernelFactory)&&(!scene.gaze?.length||!!features.gazeFactory)&&(!scene.locomotion?.length||!!features.locomotionFactory);
 }
 
 function illustrationDocument(scene){

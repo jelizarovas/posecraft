@@ -2,13 +2,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
+import {liteKernelChecks} from './lite-kernel-checks.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const packageRoot=path.join(root,'packages/runtime');
 export async function buildRuntimePackage(){
   const dist=path.join(packageRoot,'dist');
-  const entries=['index','react','animation','features','canvas'];
-  const result=await build({configFile:false,root,logLevel:'error',build:{
+  const entries=['index','react','animation','features','canvas','kernel','locomotion','state'];
+  const result=await build({configFile:false,root,logLevel:'error',plugins:[liteKernelChecks(root)],build:{
     outDir:dist,emptyOutDir:true,copyPublicDir:false,target:'es2022',minify:true,
     lib:{entry:Object.fromEntries(entries.map(name=>[name,path.join(packageRoot,`src/${name}.js`)])),formats:['es']},
     rollupOptions:{external:['react'],output:{entryFileNames:'[name].js',chunkFileNames:'chunks/[name]-[hash].js',minify:{compress:true,mangle:true,codegen:{removeWhitespace:true}},comments:{annotation:true,legal:true}}},

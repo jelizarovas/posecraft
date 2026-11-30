@@ -45,13 +45,14 @@ export function solveContact(pack,source,chain,target,{bend=1,weight=1,keepOrien
 }
 /** Apply contacts to a fresh frame. Cross-actor targets read the unconstrained
  * frame so mutual contacts cannot create history-dependent feedback loops. */
-export function applyContacts(document,frame,{time=frame.localTime??frame.time,actorTimes={},actorClips={}}={}){
+// `activations` (from the command kernel) override a contact's actor, target, switch, clock and fade.
+export function applyContacts(document,frame,{time=frame.localTime??frame.time,actorTimes={},actorClips={},activations}={}){
  if(!document.contacts?.length)return frame;
  const actors=new Map(document.actors.map(a=>[a.id,a])),base=new Map(frame.actors.map(a=>[a.id,a])),contexts=new Map(),result={...frame,actors:frame.actors.slice(),contacts:[]};
  let props;
  const context=id=>{if(contexts.has(id))return contexts.get(id);const actor=actors.get(id),evaluated=base.get(id);if(!actor||!evaluated)return null;const pack=document.packs[actor.pack],value={actor,evaluated,pack,world:basis(pack,evaluated.pose),placement:placement(actor,evaluated)};contexts.set(id,value);return value;};
- for(const contact of document.contacts){const source=context(contact.actor);if(!source)continue;let target=null,targetReason=null;
-  const spec=contact.target;
+ for(const contact of document.contacts){const g=activations?.[contact.id],id=g?g.actor:contact.actor,source=context(id);if(!source)continue;let target=null,targetReason=null;
+  const spec=g?g.target:contact.target;
   if(spec.type==='point')target={x:spec.x,y:spec.y};
   else if(spec.type==='joint'){
    const other=context(spec.actor),joint=other?.world[spec.joint];
@@ -60,16 +61,16 @@ export function applyContacts(document,frame,{time=frame.localTime??frame.time,a
   }else if(spec.type==='object'||spec.type==='prop'){
    const object=spec.type==='object',node=object?frame.objects?.find(o=>o.id===spec.object):(props??=evaluatedProps(document,frame)).find(p=>p.id===spec.prop);
    if(!node||node.enabled===false||node.visible===false||!nodeVisible(document,node))targetReason='target-unavailable';
-   else if(object&&node.owner?.actor===contact.actor)targetReason='self-owned-object';
-   else if(!object&&node.attachment?.type==='joint'&&node.attachment.actor===contact.actor)targetReason='self-attached-prop';
-   else if(!object&&node.attachment?.type==='object'&&frame.objects?.find(o=>o.id===node.attachment.object)?.owner?.actor===contact.actor)targetReason='self-owned-object';
+   else if(object&&node.owner?.actor===id)targetReason='self-owned-object';
+   else if(!object&&node.attachment?.type==='joint'&&node.attachment.actor===id)targetReason='self-attached-prop';
+   else if(!object&&node.attachment?.type==='object'&&frame.objects?.find(o=>o.id===node.attachment.object)?.owner?.actor===id)targetReason='self-owned-object';
    else {const offset=rz([spec.offsetX||0,spec.offsetY||0,0],node.rotation||0);target={x:node.x+offset[0],y:node.y+offset[1]};}
   }else targetReason='target-unavailable';
-  const index=result.actors.findIndex(a=>a.id===contact.actor),current=result.actors[index],elapsed=actorTimes[contact.actor]??current.clipTime??time,localTime=contact.period?((elapsed%contact.period)+contact.period)%contact.period:elapsed,clip=actorClips[contact.actor]??current.clip??source.pack.states[current.state]?.clip??current.state;
-  const fade=Math.min(contact.fadeIn>0?clamp((localTime-contact.start)/contact.fadeIn,0,1):1,contact.fadeOut>0?clamp((contact.end-localTime)/contact.fadeOut,0,1):1),weight=contact.weight*fade;
-  const reason=!contact.enabled?'disabled':contact.clip&&contact.clip!==clip?'clip':localTime<contact.start-1e-8||localTime>contact.end+1e-8?'outside-window':current.physics||current.recovery?'physics':targetReason||(!weight?'weight':null);
+  const index=result.actors.findIndex(a=>a.id===id),current=result.actors[index],elapsed=g?.elapsed??actorTimes[id]??current.clipTime??time,localTime=contact.period?((elapsed%contact.period)+contact.period)%contact.period:elapsed,clip=actorClips[id]??current.clip??source.pack.states[current.state]?.clip??current.state;
+  const fade=Math.min(g?.weight??1,contact.fadeIn>0?clamp((localTime-contact.start)/contact.fadeIn,0,1):1,contact.fadeOut>0?clamp((contact.end-localTime)/contact.fadeOut,0,1):1),weight=contact.weight*fade;
+  const reason=!(g?g.enabled:contact.enabled)?'disabled':contact.clip&&contact.clip!==clip?'clip':localTime<contact.start-1e-8||localTime>contact.end+1e-8?'outside-window':current.physics||current.recovery?'physics':targetReason||(!weight?'weight':null);
   let pose=current.pose,limited=false;if(!reason){const solved=solveContact(source.pack,pose,contact.chain,localPoint(target,source.placement),{...contact,weight});pose=solved.pose;limited=solved.limited;result.actors[index]={...current,pose,world:forwardKinematics(source.pack.joints,pose)};}
-  const endpoint=basis(source.pack,pose)[contact.chain.end],actual=scenePoint(endpoint,source.placement),error=target?Math.hypot(actual.x-target.x,actual.y-target.y):null;result.contacts.push({id:contact.id,actor:contact.actor,active:!reason,reason,target,actual,error,limited,weight:reason?0:weight});
+  const endpoint=basis(source.pack,pose)[contact.chain.end],actual=scenePoint(endpoint,source.placement),error=target?Math.hypot(actual.x-target.x,actual.y-target.y):null;result.contacts.push({id:contact.id,actor:id,active:!reason,reason,target,actual,error,limited,weight:reason?0:weight});
  }
  return result;
 }

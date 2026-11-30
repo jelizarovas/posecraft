@@ -1,0 +1,59 @@
+import {CommandBehaviorRuntime} from './graph-extensions.js';
+import {validateKernelDocument} from './kernel-validation.js';
+import {roleRef} from './kernel-refs.js';
+const sceneGraph=c=>c.graph||c.behaviors,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/** Route a derived outcome once into the scene graph, the owning actor graph and host listeners. */
+export function routeGraphEvent(controller,event,payload,meta){controller.emit({type:event,...payload});if(payload.actor)controller.actorBehaviors?.dispatch(event,payload,meta);sceneGraph(controller)?.dispatch(event,payload,meta);}
+/** Controller-side state for graph commands: roles and broadcasts (via graph extensions),
+ * gaze, locomotion, switchable contacts and speech. Every field is plain data captured by
+ * checkpoints and saves. Commands carry a runtime generation; completions of replaced
+ * commands are dropped before a graph handles them. */
+export class BehaviorKernel {
+ constructor(controller,{gazeFactory,locomotionFactory}={}){const d=controller.document,errors=[];validateKernelDocument(d,(ok,path,message)=>{if(!ok)errors.push(path+': '+message);});if(errors.length)throw Error(errors.join('\n'));this.controller=controller;this.document=d;
+  for(const [needed,provider,name] of [[d.gaze?.length,gazeFactory,'gaze'],[d.locomotion?.length,locomotionFactory,'locomotion']])if(needed&&!provider)throw Error('Missing illustration provider: '+name+'.');
+  this.Runtime=CommandBehaviorRuntime;this.gaze=d.gaze?.length?new gazeFactory(d):null;this.locomotion=d.locomotion?.length?new locomotionFactory(d):null;this.reset();}
+ reset(){this.serial=0;this.latest={};this.speech={};this.contacts=Object.fromEntries((this.document.contacts||[]).filter(c=>c.gate==='graph').map(c=>[c.id,{enabled:c.enabled,at:0,release:null,target:null,status:c.enabled?'pending':'off',id:null,gen:0}]));this.gaze?.reset();this.locomotion?.reset();}
+ // Services for BehaviorRuntime hosts. Scene outcomes notify the owning actor scope; actor outcomes notify the scene.
+ host(scoped){const c=this.controller;return {Runtime:CommandBehaviorRuntime,
+  available(actor){const a=c.actors.find(a=>a.actor.id===actor);return !!a&&!a.sleeping&&!a.preview&&!a.physics&&!a.recovery&&(a.behavior?.mode||'animated')==='animated';},
+  variable:(actor,name)=>c.actorBehaviors?.scopes.find(s=>s.spec.actor===actor)?.runtime.variables[name],
+  scopes:()=>c.actorBehaviors?.scopes.map(s=>s.spec.actor)||[],
+  deliver:(actor,event,payload)=>c.actorBehaviors?.dispatch(event,payload),
+  role:name=>sceneGraph(c)?.roles?.[name]??null,
+  stale:entry=>this.stale(entry),continued:id=>this.continued(id),
+  notify(event,payload){c.emit({type:event,...payload});if(scoped)sceneGraph(c)?.dispatch(event,payload);else if(payload.actor)c.actorBehaviors?.dispatch(event,payload);}};}
+ disabled(){return new Set(this.controller.actors.filter(a=>a.preview||a.sleeping).map(a=>a.actor.id));}
+ busy(actor){return !!(this.gaze?.busy(actor)||this.locomotion?.busy(actor)||this.speech[actor]);}
+ stale(entry){const p=entry.payload;return this.latest[entry.channel+':'+(entry.channel==='contact'?p.contact:p.actor)]!==entry.gen;}
+ // A frame without gaze, contacts, pointers or pose bindings: the base for look goals and walks.
+ probe(){this.probing=true;try{const f=this.controller.frame(),objects=this.controller.objects;return f.objects||!objects?f:objects.apply(f);}finally{this.probing=false;}}
+ route(events,channel){for(const {type,gen,id,...rest} of events){const payload=Object.fromEntries(Object.entries({...rest,id}).filter(([,v])=>v!=null));routeGraphEvent(this.controller,type,payload,channel&&type!=='actor.command.cancelled'?{gen,channel}:undefined);}}
+ target(t){return t.type==='anchor'?{...this.document.anchors[t.name]}:t;}
+ objectOutcome(action,ok){routeGraphEvent(this.controller,ok?'actor.action.completed':'actor.command.failed',{...(action.command.actor?{actor:action.command.actor}:{}),object:action.command.object,id:action.id,...(ok?{}:{reason:'object-command'})});}
+ action(a){const c=this.controller,gen=++this.serial,time=c.time;
+  if(a.type==='lookAt'){this.latest['look:'+a.actor]=gen;const old=this.gaze.command(a.actor,{...a,target:this.target(a.target)},time,gen);if(old)this.route([{type:'actor.command.cancelled',actor:a.actor,...old}]);if(c.reducedMotion)this.route(this.gaze.tick(0,time,()=>this.probe(),true,this.disabled()),'look');}
+  else if(a.type==='moveTo'){this.latest['move:'+a.actor]=gen;this.route(this.locomotion.command(a.actor,a,this.probe(),time,gen,c.reducedMotion),'move');}
+  else if(a.type==='cancelMotion')this.route(this.locomotion.cancel(a.actor));
+  else if(a.type==='contact'){const s=this.contacts[a.contact];this.latest['contact:'+a.contact]=gen;if(a.enabled)Object.assign(s,{enabled:true,at:time,release:null,target:a.target?this.target(a.target):null,status:'pending',id:a.id??null,gen});else if(s.enabled)Object.assign(s,{enabled:false,release:time,status:'off'});}
+  else if(a.type==='say'){const old=this.speech[a.actor];if(old)this.route([{type:'actor.command.cancelled',actor:a.actor,id:old.id}]);if(a.awaitAck)this.speech[a.actor]={id:a.id,text:a.text};else delete this.speech[a.actor];c.emit({type:'actor.speech.requested',actor:a.actor,id:a.id,text:a.text,awaitAck:!!a.awaitAck});}
+ }
+ // Host acknowledgement, logged by the controller as an ordinary dispatch.
+ continued(id){for(const [actor,s] of Object.entries(this.speech))if(s.id===id)delete this.speech[actor];}
+ /** Per-contact overrides for the contact solver: resolved role endpoints, graph switching and release fades. */
+ contactActivations(time){const out={},roles=sceneGraph(this.controller)?.roles||{},ref=v=>{const m=typeof v==='string'&&roleRef.exec(v);return m?roles[m[1]]??null:v;};
+  for(const c of this.document.contacts||[]){const s=this.contacts[c.id];if(!s&&!roleRef.test(c.actor)&&!roleRef.test(c.target?.actor))continue;const t=s?.target||c.target,actor=ref(c.actor),other=t.actor===undefined?undefined:ref(t.actor),weight=!s||s.enabled?1:s.release!==null&&c.fadeOut>0?clamp(1-(time-s.release)/c.fadeOut,0,1):0;
+   out[c.id]={actor,target:other===undefined?t:{...t,actor:other},enabled:(s?weight>0:c.enabled)&&actor!==null&&other!==null,weight,...(s?{elapsed:time-s.at}:{})};}
+  return out;}
+ tick(dt){const c=this.controller,reduced=c.reducedMotion,disabled=this.disabled();let probe;const frame=()=>probe??=this.probe();
+  if(this.locomotion){this.route(this.locomotion.tick(dt,c.time,frame,reduced,disabled),'move');probe=undefined;}
+  if(this.gaze)this.route(this.gaze.tick(dt,c.time,frame,reduced,disabled),'look');
+  const pending=Object.entries(this.contacts).filter(([,s])=>s.enabled&&s.status==='pending');if(!pending.length)return;const results=c.frame().contacts||[],activations=this.contactActivations(c.time);
+  for(const [contact,s] of pending){const spec=this.document.contacts.find(v=>v.id===contact),r=results.find(r=>r.id===contact),base={actor:activations[contact].actor,contact,id:s.id,gen:s.gen};
+   if(r?.active&&r.error!==null&&r.error<=(spec.threshold??3)){s.status='done';this.route([{...base,type:spec.onSatisfied||'contact.satisfied',error:r.error}],'contact');}
+   else if(c.time-s.at+1e-9>=(spec.timeout??1)+spec.start+(spec.fadeIn||0)){s.status='failed';this.route([{...base,type:'actor.command.failed',reason:!activations[contact].enabled?'unbound-role':r?.reason==='target-unavailable'?'lost-target':'unreachable'}],'contact');}
+  }
+ }
+ apply(frame){const disabled=this.disabled();let f=this.locomotion?this.locomotion.apply(frame,disabled):frame;if(this.gaze&&!this.probing)f=this.gaze.apply(f,disabled);const speech=Object.entries(this.speech);return speech.length?{...f,speech:speech.map(([actor,s])=>({actor,...s}))}:f;}
+ capture(){return structuredClone({serial:this.serial,latest:this.latest,speech:this.speech,contacts:this.contacts,gaze:this.gaze?.state??null,locomotion:this.locomotion?.state??null});}
+ restore(state){const s=structuredClone(state);this.serial=s.serial;this.latest=s.latest;this.speech=s.speech;this.contacts=s.contacts;if(this.gaze)this.gaze.state=s.gaze;if(this.locomotion)this.locomotion.state=s.locomotion;}
+}

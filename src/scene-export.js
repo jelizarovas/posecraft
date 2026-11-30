@@ -1,4 +1,5 @@
 import {assertDocument} from './schema.js';
+import {kernelNeeded} from './kernel-refs.js';
 
 /** Inspect executable scene features, rather than unused rig capabilities. */
 export function inspectSceneFeatures(document) {
@@ -11,6 +12,8 @@ export function inspectSceneFeatures(document) {
   if(scene.canvasDepth)features.push('actor-depth');
   if(scene.objectGames?.some(g=>g.navigation))features.push('navigation');
   if(scene.actorBehaviors?.length)features.push('actor-behaviors');
+  for(const name of scene.requiredFeatures||[])if(name.startsWith('graph-')||name==='target-interactions')features.push(name);
+  if(kernelNeeded(scene))features.push('graph-kernel');
   if(scene.motionLayers?.length)features.push('motion-layers');
   if(scene.scroll)features.push('scroll-bindings');
   if(scene.hostTransition)features.push('host-transition');
@@ -110,11 +113,14 @@ export function createRuntimeEmbed(document,{label=document.name,elementId='pose
     ...(scene.objects?.length?['Shared scene objects are not packaged yet.']:[]),
     ...(scene.objectGames?.length?['Prop games are not packaged yet.']:[]),
   ];
-  const features=packageProviders.some(([key])=>scene[key]?.length),canvas=scene.renderer==='canvas',inputs=sceneHostInputs(scene);
+  // Graph kernel (roles, commands, gaze, switchable contacts) and locomotion are separate opt-in entries.
+  const features=packageProviders.some(([key])=>scene[key]?.length),kernel=kernelNeeded(scene),locomotion=!!scene.locomotion?.length,canvas=scene.renderer==='canvas',inputs=sceneHostInputs(scene);
   const imports=[`import { mountIllustration, assertDocument } from '@posecraft/runtime';`];
   if(features)imports.push(`import { illustrationFeatures } from '@posecraft/runtime/features';`);
+  if(kernel)imports.push(`import { kernelFeatures } from '@posecraft/runtime/kernel';`);
+  if(locomotion)imports.push(`import { locomotionFeatures } from '@posecraft/runtime/locomotion';`);
   if(canvas)imports.push(`import { mountRenderer } from '@posecraft/runtime/canvas';`);
-  const options=[...(features?['...illustrationFeatures']:[]),...(canvas?['mountRenderer']:[]),`label: ${JSON.stringify(String(label))}`,'onError: error => console.error(error)'];
+  const options=[...(features?['...illustrationFeatures']:[]),...(kernel?['...kernelFeatures']:[]),...(locomotion?['...locomotionFeatures']:[]),...(canvas?['mountRenderer']:[]),`label: ${JSON.stringify(String(label))}`,'onError: error => console.error(error)'];
   const dispatch=inputs.events.slice(0,3).map(event=>`// player.dispatch(${JSON.stringify(event)});`);
   const code=`${imports.join('\n')}
 
@@ -128,5 +134,5 @@ ${dispatch.length?dispatch.join('\n')+'\n':''}// Call player.dispose() when the 
 `;
   const css=`#${elementId} { width: 100%; aspect-ratio: ${scene.bounds.width} / ${scene.bounds.height}; }
 #${elementId} svg, #${elementId} canvas { display: block; width: 100%; height: 100%; }`;
-  return {supported:missing.length===0,reasons:missing,file,packageEntries:['@posecraft/runtime',...(features?['@posecraft/runtime/features']:[]),...(canvas?['@posecraft/runtime/canvas']:[])],features:inspection.features,html:`<div id="${elementId}" aria-label="${escapeHTML(label)}"></div>`,css,code,events:inputs.events,variables:inputs.variables};
+  return {supported:missing.length===0,reasons:missing,file,packageEntries:['@posecraft/runtime',...(features?['@posecraft/runtime/features']:[]),...(kernel?['@posecraft/runtime/kernel']:[]),...(locomotion?['@posecraft/runtime/locomotion']:[]),...(canvas?['@posecraft/runtime/canvas']:[])],features:inspection.features,html:`<div id="${elementId}" aria-label="${escapeHTML(label)}"></div>`,css,code,events:inputs.events,variables:inputs.variables};
 }
