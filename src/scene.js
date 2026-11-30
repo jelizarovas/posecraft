@@ -253,7 +253,7 @@ export class SceneController {
     evaluated=this.gamePerformance?.apply(evaluated)||evaluated;
     if(this.kernel){evaluated=this.kernel.apply(evaluated);if(this.kernel.probing)return evaluated;}
     if(this.objects&&this.document.contacts?.some(c=>['object','prop'].includes(c.target.type)))evaluated=this.objects.apply(evaluated);
-    const constrained=applyContacts(this.document,this.pointers?.apply(evaluated)||evaluated,{activations:this.kernel?.contactActivations(this.time)}),bound=this.graph?.bindFrame(constrained,{disabledActors:new Set(this.actors.filter(a=>a.sleeping||a.preview).map(a=>a.actor.id))})||constrained;
+    const constrained=applyContacts(this.document,this.pointers?.apply(evaluated)||evaluated,{activations:this.kernel?.contactActivations()}),bound=this.graph?.bindFrame(constrained,{disabledActors:new Set(this.actors.filter(a=>a.sleeping||a.preview).map(a=>a.actor.id))})||constrained;
     for(let i=0;i<bound.actors.length;i++){const a=this.actors[i];if(a.sleeping&&a.sleepFrame)bound.actors[i]={...a.sleepFrame,sleeping:true};}
     return this.objects?this.objects.apply(bound):bound;
   }

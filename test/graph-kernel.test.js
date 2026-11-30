@@ -218,3 +218,8 @@ test('stale completions of replaced commands are dropped before the graph handle
   kernel.action({type:'lookAt',actor:'a',target:{type:'point',x:500,y:300}});step(c,1/30);assert.equal(c.frame().behavior.state,'idle','the replaced look completion is stale');
  }finally{c.dispose();}}
 });
+
+test('paused animation freezes kernel timers and saves of kernel-free scenes keep their previous shape',()=>{
+ for(const c of both(gazeScene())){try{const events=listen(c);c.dispatch('look');c.animationPlaying=false;step(c,2);assert.ok(!events.some(e=>e.type==='actor.look.completed'),'timed looks wait while animation is paused');c.animationPlaying=true;step(c,1.1);assert.ok(events.some(e=>e.type==='actor.look.completed'));}finally{c.dispose();}}
+ const old=new SceneController(scene({behaviorGraph:graph({variables:{n:0}})}));try{const saved=old.snapshot();assert.deepEqual(Object.keys(saved.behavior).sort(),['age','deadlines','emitters','payload','rng','state','variables']);assert.equal(saved.kernel,undefined);}finally{old.dispose();}
+});

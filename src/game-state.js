@@ -24,7 +24,7 @@ function supported(document){
 }
 function graphState(runtime){
  if(!runtime)return null;
- return {state:runtime.state,variables:copy(runtime.variables),age:Math.max(0,runtime.time-runtime.enteredAt),rng:runtime.rng>>>0,payload:copy(runtime.payload),deadlines:Object.fromEntries([...runtime.deadlines].map(([id,time])=>[id,Math.max(0,time-runtime.time)])),emitters:copy(runtime.emitterOverrides),...(runtime.roles?{roles:copy(runtime.roles)}:{}),reservations:copy(runtime.reservations||[]),deliveries:(runtime.deliveries||[]).map(({due,...d})=>({...d,remaining:Math.max(0,due-runtime.time)})),serial:runtime.serial||0};
+ return {state:runtime.state,variables:copy(runtime.variables),age:Math.max(0,runtime.time-runtime.enteredAt),rng:runtime.rng>>>0,payload:copy(runtime.payload),deadlines:Object.fromEntries([...runtime.deadlines].map(([id,time])=>[id,Math.max(0,time-runtime.time)])),emitters:copy(runtime.emitterOverrides),...(runtime.roles?{roles:copy(runtime.roles)}:{}),...(runtime.deliveries?{reservations:copy(runtime.reservations),deliveries:runtime.deliveries.map(({due,...d})=>({...d,remaining:Math.max(0,due-runtime.time)})),serial:runtime.serial}:{})};
 }
 function validateGraph(document,graph,state){
  if(!graph){check(state===null,'unexpected behavior state.');return;}
@@ -46,7 +46,7 @@ function restoreGraph(runtime,state,time){
  // graph activities and queued events are deliberately not resumable promises.
  runtime.queue=[];runtime.activities.actions.clear();runtime.transitions=0;runtime.droppedEvents=0;
  if(runtime.roles)runtime.roles=state.roles?copy(state.roles):Object.fromEntries(Object.entries(runtime.graph.roles).map(([k,r])=>[k,r.initial??null]));
- runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:time+remaining}));runtime.serial=state.serial||0;
+ if(runtime.deliveries){runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:time+remaining}));runtime.serial=state.serial||0;}
 }
 const actorIds=document=>new Set(document.actors.map(a=>a.id)),eventName=/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/,idName=/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 // Roles, reservations and pending broadcast deliveries (relative to the save time).
@@ -61,7 +61,7 @@ const vec=v=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,-1e6,1e6)),poin
 // Gaze springs, walks, contact activations and pending speech. Times are scene times.
 function validateKernel(document,k){
  const ids=actorIds(document),gen=v=>Number.isInteger(v)&&v>=0&&v<=1e9,optId=v=>v===null||typeof v==='string'&&idName.test(v),graphContacts=(document.contacts||[]).filter(c=>c.gate==='graph');
- check(fields(k,['serial','latest','speech','contacts','gaze','locomotion'])&&gen(k.serial)&&record(k.latest)&&Object.values(k.latest).every(gen),'invalid command kernel.');
+ check(fields(k,['clock','serial','latest','speech','contacts','gaze','locomotion'])&&(k.clock===undefined||finite(k.clock,0,1e9))&&gen(k.serial)&&record(k.latest)&&Object.values(k.latest).every(gen),'invalid command kernel.');
  check(record(k.speech)&&Object.entries(k.speech).every(([a,v])=>ids.has(a)&&fields(v,['id','text'])&&idName.test(v.id)&&typeof v.text==='string'&&v.text.length<=280),'invalid pending speech.');
  check(record(k.contacts)&&sameKeys(k.contacts,Object.fromEntries(graphContacts.map(c=>[c.id,1])))&&Object.values(k.contacts).every(c=>fields(c,['enabled','at','release','target','status','id','gen'])&&typeof c.enabled==='boolean'&&finite(c.at,0,1e9)&&(c.release===null||finite(c.release,0,1e9))&&target(document,c.target,['point','joint','prop','object'])&&['pending','done','failed','off'].includes(c.status)&&optId(c.id)&&gen(c.gen)),'invalid contact activations.');
  check(!!document.gaze?.length===(k.gaze!==null)&&(k.gaze===null||record(k.gaze)&&Object.entries(k.gaze).every(([a,g])=>document.gaze.some(e=>e.actor===a)&&fields(g,['target','id','gen','until','weight','x','v'])&&target(document,g.target,['point','actor','joint','prop','object'])&&optId(g.id)&&gen(g.gen)&&(g.until===null||finite(g.until,0,1e9))&&finite(g.weight,0,1)&&vec(g.x)&&vec(g.v))),'invalid gaze state.');
