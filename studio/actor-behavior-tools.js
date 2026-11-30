@@ -21,7 +21,7 @@ export function createActorBehaviorTools({getDocument,commit,getController,play,
    mapped.push(set(['actorBehaviors'],list));
    apply(mapped);
   },
-  getController:()=>({dispatch:(event,payload)=>getController().dispatchActor(actorId,event,payload)}),
+  getController:()=>getController()?({dispatch:(event,payload)=>getController().dispatchActor(actorId,event,payload)}):null,
   play,
   notify,
  });

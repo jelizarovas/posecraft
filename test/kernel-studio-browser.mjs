@@ -427,10 +427,123 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow on export tab at 390px');
  await page.screenshot({path:`${shotDir}/mobile-390.png`});
 
+ console.log('15. cold-load kernel scene: single mount, monotonic time, seek sticks, refused scene uses worker');
+ {
+  const kernelDoc=structuredClone(beforeReload);
+  // Default (non-'live') presentation keeps #scene-time visible while still running the behavior kernel.
+  delete kernelDoc.presentation;
+  // Cold load in a fresh context with delayed lazy kernel chunk: must stay in Preparing... until loaded,
+  // never advance on a placeholder controller then reset to 0, and preserve a seek made right after load.
+  const coldContext=await browser.newContext({viewport:{width:1440,height:950}});
+  try{
+   const coldPage=await coldContext.newPage();
+   coldPage.on('pageerror',e=>errors.push('cold: '+e.message));
+   let kernelLoads=0;
+   await coldPage.route(/packages\/runtime\/dist\/kernel\.js(\?|$)|\/assets\/kernel-[^/]+\.js(\?|$)/,async route=>{
+    kernelLoads++;
+    await new Promise(r=>setTimeout(r,200));
+    await route.continue();
+   });
+   await coldPage.addInitScript(doc=>{
+    localStorage.setItem('posecraft.studio.v2',JSON.stringify(doc));
+    window.__coldLog=[];
+    const sample=()=>{
+     const svg=document.querySelector('#art svg');
+     const status=document.querySelector('#status')?.textContent||'';
+     const sceneTime=document.querySelector('#scene-time');
+     window.__coldLog.push({hasSvg:!!svg,status,sceneTime:sceneTime?Number(sceneTime.value):null});
+     requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+   },kernelDoc);
+   await coldPage.goto(base+'/');
+   // During the 200ms kernel chunk delay, Studio must show Preparing... with no placeholder SVG controller.
+   await coldPage.waitForFunction(()=>document.querySelector('#status')?.textContent==='Preparing…');
+   assert.equal(await coldPage.locator('#art svg').count(),0,'no placeholder controller mounted while preparing');
+   // Once loaded, the runtime controller mounts once and advances monotonically.
+   await coldPage.locator('#art svg').waitFor({state:'visible'});
+   assert.equal(kernelLoads,1,'lazy kernel chunk requested once');
+   await coldPage.locator('#scene-workspace').click();
+   await coldPage.locator('#scene-time').waitFor({state:'visible'});
+   await coldPage.waitForTimeout(300);
+   const log=await coldPage.evaluate(()=>window.__coldLog);
+   const seenActive=log.findIndex(e=>e.hasSvg&&e.status&&e.status!=='Preparing…');
+   assert.ok(seenActive>=0,'scene became active after lazy load');
+   assert.ok(log.slice(seenActive).every(e=>e.hasSvg&&e.status!=='Preparing…'),'never unmounts or returns to Preparing after mount');
+   const times=log.slice(seenActive).map(e=>e.sceneTime).filter(t=>t!==null);
+   assert.ok(times.length>2&&times.at(-1)>times[0],'scene time advances after mount');
+   for(let i=1;i<times.length;i++)assert.ok(times[i]>=times[i-1]-1e-6,`scene time never resets backward (${times[i-1]} -> ${times[i]})`);
+   // Seek right after load and confirm it sticks.
+   await coldPage.evaluate(()=>{
+    const input=document.querySelector('#scene-time');
+    input.value='1.6';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+   });
+   await coldPage.waitForTimeout(300);
+   const stuckTime=Number(await coldPage.locator('#scene-time').inputValue());
+   assert.ok(Math.abs(stuckTime-1.6)<0.1,`seek right after load sticks (got ${stuckTime})`);
+   await coldPage.close();
+
+   // Cold load with seek issued during Preparing... window also sticks once controller mounts.
+   const seekPage=await coldContext.newPage();
+   seekPage.on('pageerror',e=>errors.push('cold-seek: '+e.message));
+   await seekPage.route(/packages\/runtime\/dist\/kernel\.js(\?|$)|\/assets\/kernel-[^/]+\.js(\?|$)/,async route=>{
+    await new Promise(r=>setTimeout(r,250));
+    await route.continue();
+   });
+   await seekPage.addInitScript(doc=>{
+    localStorage.setItem('posecraft.studio.v2',JSON.stringify(doc));
+   },kernelDoc);
+   await seekPage.goto(base+'/');
+   await seekPage.waitForFunction(()=>document.querySelector('#status')?.textContent==='Preparing…');
+   await seekPage.locator('#scene-workspace').click();
+   await seekPage.locator('#scene-time').waitFor({state:'visible'});
+   await seekPage.evaluate(()=>{
+    const input=document.querySelector('#scene-time');
+    input.value='2';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+   });
+   await seekPage.locator('#art svg').waitFor({state:'visible'});
+   await seekPage.waitForTimeout(300);
+   const queuedSeekTime=Number(await seekPage.locator('#scene-time').inputValue());
+   assert.ok(Math.abs(queuedSeekTime-2)<0.1,`seek during Preparing sticks after mount (got ${queuedSeekTime})`);
+   await seekPage.close();
+
+   // Load failure on a runtime-owned kernel scene shows a clear toast and does not start a placeholder controller.
+   const failPage=await coldContext.newPage();
+   failPage.on('pageerror',e=>errors.push('cold-fail: '+e.message));
+   await failPage.route(/packages\/runtime\/dist\/kernel\.js(\?|$)|\/assets\/kernel-[^/]+\.js(\?|$)/,route=>route.abort());
+   await failPage.addInitScript(doc=>{
+    localStorage.setItem('posecraft.studio.v2',JSON.stringify(doc));
+   },kernelDoc);
+   await failPage.goto(base+'/');
+   await failPage.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Could not load scene runtime'));
+   assert.equal(await failPage.locator('#art svg').count(),0,'load failure does not start placeholder controller');
+   await failPage.close();
+
+   // Scene the runtime refuses (physical actor with graph-* features) starts Worker immediately without loading kernel.js.
+   const physDoc=structuredClone(kernelDoc);
+   physDoc.actors[0].behavior={...(physDoc.actors[0].behavior||{}),mode:'ragdoll'};
+   const workerPage=await coldContext.newPage();
+   workerPage.on('pageerror',e=>errors.push('cold-worker: '+e.message));
+   let refusedKernelReqs=0;
+   await workerPage.route(/packages\/runtime\/dist\/kernel\.js(\?|$)|\/assets\/kernel-[^/]+\.js(\?|$)/,route=>{refusedKernelReqs++;return route.abort();});
+   await workerPage.addInitScript(doc=>{
+    localStorage.setItem('posecraft.studio.v2',JSON.stringify(doc));
+   },physDoc);
+   await workerPage.goto(base+'/');
+   await workerPage.locator('#art svg').waitFor({state:'visible'});
+   await workerPage.locator('#character-workspace').click();
+   await workerPage.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Worker'));
+   assert.equal(refusedKernelReqs,0,'refused scene never requests lazy kernel runtime');
+   await workerPage.close();
+  }finally{await coldContext.close();}
+ }
+
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({
   passed:true,
-  primitives:['roles','reserve','release','broadcast','lookAt','gaze-rig','moveTo','cancelMotion','locomotion-profile','anchors','graph-contacts','say','match','role-when','prop-object-clicks','live-inspector','export-entries'],
+  primitives:['roles','reserve','release','broadcast','lookAt','gaze-rig','moveTo','cancelMotion','locomotion-profile','anchors','graph-contacts','say','match','role-when','prop-object-clicks','live-inspector','export-entries','cold-load-lazy-kernel'],
   screenshots:[`${shotDir}/roles.png`,`${shotDir}/anchors.png`,`${shotDir}/gaze.png`,`${shotDir}/locomotion.png`,`${shotDir}/contact-kernel.png`,`${shotDir}/actions-and-match.png`,`${shotDir}/live-inspector.png`,`${shotDir}/export.png`,`${shotDir}/mobile-390.png`],
  }));
 }finally{await browser.close();}

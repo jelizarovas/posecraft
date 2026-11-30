@@ -66,7 +66,7 @@ export async function buildRuntimePackage(){
   await copyType('index.d.ts');
   await fs.copyFile(path.join(root,'LICENSE'),path.join(packageRoot,'LICENSE'));
   const relativeModule=id=>path.relative(root,id).replaceAll('\\','/');
-  const report={format:'posecraft-runtime-package',version:1,modules:modules.map(relativeModule),files:output.map(item=>({file:item.fileName,bytes:Buffer.byteLength(item.type==='chunk'?item.code:item.source),imports:item.imports||[],...(item.type==='chunk'?{modules:Object.keys(item.modules).map(relativeModule)}:{})})),declarations:copied.size};
+  const report={format:'posecraft-runtime-package',version:1,modules:modules.map(relativeModule),files:output.map(item=>({file:item.fileName,bytes:Buffer.byteLength(item.type==='chunk'?item.code:item.source),imports:item.imports||[],dynamicImports:item.dynamicImports||[],...(item.type==='chunk'?{modules:Object.keys(item.modules).map(relativeModule)}:{})})),declarations:copied.size};
   await fs.mkdir(path.join(root,'test-results'),{recursive:true});
   await fs.writeFile(path.join(root,'test-results/runtime-package-build.json'),JSON.stringify(report,null,2)+'\n');
   return report;
