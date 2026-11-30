@@ -97,32 +97,32 @@ function start(mine,seed,mode,previousSkill,routed){
  const episode=documentData.kind==='episode';
  if(seed!==undefined&&documentData.ensemble)documentData.ensemble.seed=seed;if(seed!==undefined&&documentData.behaviorGraph)documentData.behaviorGraph.seed=seed;if(selected.id==='gym-routine'&&mode&&mode!=='workout'){documentData.presentation='sequence';if(mode==='review-workout')mode='workout';if(helpers.gymActionReviews.some(r=>r.clip===mode)){const p=documentData.packs.atlas;p.inputs.action.options.push(mode);p.states[mode]={clip:mode};}}if(mode)for(const a of documentData.actors||[]){const p=documentData.packs[a.pack];if(p.inputs.action?.options.includes(mode)){a.inputs={...a.inputs,action:mode};const state=Object.entries(p.states).find(([,s])=>s.clip===mode);if(state)p.initial=state[0];}}if(documentData.objectGames?.length){if(previousSkill!==undefined)for(const p of documentData.objectGames[0].participants)p.skill=previousSkill;if(seed!==undefined)documentData.objectGames[0].seed=seed;if(mode?.startsWith('skill:'))for(const p of documentData.objectGames[0].participants)p.skill=+mode.slice(6);}
  $('demo-scrub').hidden=documentData.presentation==='live'||!episode&&!timedScenes.has(selected.id);if(documentData.kind!=='workout3d'&&!episode&&timedScenes.has(selected.id))$('demo-scrub').max=sceneDuration();$('demo-status').textContent='Preparing demo…';
- if(selected.kind==='map'){mountingPlayer=true;const mapRenderer=new URLSearchParams(location.search).get('renderer');import('../examples/map-demo.js').then(({mountMapDemo})=>{if(mine!==token)return;mountingPlayer=false;mapDemo=mountMapDemo(documentData,{playing,sound:sound.enabled,...(['canvas2d','webgl2'].includes(mapRenderer)?{renderer:mapRenderer}:{}),onPlayingChange:value=>{playing=value;transport();},onError:error=>{if(mine===token)fail(error.message);}});transport();}).catch(error=>{if(mine===token){mountingPlayer=false;fail(error.message);}});transport();return;}
+ if(selected.kind==='map'){mountingPlayer=true;const mapRenderer=new URLSearchParams(location.search).get('renderer');import('../examples/map-demo.js').then(({mountMapDemo})=>{if(mine!==token)return;mountingPlayer=false;mapDemo=mountMapDemo(documentData,{playing,sound:sound.enabled,...(['canvas2d','webgl2'].includes(mapRenderer)?{renderer:mapRenderer}:{}),onPlayingChange:value=>{playing=value;transport();},onError:error=>{if(mine===token)report(error.message);}});transport();}).catch(error=>{if(mine===token){mountingPlayer=false;fail(error.message);}});transport();return;}
  if(selected.id==='corner-shop'){
   mountingPlayer=true;
   import('../examples/game-demo.js').then(({mountGameDemo})=>{
    if(mine!==token)return;
    mountingPlayer=false;
-   gameDemo=mountGameDemo(documentData,{playing,onPlayingChange:value=>{playing=value;transport();},onEvent:event=>sound.handle(event),onError:error=>{if(mine===token)fail(error.message);}});
+   gameDemo=mountGameDemo(documentData,{playing,onPlayingChange:value=>{playing=value;transport();},onEvent:event=>sound.handle(event),onError:error=>{if(mine===token)report(error.message);}});
    transport();
   }).catch(error=>{if(mine===token){mountingPlayer=false;fail(error.message);}});
   transport();return;
  }
  if(documentData.kind==='workout3d'){
   mountingPlayer=true;
-  import('./workout-demo.js').then(({mountWorkoutDemo})=>{if(mine!==token)return;mountingPlayer=false;nativeGym=mountWorkoutDemo({playing,onPlayingChange:value=>{playing=value;transport();},onError:error=>{if(mine===token)fail(error.message);}});transport();}).catch(error=>{if(mine===token){mountingPlayer=false;fail(error.message);}});transport();return;
+  import('./workout-demo.js').then(({mountWorkoutDemo})=>{if(mine!==token)return;mountingPlayer=false;nativeGym=mountWorkoutDemo({playing,onPlayingChange:value=>{playing=value;transport();},onError:error=>{if(mine===token)report(error.message);}});transport();}).catch(error=>{if(mine===token){mountingPlayer=false;fail(error.message);}});transport();return;
  }
  if(episode){
   $('demo-scrub').max=helpers.episodeDuration(documentData);$('demo-controls').innerHTML='<div id="demo-shots" class="demo-shots"></div>';let start=0;
   for(const s of documentData.shots){const t=start,b=document.createElement('button');b.textContent=s.name;b.dataset.shot=s.id;b.onclick=()=>{time=t;playing=false;requestFrame();transport();};$('demo-shots').append(b);start+=s.duration;}
-  worker=new Worker(new URL('../src/episode-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data:m})=>{if(mine!==token)return;if(m.type==='ready'){ready=true;requestFrame();}else if(m.type==='frame'){inFlight=false;show(m.frame);if(pending!==null)send();}else if(m.type==='error')fail(m.message);};worker.onerror=e=>{if(mine===token)fail(e.message);};worker.postMessage({type:'init',project:documentData});
+  worker=new Worker(new URL('../src/episode-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data:m})=>{if(mine!==token)return;if(m.type==='ready'){ready=true;requestFrame();}else if(m.type==='frame'){inFlight=false;show(m.frame);if(pending!==null)send();}else if(m.type==='error')report(m.message);};worker.onerror=e=>{if(mine===token)report(e.message);};worker.postMessage({type:'init',project:documentData});
  }else{
   const mountScene=features=>{
    if(mine!==token)return;
    onRuntime=!!features&&player.supportsIllustration(documentData,features);
    // Physics and kernel scenes run in the simulation worker; only they load its client.
    if(onRuntime)play(redrawAfterCommands(player.createIllustrationController(documentData,features),mine));
-   else import('../src/worker.js').then(({WorkerSceneController})=>{if(mine===token)play(new WorkerSceneController(documentData,{onError:e=>fail(e.message)}));}).catch(error=>{if(mine===token)fail(error.message);});
+   else import('../src/worker.js').then(({WorkerSceneController})=>{if(mine===token)play(new WorkerSceneController(documentData,{onError:e=>{if(mine===token)report(e.message);}}));}).catch(error=>{if(mine===token)fail(error.message);});
   };
   const play=scene=>{
    drawControls();controller=scene;controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=player.mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=player.mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):'Live · '+documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).length+' characters';}).catch(()=>{});transport();
@@ -136,7 +136,9 @@ function start(mine,seed,mode,previousSkill,routed){
  }
  transport();
 }
-/** A demo that failed to load or crashed: stop it, explain, and offer a retry in place of its controls. */
+/** An error from a mounted demo (map, game, worker): pause and say so; its controls stay usable. */
+function report(message){playing=false;$('demo-status').textContent='Could not play this demo: '+message;transport();}
+/** A demo that failed to load: stop it, explain, and offer a retry in place of its controls. */
 function fail(message){
  playing=false;failed=true;const id=selected?.id;
  worker?.terminate();worker=null;controller?.dispose();controller=null;pointers?.dispose();pointers=null;
