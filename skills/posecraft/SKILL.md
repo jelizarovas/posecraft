@@ -17,10 +17,13 @@ Choose the guide for the document and runtime involved. The 2D scene, native 3D 
 | Native 3D rigs and equipment actions | [Native 3D](../../docs/native-3d.md), [native Studio](../../docs/native-studio.md), [workout](../../docs/workout.md) |
 | Game interactions or isometric maps | [Game API](../../docs/game-api.md), [map SDK](../../docs/map.md), [map editor](../../docs/map-editor.md) |
 | Demo documents or worker integration | [Demos](../../docs/demos.md), [performance](../../docs/performance.md) |
+| Static first-frame poster (loading placeholder) for a website embed | [Scene posters](../../docs/scene-posters.md) |
 
 For 2D document edits, use `DocumentStore.transact` or `posecraft edit`. Transactions carry `expectedRevision`; a conflict requires rereading the document. Studio and agents share validation and commands. Select declared character inputs rather than inventing fields. Keep asset provenance and licenses with source artwork.
 
 The repository CLI exposes `capabilities`, `inspect`, `validate`, `preview` and `simulate` through `node tools/cli.mjs`. Use the commands relevant to the edit; these are not a mandatory sequence or a capability inventory for the native and map APIs. Director has separate episode commands documented in its guide.
+
+To give a website embed an instant placeholder, export the scene's first frame with `node tools/export-scene-poster.mjs <scene.json> --out <dir> --prefix <id>`, or use Studio's **Export poster**. The poster is the runtime's own first frame as static SVG, with light and dark paint switched by `[data-theme=dark]`. Inline it, give each poster a distinct prefix, and remove it when `mountIllustration` returns.
 
 Use the selected API's schema and affected runtime code to resolve stale documentation or unsupported fields. Preserve the distinction between authored poses, contact constraints and physical simulation when describing results.
 
