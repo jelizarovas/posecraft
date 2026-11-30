@@ -1,4 +1,4 @@
-import {forwardKinematics} from './index.js';
+import {drivenOffset,forwardKinematics} from './index.js';
 import {spatialKinematics} from './spatial.js';
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 export function validatePoseBindings(document,check){
@@ -34,7 +34,7 @@ export class PoseBindings {
     const x=variables[binding.x.variable],y=variables[binding.y.variable];if(!Number.isFinite(x)||!Number.isFinite(y))continue;
     const world=compiled.pack.spatial?spatialKinematics(compiled.pack,pose):forwardKinematics(compiled.pack.joints,pose),parent=world[binding.joint.parent];if(!parent)continue;
     const r=(parent.rotation||0)*Math.PI/180,m=parent.m||[Math.cos(r),-Math.sin(r),0,Math.sin(r),Math.cos(r),0,0,0,1],det=m[0]*m[4]-m[1]*m[3];if(Math.abs(det)<1e-6)continue;
-    const dx=x-parent.x,dy=y-parent.y,nx=(dx*m[4]-dy*m[1])/det-binding.joint.x,ny=(dy*m[0]-dx*m[3])/det-binding.joint.y;
+    const driven=binding.joint.drivers?drivenOffset(binding.joint,pose,compiled.pack.joints):[0,0],dx=x-parent.x,dy=y-parent.y,nx=(dx*m[4]-dy*m[1])/det-binding.joint.x-driven[0],ny=(dy*m[0]-dx*m[3])/det-binding.joint.y-driven[1];
     if(!Number.isFinite(nx)||!Number.isFinite(ny)||Math.abs(nx)>4096||Math.abs(ny)>4096)continue;
     if(!altered)pose={...pose};pose[binding.joint.id+'.x']=nx;pose[binding.joint.id+'.y']=ny;altered=true;
    }

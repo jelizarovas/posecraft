@@ -1,4 +1,4 @@
-import {clamp,forwardKinematics,wrapAngle} from './index.js';
+import {clamp,forwardKinematics,jointOffset,wrapAngle} from './index.js';
 import {spatialKinematics} from './spatial.js';
 import {nodeVisible} from './scene-graph.js';
 import {evaluatedProps} from './scene-attachments.js';
@@ -25,7 +25,7 @@ export function solveContact(pack,source,chain,target,{bend=1,weight=1,keepOrien
  if(!upper||!lower||!end||lower.parent!==upper.id||end.parent!==lower.id)throw Error('Contact needs a connected upper, lower and end joint.');
  if(![target.x,target.y,weight].every(Number.isFinite)||weight<0||weight>1||![1,-1].includes(bend))throw Error('Invalid contact target or weight.');
  const pose={...source},world=basis(pack,pose),origin=world[upper.id],parent=upper.parent?world[upper.parent].m:I,upperTail=pack.spatial?tail(pose,upper.id):I,lowerTail=pack.spatial?tail(pose,lower.id):I;
- const first=[lower.x+(pose[lower.id+'.x']||0),lower.y+(pose[lower.id+'.y']||0),0],second=[end.x+(pose[end.id+'.x']||0),end.y+(pose[end.id+'.y']||0),0],last=apply(lowerTail,second);
+ const first=[...jointOffset(lower,pose,pack.joints),0],second=[...jointOffset(end,pose,pack.joints),0],last=apply(lowerTail,second);
  const endpoint=(u,l)=>{const rotated=rz(last,l),v=apply(parent,rz(apply(upperTail,[first[0]+rotated[0],first[1]+rotated[1],rotated[2]]),u));return {x:origin.x+v[0],y:origin.y+v[1]};};
  const a1=Math.atan2(first[1],first[0])/rad,a2=Math.atan2(second[1],second[0])/rad,l1=Math.hypot(...first),l2=Math.hypot(...second),allowed=ranges(lower,a1-a2,bend),lowerRanges=allowed.length?allowed:[[lower.min,lower.max]],initial=[source[upper.id+'.rotation']??upper.rotation,source[lower.id+'.rotation']??lower.rotation];
  const initialActual=world[end.id],initialError=Math.hypot(initialActual.x-target.x,initialActual.y-target.y),initialAllowed=allowed.some(([lo,hi])=>initial[1]>=lo&&initial[1]<=hi)&&initial[0]>=upper.min&&initial[0]<=upper.max;

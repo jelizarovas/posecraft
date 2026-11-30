@@ -224,6 +224,7 @@ function validateStructure(doc) {
       }
       for(const [name,pose] of Object.entries(profile.responses)){check(['brace','protect','curl'].includes(name)&&record(pose),`${p}.physics.responses`,'Unknown response pose.');for(const [key,value] of Object.entries(pose)){const j=pack.joints.find(j=>key===j.id+'.rotation');check(j&&finite(value,j.min,j.max),`${p}.physics.responses.${name}`,'Response rotations must obey joint limits.');}}
     }
+    if (pack.expressionBlend !== undefined) check(finite(pack.expressionBlend, 0, 5), `${p}.expressionBlend`, 'Expected 0..5 seconds.');
     for (const [emotion, pose] of Object.entries(pack.expressions || {})) {
       check(pack.inputs.emotion?.options?.includes(emotion) && record(pose), `${p}.expressions.${emotion}`, 'Expression needs an emotion input.');
       // Expressions are additive offsets. Spatial packs may also offset their

@@ -114,7 +114,7 @@ export function restoreGameState(controller,input){
  const performance=controller.gamePerformance;performance?.cancelAll('Scene restored.');performance?.held.clear();performance?.ground.clear();
  controller.time=state.time;controller.accumulator=0;controller.motion={ax:0,ay:0};controller.baseline=null;controller.log=[];controller.checkpoints.clear();controller.pointers?.reset();
  for(const saved of state.actors){const a=controller.actors.find(a=>a.actor.id===saved.id);a.sleeping=false;a.sleepFrame=null;a.physics=null;a.recovery=null;a.preview=null;a.quiet=0;a.spring={x:0,y:0,vx:0,vy:0};a.response={state:'calm',until:0};a.behavior=behaviorConfig({...a.actor.behavior,mode:'animated'});
-  a.runtime.inputs=copy(saved.inputs);a.runtime.time=state.time;Object.assign(a.runtime.layers[0],{state:saved.state,time:saved.clipTime,transition:null});a.runtime.frame=a.runtime.evaluate();
+  a.runtime.inputs=copy(saved.inputs);a.runtime.time=state.time;Object.assign(a.runtime.layers[0],{state:saved.state,time:saved.clipTime,transition:null});a.expression={emotion:controller.face?.(a)??a.runtime.inputs.emotion,from:null,elapsed:0};a.runtime.frame=a.runtime.evaluate();
   if(saved.position)performance?.ground.set(saved.id,{[saved.root+'.x']:saved.position.x,[saved.root+'.y']:saved.position.y});
  }
  restoreGraph(controller.graph||controller.behaviors,state.behavior,state.time);controller.kernel?.reset();if(state.kernel)controller.kernel?.restore(state.kernel);

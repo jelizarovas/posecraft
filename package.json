@@ -94,6 +94,10 @@
       "types": "./src/support-balance.d.ts",
       "default": "./src/support-balance.js"
     },
+    "./expression-blend": {
+      "types": "./src/expression-blend.d.ts",
+      "default": "./src/expression-blend.js"
+    },
     "./contacts": {
       "types": "./src/contacts.d.ts",
       "default": "./src/contacts.js"

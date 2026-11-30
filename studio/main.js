@@ -16,6 +16,7 @@ import {mountBottleControls} from '../src/bottle-browser.js';
 import {createBehaviorTools} from './behavior-tools.js';
 import {mountScenePointers} from '../src/pointer-browser.js';
 import {createContactTools} from './contact-tools.js';
+import {renderJointDrivers} from './driver-tools.js';
 import {lightingConfig} from '../src/lighting.js';
 import './style.css';
 import {createSceneTools} from './scene-tools.js';
@@ -185,6 +186,7 @@ function drawInspector(){
   $('morph-apply').onclick=()=>transact([set([...shapePath,'target'],$('morph-target').value.trim())]);
   $('morph-frames-apply').onclick=()=>{try{const frames=JSON.parse($('morph-frames').value);transact([set([...shapePath,'frames'],frames)]);}catch(error){toast('Invalid intermediate frames JSON: '+error.message);}};
  }
+ renderJointDrivers($('inspector'),{pack:p,packId:a.pack,joint:j,transact,set,esc});
  const depthParts=p.spatial?p.parts.filter(part=>part.joint===joint):[];
  if(depthParts.length){
   const part=depthParts.find(part=>part.id===depthPartId)||depthParts[0],host=part.spatial?.surfaceOf;

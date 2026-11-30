@@ -16,6 +16,7 @@ import {BehaviorRuntime,validateBehaviorEvent,validateBehaviorVariable} from './
 import {applyContacts} from './contacts.js';
 import {CampfireEnsemble,ensembleEvents} from './ensemble.js';
 import { AnimationController, clamp, forwardKinematics, constrainPose, sampleClip } from './index.js';
+import { expressionOffsets, stepExpression } from './expression-blend.js';
 import { assertDocument } from './schema.js';
 import {poseDefaults,spatialChannels} from './spatial.js';
 import {RecoveryMotion} from './recovery.js';
@@ -44,7 +45,7 @@ export class SceneController {
       const pack = this.document.packs[actor.pack], runtime = new AnimationController(compilePack(pack));
       for (const [name, value] of Object.entries(actor.inputs || {})) runtime.setInput(name, value);
       runtime.subscribe(event => { if (!this.replaying) for (const fn of this.listeners) fn({ ...event, actor: actor.id }); });
-      return { actor, pack, runtime, behavior:behaviorConfig(actor.behavior), response:{state:'calm',until:0}, physics:null,recovery:null,quiet:0, spring: { x: 0, y: 0, vx: 0, vy: 0 } };
+      return { actor, pack, runtime, behavior:behaviorConfig(actor.behavior), response:{state:'calm',until:0}, physics:null,recovery:null,quiet:0, spring: { x: 0, y: 0, vx: 0, vy: 0 }, expression: { emotion: runtime.inputs.emotion, from: null, elapsed: 0 } };
     });
     this.objects=this.document.objects?.length?new SceneObjects(this.document,{onEvent:e=>{if(e.type==='object-impact'&&e.actor)this.actors.find(a=>a.actor.id===e.actor)?.physics?.applyObjectImpulse(e);this.emit(e);this.graph?.dispatch(e.type,objectEventPayload(e));this.actorBehaviors?.dispatch(e.type,objectEventPayload(e));}}):null;
     this.propGames=this.document.objectGames?.length&&this.objects?new PropGameRuntime(this.document,this.objects,{onEvent:e=>{this.emit(e);this.graph?.dispatch(e.type,objectEventPayload(e));this.actorBehaviors?.dispatch(e.type,objectEventPayload(e));}}):null;
@@ -225,17 +226,19 @@ export class SceneController {
           if (Math.abs(s[axis]) === 15) s[v] = 0;
         }
       }
+      stepExpression(a.pack, a.expression, this.face(a), STEP, this.reducedMotion || !this.animationPlaying);
     }
   }
+  /** The emotion an actor shows: its input, or a response's face when autoFace is on. */
+  face(a){const emotion={startled:'surprised',scared:'scared',falling:'scared',bracing:'focused',protecting:'scared',curling:'scared',hurt:'hurt',recovering:'dizzy','getting-up':'focused',returning:'relieved',walking:'happy',relieved:'relieved',happy:'happy'}[a.response.state];return a.behavior.autoFace&&emotion&&a.pack.inputs.emotion?.options.includes(emotion)?emotion:a.runtime.inputs.emotion;}
   frame() {
-    const frame={ time: this.time, effectsTime:this.reducedMotion?0:this.time, actors: this.actors.map(({ actor, pack, runtime, spring, preview,behavior,response,physics,recovery,sleeping,sleepFrame }) => {
+    const frame={ time: this.time, effectsTime:this.reducedMotion?0:this.time, actors: this.actors.map(a => { const { actor, pack, runtime, spring, preview,behavior,response,physics,recovery,sleeping,sleepFrame,expression } = a;
       if(sleeping&&sleepFrame)return {...sleepFrame,sleeping:true};
       const action=!preview&&behavior.mode==='animated'?this.graph?.actionPose?.(actor.id):null;
       let pose = preview ? { ...runtime.definition.defaults, ...sampleClip({ ...pack.clips[preview.clip], loop: false }, preview.time), ...preview.overrides } : { ...(action?.pose||runtime.frame.pose) };
-      const inputs={...runtime.inputs};
-      const emotion={startled:'surprised',scared:'scared',falling:'scared',bracing:'focused',protecting:'scared',curling:'scared',hurt:'hurt',recovering:'dizzy','getting-up':'focused',returning:'relieved',walking:'happy',relieved:'relieved',happy:'happy'}[response.state];
-      if(behavior.autoFace&&emotion&&pack.inputs.emotion?.options.includes(emotion))inputs.emotion=emotion;
-      for (const [key, value] of Object.entries(pack.expressions?.[inputs.emotion] || {})) pose[key] += value;
+      const inputs={...runtime.inputs},emotion=this.face(a);
+      if(emotion!==inputs.emotion)inputs.emotion=emotion;
+      for (const [key, value] of Object.entries(expressionOffsets(pack, expression, emotion, this.reducedMotion || !this.animationPlaying))) pose[key] += value;
       if (pack.reaction && !this.reducedMotion && behavior.mode==='animated') {
         const key = pack.reaction.joint;
         pose[`${key}.rotation`] += spring.x;

@@ -33,9 +33,11 @@ function rows(emotion) {
   const [previous, next] = neighbours(emotion), duration = createDemo('expression-ensemble').packs.wwzard.clips['feel-' + emotion].duration;
   const result = [];
   for (const from of ['neutral', previous]) {
-    const {doc, c} = fresh(from, 1.3), cells = [];
+    // The last frame before the switch, then +0.0 s at the switch itself (no
+    // time advanced), so a pop between the two cells cannot hide.
+    const {doc, c} = fresh(from, 1.3), cells = [{svg: draw(doc, c), caption: `${from} before switch`}];
     c.setInput('wwzard', 'emotion', emotion);
-    for (let i = 0; i <= 8; i++) { cells.push({svg: draw(doc, c), caption: `${from}→${emotion} +${(i * .1).toFixed(1)}s`}); advance(c, .1); }
+    for (let i = 0; i <= 7; i++) { cells.push({svg: draw(doc, c), caption: `${from}→${emotion} +${(i * .1).toFixed(1)}s`}); advance(c, .1); }
     result.push({title: `In from ${from}`, cells});
   }
   // One full loop, 16 even samples (quarter-speed review of a 60 Hz loop).
@@ -43,9 +45,9 @@ function rows(emotion) {
   for (let i = 0; i < 16; i++) { loop.push({svg: draw(doc, c), caption: `${emotion} ${(i * duration / 16).toFixed(2)}/${duration}s`}); advance(c, duration / 16); }
   result.push({title: `Loop ${duration}s`, cells: loop.slice(0, 8)}, {title: '', cells: loop.slice(8)});
   for (const to of [next, 'neutral']) for (const phase of [.3, .7]) {
-    const {doc, c} = fresh(emotion, 2 + duration * phase), cells = [];
+    const {doc, c} = fresh(emotion, 2 + duration * phase), cells = [{svg: draw(doc, c), caption: `${emotion}@${Math.round(phase * 100)}% before switch`}];
     c.setInput('wwzard', 'emotion', to);
-    for (let i = 0; i <= 8; i++) { cells.push({svg: draw(doc, c), caption: `${emotion}@${Math.round(phase * 100)}%→${to} +${(i * .1).toFixed(1)}s`}); advance(c, .1); }
+    for (let i = 0; i <= 7; i++) { cells.push({svg: draw(doc, c), caption: `${emotion}@${Math.round(phase * 100)}%→${to} +${(i * .1).toFixed(1)}s`}); advance(c, .1); }
     result.push({title: `Out to ${to} from ${Math.round(phase * 100)}% of loop`, cells});
   }
   return result;
@@ -68,6 +70,21 @@ try {
   await page.setViewportSize({width: 7 * 176 + 20, height: 900});
   await page.setContent(sheet(`All emotions (${label}) at lineup thumbnail scale`, [{title: '', cells: all.slice(0, 7)}, {title: '', cells: all.slice(7)}]));
   await page.screenshot({path: `${out}/all-emotions.png`, fullPage: true});
+
+  // Frames 0-6 (60 Hz) after switching, for the pairs that popped worst
+  // before expression offsets crossfaded, at the real embed widths.
+  const pairs = (process.env.SWITCH_PAIRS || 'sad>surprised,relieved>sad,surprised>sad,excited>focused,curious>scared,scared>hurt,relieved>wink,excited>sad,sleepy>angry').split(',');
+  for (const w of [164, 99]) {
+    const sections = pairs.map(pair => {
+      const [from, to] = pair.split('>'), {doc, c} = fresh(from, 1.7), cells = [{svg: draw(doc, c), caption: `${from} before`}];
+      c.setInput('wwzard', 'emotion', to);
+      for (let f = 0; f <= 6; f++) { cells.push({svg: draw(doc, c), caption: `${to} f${f}`}); advance(c, 1 / 60); }
+      return {title: `${from} → ${to}`, cells: cells.map(cell => ({...cell, svg: cell.svg.replace('<svg', `<svg style="width:${w}px;height:${Math.round(w * crop.height / crop.width)}px"`)}))};
+    });
+    await page.setViewportSize({width: 8 * (w + 4) + 20, height: 900});
+    await page.setContent(sheet(`Expression switch frames 0-6 at 60 Hz (${label}), ${w} px`, sections));
+    await page.screenshot({path: `${out}/expression-switch-${w}.png`, fullPage: true});
+  }
 
   // The live lineup page, as a visitor sees it: the wizard's region of the
   // real gallery canvas, sampled every 0.4 s after each expression change.

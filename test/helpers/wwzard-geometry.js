@@ -86,9 +86,11 @@ export function armGaps(pack, pose) {
     lit: 0, litSleeve: 0,
   };
   if ((pose['waveNear.opacity'] ?? 1) >= .2 && pack.parts.some(p => p.id === 'left-forearm-lit')) {
+    // The lit overlay carries the sleeve's contour: its wrist edge is the same
+    // 8th and 9th points, and every drawn point must stay on the sleeve.
     const lit = shape('left-forearm-lit'), sleeve = shape('left-sleeve');
-    result.lit = pointToShape(mid(lit[0][1], lit[0][2]), hand);
-    result.litSleeve = Math.max(...lit[0].map(corner => pointToShape(corner, sleeve)));
+    result.lit = pointToShape(mid(point('left-forearm-lit', 7), point('left-forearm-lit', 8)), hand);
+    result.litSleeve = Math.max(...lit.flat().map(corner => pointToShape(corner, sleeve)));
   }
   return result;
 }
@@ -105,4 +107,31 @@ export function clampedChannels(pack, pose, tolerance = 1e-6) {
     if (range && key.endsWith('.bend') && (value > range.max + tolerance || value < range.min - tolerance)) out.push([key, value]);
   }
   return out;
+}
+
+// Drawn wrist edge to hand origin, per arm, in pack space.
+function wristRelation(pack, pose) {
+  const world = spatialKinematics(pack, pose), point = (id, index) => contourPoint(pack, pose, world, id, index);
+  const near = mid(point('left-sleeve', 7), point('left-sleeve', 8)), far = mid(point('right-cuff', 2), point('right-cuff', 3));
+  return {near: [world.leftHand.x - near[0], world.leftHand.y - near[1]], far: [world.rightHand.x - far[0], world.rightHand.y - far[1]]};
+}
+/** How far each hand has slipped along or off its drawn sleeve, in pack units.
+ * The wrist edge stays inside the hand under a 4-7 unit slip, so `armGaps`
+ * alone cannot see one. Here the drawn wrist-edge-to-hand vector is compared
+ * with the same vector when the hand carries no offsets of its own: the
+ * relation the joint drivers author for every sleeve drawing. A counter-track
+ * that cancels a driver, or a keyed offset that drags the hand along its
+ * sleeve, shows up at full size. */
+export function wristSlip(pack, pose) {
+  const a = wristRelation(pack, pose), b = wristRelation(pack, {...pose, 'leftHand.x': 0, 'leftHand.y': 0, 'rightHand.x': 0, 'rightHand.y': 0});
+  return {near: Math.hypot(a.near[0] - b.near[0], a.near[1] - b.near[1]), far: Math.hypot(a.far[0] - b.far[0], a.far[1] - b.far[1])};
+}
+/** The same drawn relation against the rest drawing's, after undoing the
+ * parent rotation: how much an arm's sleeve morphs move its wrist edge
+ * relative to the driven hand. */
+export function wristDrift(pack, pose, rest) {
+  const a = wristRelation(pack, pose), b = wristRelation(pack, rest), world = spatialKinematics(pack, pose), restWorld = spatialKinematics(pack, rest);
+  const unrotate = (v, id) => { const m = world[id].m, r = restWorld[id].m, x = m[0] * v[0] + m[3] * v[1], y = m[1] * v[0] + m[4] * v[1]; return [r[0] * x + r[1] * y, r[3] * x + r[4] * y]; };
+  const near = unrotate(a.near, 'leftArm'), far = unrotate(a.far, 'rightArm');
+  return {near: Math.hypot(near[0] - b.near[0], near[1] - b.near[1]), far: Math.hypot(far[0] - b.far[0], far[1] - b.far[1])};
 }

@@ -5,7 +5,8 @@ import {createWwzardCastPack, wwzardEmotions} from '../examples/wwzard-cast.js';
 import {assertDocument, validateDocument} from '../src/schema.js';
 import {SceneController, STEP} from '../src/scene.js';
 import {EpisodeController} from '../src/episode.js';
-import {armGaps, clampedChannels, drawnShape} from './helpers/wwzard-geometry.js';
+import {armGaps, clampedChannels, drawnShape, wristDrift, wristSlip} from './helpers/wwzard-geometry.js';
+import {poseDefaults} from '../src/spatial.js';
 
 const advance = (c, seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) c.step(STEP); };
 const wizard = c => c.frame().actors.find(a => a.id === 'wwzard');
@@ -114,6 +115,8 @@ test('opacity channels are clamped where both renderers read them', async () => 
 test('expressions offset yaw, pitch, z and opacity channels on spatial packs', () => {
   const doc = JSON.parse(JSON.stringify(createDemo('expression-ensemble')));
   doc.packs.wwzard.expressions.happy = {'hat.yaw': 10, 'hat.pitch': -5, 'leftArm.z': -3, 'magic-1.opacity': -1};
+  // A zero expressionBlend switches at once (see expression-blend.test.js).
+  doc.packs.wwzard.expressionBlend = 0;
   assertDocument(doc);
   for (const [key, value] of [['hat.yaw', 361], ['hat.pitch', 181], ['leftArm.z', 1001], ['magic-1.opacity', 1.01]]) {
     const bad = structuredClone(doc); bad.packs.wwzard.expressions.happy[key] = value;
@@ -159,8 +162,8 @@ const rawPose = (c, pack) => {
 };
 function inspect(pack, record) {
   return (c, label) => {
-    const drawn = wizard(c).pose, gaps = armGaps(pack, drawn);
-    for (const [key, value] of Object.entries(gaps)) if (value > record[key][0]) record[key] = [value, label];
+    const drawn = wizard(c).pose;
+    measure(pack, drawn, record, label);
     for (const [key, value] of clampedChannels(pack, rawPose(c, pack))) record.clamps.push(`${label} ${key}=${value.toFixed(2)}`);
     // The torso's forward hunch spans 0..0.5; above it the contour turns
     // into the closed-laptop lean-back drawing.
@@ -168,9 +171,18 @@ function inspect(pack, record) {
     if (hunch > .5 + 1e-6) record.clamps.push(`${label} torso.bend=${hunch.toFixed(2)} (lean-back contour)`);
   };
 }
-const fresh = () => ({near: [0, ''], far: [0, ''], lit: [0, ''], litSleeve: [0, ''], clamps: []});
+const fresh = () => ({near: [0, ''], far: [0, ''], lit: [0, ''], litSleeve: [0, ''], nearSlip: [0, ''], farSlip: [0, ''], farDrift: [0, ''], clamps: []});
+// Contour attachment (armGaps), slip along the sleeve against the relation the
+// drivers author (wristSlip) and, for the far arm, whose cuff keeps one wrist
+// relation in every drawing, drift from the rest drawing (wristDrift).
+function measure(pack, pose, record, label) {
+  const slip = wristSlip(pack, pose), values = {...armGaps(pack, pose), nearSlip: slip.near, farSlip: slip.far, farDrift: wristDrift(pack, pose, poseDefaults(pack)).far};
+  for (const [key, value] of Object.entries(values)) if (value > record[key][0]) record[key] = [value, label];
+}
 const report = (record, bound) => {
   for (const key of ['near', 'far', 'lit']) assert.ok(record[key][0] <= bound, `${key} wrist gap ${record[key][0].toFixed(2)} at ${record[key][1]}`);
+  // A 4-7 unit slip keeps the wrist edge inside the hand; measured directly it must stay under half a unit.
+  for (const key of ['nearSlip', 'farSlip', 'farDrift']) assert.ok(record[key][0] <= .5, `${key} ${record[key][0].toFixed(2)} at ${record[key][1]}`);
   assert.ok(record.litSleeve[0] <= 1.5, `lit forearm leaves its sleeve by ${record.litSleeve[0].toFixed(2)} at ${record.litSleeve[1]}`);
   assert.deepEqual(record.clamps.slice(0, 8), [], `${record.clamps.length} clamped samples`);
 };
@@ -183,8 +195,7 @@ test('hand joints follow their sleeves through every clip, including the moving 
     const c = new SceneController(createDemo('expression-ensemble'));
     if (id.startsWith('feel-')) c.setInput('wwzard', 'emotion', id.slice(5));
     c.previewClip('wwzard', id, Math.min(t, clip.duration));
-    const pose = wizard(c).pose, gaps = armGaps(pack, pose);
-    for (const [key, value] of Object.entries(gaps)) if (value > record[key][0]) record[key] = [value, `${id}@${t.toFixed(2)}`];
+    measure(pack, wizard(c).pose, record, `${id}@${t.toFixed(2)}`);
   }
   report(record, 1);
   // excited->angry used to rotate the raised hand about the keyboard wrist

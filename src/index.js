@@ -31,12 +31,13 @@ export function sampleClip(clip, elapsed, interpolation) {
 
 /** A joint's offset driven by other pose channels. Each driver maps one
  * channel through piecewise-linear [value, x, y] stops (held beyond the ends);
- * offsets add in the parent's space. A wrist can then follow the same morph
- * channels that reshape its sleeve, so rotations pivot at the drawn wrist. */
-export function drivenOffset(joint, pose) {
+ * offsets add in the parent's space. A channel missing from `pose` reads its
+ * rest value: the joint's rest rotation (from `joints`), opacity 1, else 0. */
+export function drivenOffset(joint, pose, joints) {
   let x = 0, y = 0;
   for (const {channel, stops} of joint.drivers || []) {
-    const value = pose[channel] || 0;
+    let value = pose[channel];
+    if (value === undefined) { const [id, key] = channel.split('.'); value = key === 'rotation' ? joints?.find(j => j.id === id)?.rotation ?? 0 : +(key === 'opacity'); }
     let i = 1;
     while (i < stops.length - 1 && value > stops[i][0]) i++;
     const a = stops[i - 1], b = stops[i], t = clamp((value - a[0]) / (b[0] - a[0]), 0, 1);
@@ -44,14 +45,17 @@ export function drivenOffset(joint, pose) {
   }
   return [x, y];
 }
+/** A joint's local offset in its parent's space: rest, keyed x/y and drivers. */
+export function jointOffset(joint, pose, joints) {
+  const driven = joint.drivers ? drivenOffset(joint, pose, joints) : [0, 0];
+  return [joint.x + (pose[joint.id + '.x'] || 0) + driven[0], joint.y + (pose[joint.id + '.y'] || 0) + driven[1]];
+}
 
 export function forwardKinematics(joints, pose) {
   const world = {};
   for (const joint of joints) {
     const parent = joint.parent ? world[joint.parent] : { x: 0, y: 0, rotation: 0 };
-    const angle = radians(parent.rotation), driven = joint.drivers ? drivenOffset(joint, pose) : [0, 0];
-    const x = joint.x + (pose[`${joint.id}.x`] || 0) + driven[0];
-    const y = joint.y + (pose[`${joint.id}.y`] || 0) + driven[1];
+    const angle = radians(parent.rotation), [x, y] = jointOffset(joint, pose, joints);
     const rotation = parent.rotation + (pose[`${joint.id}.rotation`] ?? joint.rotation);
     world[joint.id] = {
       x: parent.x + x * Math.cos(angle) - y * Math.sin(angle),
@@ -105,6 +109,7 @@ function validateDefinition(definition) {
   for (const joint of definition.joints) {
     if (ids.has(joint.id) || (joint.parent && !ids.has(joint.parent))) throw new Error('Joints must have unique IDs and follow their parent.');
     if (![joint.x, joint.y, joint.length, joint.rotation, joint.min, joint.max].every(Number.isFinite) || joint.min > joint.max || joint.length < 0) throw new Error(`Invalid joint: ${joint.id}`);
+    if (joint.drivers !== undefined && !(joint.parent && Array.isArray(joint.drivers) && joint.drivers.every(d => definition.joints.some(j => d?.channel === j.id + '.' + d.channel.split('.')[1]) && Array.isArray(d.stops) && d.stops.length > 1 && d.stops.every((s, i) => s?.length === 3 && s.every(Number.isFinite) && (!i || s[0] > d.stops[i - 1][0]))))) throw new Error(`Invalid drivers: ${joint.id}`);
     ids.add(joint.id);
   }
   for (const chain of definition.chains) {
