@@ -303,3 +303,14 @@ const shown:Record<string,number>=typedExpressionOffsets(blendPack,typedStepExpr
 const keyedShown:Record<string,number>=typedKeyedOffsets(blendPack,'neutral',[[1.1,'happy']],1.3);
 const blendGuides=createAnimationPreview(scene,player.frame(),{actor:scene.actors[0].id,clip:"idle",expression:blendState});
 void drivenAt;void offsetAt;void shown;void keyedShown;void blendGuides;
+
+import {resolveScene as resolveOverlay,isSceneOverlay as isOverlay,createLibrary,type SceneOverlay as Overlay,type SceneLibrary as Library} from 'posecraft/scene-compose';
+import {splitScenes} from 'posecraft/scene-overlay-export';
+import {IllustrationController as OverlayController,mountIllustration as mountOverlay} from 'posecraft/illustration';
+{
+ const split=splitScenes({home:assertDocument({})},{character:{id:'c',pack:'wwzard',base:'home'},props:{id:'d',packs:['desk'],base:'home'}});
+ const overlay:Overlay=split.overlays.home,libraries:Library[]=split.libraries,extra:Library=createLibrary('x',{});
+ const resolved=resolveOverlay(overlay,[...libraries,extra]);const viaObject=resolveOverlay(overlay,{character:libraries[0]});
+ const unknown:unknown={};if(isOverlay(unknown))resolveOverlay(unknown);
+ const controller=new OverlayController(resolved);mountOverlay(document.createElement('div'),resolved,{controller}).dispose();void viaObject;
+}

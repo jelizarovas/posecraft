@@ -1,0 +1,11 @@
+import type {SceneDocument,CharacterPack} from './schema.js';
+import type {SceneLibrary,SceneOverlay,LibraryPackReference} from './scene-compose.js';
+export interface SceneSplitPlan {
+  /** The pack the scenes share and the scene whose version becomes the library's base. */
+  character:{id:string;pack:string;base:string};
+  /** Prop packs taken whole from the base scene; a scene uses this library only when it has every listed pack. */
+  props?:{id:string;packs:string[];base:string};
+}
+export function derivePack(pack:CharacterPack,base:Record<string,unknown>,reference:{library:string;pack:string}):LibraryPackReference;
+/** Split scenes into libraries and overlays. Throws unless every overlay resolves to its scene's exact JSON. */
+export function splitScenes(scenes:Record<string,SceneDocument>,plan:SceneSplitPlan):{libraries:SceneLibrary[];overlays:Record<string,SceneOverlay>};

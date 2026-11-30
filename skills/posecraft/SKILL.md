@@ -18,6 +18,7 @@ Choose the guide for the document and runtime involved. The 2D scene, native 3D 
 | Game interactions or isometric maps | [Game API](../../docs/game-api.md), [map SDK](../../docs/map.md), [map editor](../../docs/map-editor.md) |
 | Demo documents or worker integration | [Demos](../../docs/demos.md), [performance](../../docs/performance.md) |
 | Static first-frame poster (loading placeholder) for a website embed | [Scene posters](../../docs/scene-posters.md) |
+| Several scenes sharing one character (libraries and overlays), or building the controller ahead of mount | [Scene overlays](../../docs/scene-overlays.md) |
 
 For 2D document edits, use `DocumentStore.transact` or `posecraft edit`. Transactions carry `expectedRevision`; a conflict requires rereading the document. Studio and agents share validation and commands. Select declared character inputs rather than inventing fields. Keep asset provenance and licenses with source artwork.
 

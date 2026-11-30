@@ -1,0 +1,83 @@
+// Split full scene documents into shared libraries and per-scene overlays (Node, Studio and tools).
+// The runtime only needs resolveScene; this module is never part of a website bundle.
+import {OVERLAY_FORMAT,createLibrary,resolveScene} from './scene-compose.js';
+
+const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const INHERIT=Object.freeze({$inherit:true});
+
+// Smallest RFC 7386 patch from base to value; the caller verifies that it reproduces the exact JSON.
+function patchFrom(base,value){
+  if(!plain(base)||!plain(value))return value;
+  const patch={};
+  for(const key of Object.keys(base))if(!Object.hasOwn(value,key))patch[key]=null;
+  for(const [key,item] of Object.entries(value))if(!same(base[key],item))patch[key]=patchFrom(base[key],item);
+  return patch;
+}
+const merge=(base,patch)=>{if(!plain(patch))return patch;const out=plain(base)?{...base}:{};for(const [k,v] of Object.entries(patch)){if(v===null)delete out[k];else out[k]=merge(out[k],v);}return out;};
+
+function itemEntries(items,baseItems){
+  const byId=new Map((baseItems||[]).map(item=>[item.id,item]));
+  return items.map(item=>{
+    const base=byId.get(item.id);
+    if(!base)return item;
+    if(same(base,item))return item.id;
+    const patch=patchFrom(base,item);
+    // Patching appends keys the library item lacks, so fall back to the whole item when order would change.
+    return same(merge(base,patch),item)?{$inherit:item.id,...patch}:item;
+  });
+}
+
+/** Describe `pack` against a library pack: inherit equal fields and map entries, reference equal joints and parts. */
+export function derivePack(pack,base,{library,pack:packId}){
+  if(same(pack,base))return {$library:library,$pack:packId};
+  const out={$library:library,$pack:packId};
+  for(const [key,value] of Object.entries(pack)){
+    if(Object.hasOwn(base,key)&&same(base[key],value))out[key]=INHERIT;
+    else if((key==='joints'||key==='parts')&&Array.isArray(value))out[key]=itemEntries(value,base[key]);
+    else if(plain(value)&&plain(base[key]))out[key]=Object.fromEntries(Object.entries(value).map(([k,v])=>[k,Object.hasOwn(base[key],k)&&same(base[key][k],v)&&JSON.stringify(v).length>16?INHERIT:v]));
+    else out[key]=value;
+  }
+  return out;
+}
+
+/** Split scenes that share packs.
+ * `plan.character`: {id, pack, base}: the pack id the scenes share and the scene whose version is the library's base.
+ *   The library keeps the base pack's metadata, spatial, joints and parts, plus the states and clips that every
+ *   scene using the pack has identically. Each scene keeps its own clips, inputs, initial state and differences.
+ * `plan.props` (optional): {id, packs, base}: packs taken whole from the base scene. A scene references this
+ *   library only when it has every listed pack that is identical in the base; it derives the others from it. */
+export function splitScenes(scenes,plan){
+  const names=Object.keys(scenes),{character,props}=plan;
+  const users=names.filter(name=>scenes[name].packs?.[character.pack]);
+  const basePack=scenes[character.base]?.packs?.[character.pack];
+  if(!basePack)throw new Error(`Base scene ${character.base} has no pack ${character.pack}.`);
+  const shared=field=>Object.fromEntries(Object.entries(basePack[field]||{}).filter(([key,value])=>users.every(name=>same(scenes[name].packs[character.pack][field]?.[key],value))));
+  const characterPack={};
+  for(const key of Object.keys(basePack)){
+    if(key==='clips'||key==='states'){const kept=shared(key);if(Object.keys(kept).length)characterPack[key]=kept;}
+    else if(!['inputs','initial'].includes(key))characterPack[key]=basePack[key];
+  }
+  const libraries=[createLibrary(character.id,{[character.pack]:characterPack})];
+  let propLibrary=null;
+  if(props){
+    const base=scenes[props.base];
+    propLibrary=createLibrary(props.id,Object.fromEntries(props.packs.map(id=>{if(!base.packs[id])throw new Error(`Base scene ${props.base} has no pack ${id}.`);return [id,base.packs[id]];})));
+    libraries.push(propLibrary);
+  }
+  const overlays={};
+  for(const name of names){
+    const scene=scenes[name],refs={},packs={};
+    const useProps=propLibrary&&props.packs.every(id=>scene.packs[id])&&props.packs.some(id=>same(scene.packs[id],propLibrary.packs[id]));
+    for(const [id,pack] of Object.entries(scene.packs)){
+      if(id===character.pack){packs[id]=derivePack(pack,characterPack,{library:character.id,pack:id});refs[character.id]=libraries[0].hash;}
+      else if(useProps&&props.packs.includes(id)){packs[id]=derivePack(pack,propLibrary.packs[id],{library:props.id,pack:id});refs[props.id]=propLibrary.hash;}
+      else packs[id]=pack;
+    }
+    const overlay={format:OVERLAY_FORMAT,version:1,libraries:refs,scene:Object.fromEntries(Object.entries(scene).map(([key,value])=>[key,key==='packs'?packs:value]))};
+    const resolved=resolveScene(overlay,libraries);
+    if(JSON.stringify(resolved)!==JSON.stringify(scene))throw new Error(`Overlay for ${name} does not reproduce the scene exactly.`);
+    overlays[name]=overlay;
+  }
+  return {libraries,overlays};
+}

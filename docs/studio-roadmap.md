@@ -86,6 +86,8 @@ This is the first procedural-effects authoring slice. Folders do not transform c
 
 The Studio library and older demos now use the refreshed Ona/Dummy depth packs, including Ona's opaque hair and separately editable forearms/wrists. Whole-scene preview and position-key controls support coordinated multi-actor studies. The ship-in-a-bottle, loveseat staircase and gym examples use serialized editable scene data with measured contacts and repetition counts. Their motion is authored into clips. A shared Contacts & grips inspector now adds saved two-bone constraints to scene points and actor joints, with clip windows, repeating intervals, bend direction, strength and reach diagnostics. The worker and Director evaluate the same constraints. Automatic full-body balance, attachment parenting and rebaking remain roadmap work.
 
+Website scenes that share a character can now ship as [scene overlays](scene-overlays.md): one content-hashed character library, an optional prop library and per-scene overlays that resolve byte-identically to the full scenes. Studio opens and saves the resolved, expanded scenes. Editing the shared library in Studio and saving the change back to every overlay is a later feature; until then the exporter regenerates the libraries from the full scenes.
+
 The gym and staircase now include action review, slow playback, looping and frame stepping. Stair gait tests cover shoe/riser clearance and weight transfer; gym checks cover planted stance, varied repetition timing, hand contacts and bench transitions. These checks supplement visual review rather than defining animation quality by themselves.
 
 ## Live scene authoring and website export

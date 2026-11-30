@@ -63,7 +63,7 @@ poster.variants;  // {light, dark}: static per-theme renders
 - `mergeScenePosterThemes(lightSvg,darkSvg,options)` merges two `renderSVG` outputs.
 - `canonicalPosterSVG` and `resolvePosterTheme` normalize a mounted runtime's SVG and a poster to the same form for comparison.
 
-The functions accept any complete, valid scene document. A scene assembled from shared character and room data can be resolved first and passed in unchanged, for example `exportScenePoster(resolveScene(overlay,{character,room}))`.
+The functions accept any complete, valid scene document. A [scene overlay](scene-overlays.md) is resolved first and passed in unchanged: `exportScenePoster(resolveScene(overlay,[character,desk]))` produces the same bytes as the poster of the full scene.
 
 ## CLI and Studio
 

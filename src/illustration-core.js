@@ -21,7 +21,7 @@ export class IllustrationController {
     // Simulation steps per second. 120 is the default; a host on a faster display can pass up to 240 so every frame advances.
     if(!Number.isInteger(stepRate)||stepRate<30||stepRate>240)throw new Error('stepRate must be an integer from 30 to 240.');
     if(stepRate!==120&&document.fluid)throw new Error('Bottle fluid runs at 120 steps per second.');
-    this.stepSize=1/stepRate;
+    this.stepSize=1/stepRate;this.source=document;
     this.document=structuredClone(assertDocument(document));
     if(this.document.actors.some(a=>(a.behavior?.mode||'animated')!=='animated'))throw new Error('This scene requires the physics runtime.');
     for(const [needed,provider,name] of [[kernelNeeded(document),kernel.kernelFactory,'behavior kernel'],[document.actorBehaviors?.length&&document.presentation!=='sequence',actorBehaviorFactory,'actor behaviors'],[document.motionLayers?.length,motionLayerSolver,'motion layers'],[document.objectGames?.length,gameFactory,'prop games'],[document.objects?.length,objectFactory,'scene objects'],[document.fluid,fluidFactory,'bottle fluid'],[document.ensemble,ensembleFactory,'ensemble'],[document.contacts?.length,contactSolver,'contacts'],[document.behaviorGraph&&document.presentation!=='sequence',behaviorFactory,'behaviors'],[document.interactions?.length,pointerFactory,'pointer interactions']])if(needed&&!provider)throw new Error(`Missing illustration provider: ${name}.`);
@@ -113,12 +113,15 @@ export class IllustrationController {
     }finally{this.log=log;this.replaying=false;this.reducedMotion=reduced;this.playing=playing;this.animationPlaying=animating;pool.replayedTicks=replayedTicks;}
     return this.frame();
   }
-  dispose(){this.hostTransitions.clear();this.pause();this.listeners.clear();this.checkpoints.clear();}
+  dispose(){this.source=null;this.hostTransitions.clear();this.pause();this.listeners.clear();this.checkpoints.clear();}
 }
 
-export function mountIllustrationWithRenderer(element,document,renderMount,{host=element,hostMotion=true,reducedMotion='system',onEvent,onError,label,autoplay=true,scroll=document.scroll,mountPointers,mountBottleControls,...providers}={}){
+// options.controller: a controller built from this document object with the same providers and stepRate, not yet
+// mounted or disposed (`source` is cleared by both). The player owns it and disposes it.
+const adopt=(c,document,{stepRate,checkpoints,mountRenderer,...p})=>{if(c.source!==document||stepRate&&c.stepSize!==1/stepRate||Object.keys(p).some(k=>p[k]!==c.providers[k]))throw Error('options.controller: use a new controller of this document, providers and stepRate.');c.source=null;return c;};
+export function mountIllustrationWithRenderer(element,document,renderMount,{host=element,hostMotion=true,reducedMotion='system',onEvent,onError,label,autoplay=true,scroll=document.scroll,mountPointers,mountBottleControls,controller:prebuilt,...providers}={}){
   if(scroll){const {source,...config}=scroll;assertScrollConfig(document,config);if(source!==undefined&&source!==globalThis&&!(source instanceof HTMLElement))throw Error('Scroll source must be a window or scrollable element.');}
-  const media=matchMedia('(prefers-reduced-motion: reduce)'),controller=new IllustrationController(document,{...providers,reducedMotion:reducedMotion==='system'?media.matches:!!reducedMotion}),renderer=renderMount(element,controller.document,controller.frame(),{label,validated:true});
+  const media=matchMedia('(prefers-reduced-motion: reduce)'),reduced=reducedMotion==='system'?media.matches:!!reducedMotion,controller=prebuilt?adopt(prebuilt,document,providers):new IllustrationController(document,{...providers,reducedMotion:reduced});controller.reducedMotion=reduced;const renderer=renderMount(element,controller.document,controller.frame(),{label,validated:true});
   const unsubscribe=onEvent?controller.subscribe(onEvent):()=>{};let disposed=false,raf=0,last=null,visible=true,scrollBinding;
   const resetClock=()=>{last=null;controller.rebaseline();};
   function schedule(){if(!disposed&&!raf&&visible&&!globalThis.document.hidden&&controller.playing&&!controller.reducedMotion)raf=requestAnimationFrame(tick);}

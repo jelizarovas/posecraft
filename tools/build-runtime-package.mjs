@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const packageRoot=path.join(root,'packages/runtime');
 export async function buildRuntimePackage(){
   const dist=path.join(packageRoot,'dist');
-  const entries=['index','react','animation','features','canvas','objects','prop-games','fluid','kernel','locomotion','state','sprite-puppet'];
+  const entries=['index','react','animation','features','canvas','objects','prop-games','fluid','kernel','locomotion','state','sprite-puppet','compose'];
   // Keep opt-in provider classes out of index.js's shared schema-validation chunks so sites
   // that do not import @posecraft/runtime/{objects,prop-games} pay nothing for them.
   const splitSources=new Set(['src/scene-objects.js','src/prop-games.js'].map(file=>path.resolve(root,file)));
