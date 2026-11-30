@@ -251,3 +251,17 @@ function mapAudioTypes(view: MapAudioMountView, map: ReturnType<typeof generateM
   void soundForMapEvent(event);
 }
 void mapAudioTypes;
+
+import {validateSpritePuppet,spriteAtlasDimensions,spriteTileRect} from 'posecraft/sprite-puppet';
+import {mountSpritePuppet,spriteAtlasCacheStats,createSpritePuppetEmbed,type SpritePuppetPlayer} from 'posecraft/sprite-puppet-browser';
+function spritePuppetTypes(host: HTMLElement){
+  const doc = validateSpritePuppet(incoming);
+  const dims = spriteAtlasDimensions(doc.atlas);
+  const rect = spriteTileRect(doc.atlas, 0);
+  const mounted: SpritePuppetPlayer = mountSpritePuppet(host, doc, {autoplay: false, reducedMotion: 'system', label: 'Puppet'});
+  mounted.play(); mounted.pause(); mounted.seek(1.2); mounted.setOverrides({mouth: 2}, 'head'); mounted.dispose();
+  const stats = spriteAtlasCacheStats();
+  const embed = createSpritePuppetEmbed(doc, {puppetURL: '/puppets/porch-zombie.web.puppet.json'});
+  void [dims.decodedBytes, rect[0], stats.decodedBytes, embed.code];
+}
+void spritePuppetTypes;

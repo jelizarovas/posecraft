@@ -1,10 +1,10 @@
-import {compileSpritePuppet,drawSpritePuppet,sampleSpritePuppet} from '../src/sprite-puppet.js';
+import {compileSpritePuppet,drawSpritePuppet,sampleSpritePuppet,spriteAtlasDimensions} from '../src/sprite-puppet.js';
 
 export async function spritePlayer(canvas,document,onTime){
   const rig=compileSpritePuppet(document),atlas=new Image();
   atlas.src=document.atlas.src;await atlas.decode();
-  const {tile,columns,images}=document.atlas;
-  if(atlas.width!==tile*columns||atlas.height!==(document.atlas.height??tile*Math.ceil(images.length/columns)))throw Error('Atlas dimensions do not match its cells.');
+  const {tile}=document.atlas,{width,height}=spriteAtlasDimensions(document.atlas);
+  if(atlas.width!==width||atlas.height!==height)throw Error('Atlas dimensions do not match its cells.');
   const ctx=canvas.getContext('2d');
   let overrides={},focus=null,skeleton='',guide=null;
   let collider=null,sphereIndex=0;

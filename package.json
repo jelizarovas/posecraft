@@ -54,6 +54,10 @@
       "types": "./src/sprite-puppet.d.ts",
       "default": "./src/sprite-puppet.js"
     },
+    "./sprite-puppet-browser": {
+      "types": "./src/sprite-puppet-browser.d.ts",
+      "default": "./src/sprite-puppet-browser.js"
+    },
     "./performance": {
       "types": "./src/performance.d.ts",
       "default": "./src/performance.js"
