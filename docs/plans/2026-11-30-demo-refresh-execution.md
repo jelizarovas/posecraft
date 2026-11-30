@@ -51,10 +51,11 @@ Art: review full movements at embed size and quarter speed with contact sheets. 
 
 ## Progress and deferred review follow-ups
 
-Merged: C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) in revision after two reviews.
+Merged: C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) merged after three reviews; the orchestrator fixed the last review's findings (contact `from` in saves, control bytes in game-state.js, frozen-clock sensors, restore start latch, cooldown validation) and changed overlapping reservations to fail with `role-held`.
 
 Follow-ups for the final wave:
 - Package consumer isolation check should also walk `dynamicImports`; add per-entry incremental gzip limits (C1 review).
 - Recast: wrist-attachment test should include `leftHand.rotation` and blends into rotated/retracting targets (excited→angry, excited→scared); remove dead `leftHand.*` tracks on raised-hand clips (`examples/wwzard-cast.js`).
 - Behavioral tests: remaining direct reads outside adapters (`campfire-browser.mjs` reads `doc.ensemble.*` in downloads, `game-demo-browser.mjs` reads `controller.frame()`, schema rejection test mutates `createCampfire().ensemble`) — move into adapters during the campfire/shop migrations.
+- Kernel: remove the now-unused `meta` on queue items (src/graph-extensions.js); test `neq` against an actor without a graph, that `unbound-role` failures name the actor, and that SVG website exports omit canvas.js.
 - Art decision pending with the user: quiet Wwwzard emotions (sad/sleepy/relieved/scared/hurt) read mainly through hat and timing.

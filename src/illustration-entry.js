@@ -3,6 +3,9 @@ import {mountIllustration} from './illustration.js';
 /** Load only the optional feature modules used by this scene. */
 export async function illustrationProviders(document){
   const providers={};
+  if(document.requiredFeatures?.some(f=>f.startsWith('graph-')))providers.kernelFactory=(await import('./behavior-kernel.js')).BehaviorKernel;
+  if(document.gaze?.length)providers.gazeFactory=(await import('./gaze.js')).GazeRuntime;
+  if(document.locomotion?.length)providers.locomotionFactory=(await import('./locomotion.js')).LocomotionRuntime;
   if(document.actorBehaviors?.length)providers.actorBehaviorFactory=(await import('./actor-behaviors.js')).ActorBehaviorRuntime;
   if(document.motionLayers?.length)providers.motionLayerSolver=(await import('./motion-layers.js')).applyMotionLayers;
   if(document.objects?.length)providers.objectFactory=(await import('./scene-objects.js')).SceneObjects;

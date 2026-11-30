@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import {liteKernelChecks} from './lite-kernel-checks.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
@@ -6,7 +7,7 @@ import {build} from 'vite';
 export const projectRoot=fileURLToPath(new URL('../',import.meta.url));
 /** Build stable entry names and record the actual module graph, including workers. */
 export async function buildRuntimeFiles({entries,outDir,plugins=[]}){
-  const result=await build({configFile:false,root:projectRoot,base:'./',logLevel:'error',plugins,build:{write:false,emptyOutDir:false,minify:true,target:'es2022',modulePreload:false,rollupOptions:{input:entries,preserveEntrySignatures:'strict',output:{entryFileNames:'[name].js',chunkFileNames:'chunks/[name]-[hash].js',assetFileNames:'assets/[name]-[hash][extname]'}}}});
+  const result=await build({configFile:false,root:projectRoot,base:'./',logLevel:'error',plugins:[liteKernelChecks(projectRoot),...plugins],build:{write:false,emptyOutDir:false,minify:true,target:'es2022',modulePreload:false,rollupOptions:{input:entries,preserveEntrySignatures:'strict',output:{entryFileNames:'[name].js',chunkFileNames:'chunks/[name]-[hash].js',assetFileNames:'assets/[name]-[hash][extname]'}}}});
   const output=(Array.isArray(result)?result:[result]).flatMap(result=>result.output),files=[];
   await fs.mkdir(outDir,{recursive:true});const root=path.resolve(outDir);
   for(const file of output){const destination=path.resolve(root,file.fileName);if(!destination.startsWith(root+path.sep))throw new Error('Compiler produced an unsafe output path.');await fs.mkdir(path.dirname(destination),{recursive:true});const content=file.type==='chunk'?file.code:file.source;await fs.writeFile(destination,content);files.push({file:file.fileName,bytes:Buffer.byteLength(content),imports:file.imports||[],dynamicImports:file.dynamicImports||[],modules:file.type==='chunk'?Object.keys(file.modules).map(id=>id.replaceAll('\\','/').replace(projectRoot.replaceAll('\\','/'),'')):[]});}

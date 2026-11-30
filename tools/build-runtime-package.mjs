@@ -2,18 +2,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
+import {liteKernelChecks} from './lite-kernel-checks.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const packageRoot=path.join(root,'packages/runtime');
 export async function buildRuntimePackage(){
   const dist=path.join(packageRoot,'dist');
-  const entries=['index','react','animation','features','canvas','objects','prop-games','fluid'];
+  const entries=['index','react','animation','features','canvas','objects','prop-games','fluid','kernel','locomotion','state'];
   // Keep opt-in provider classes out of index.js's shared schema-validation chunks so sites
   // that do not import @posecraft/runtime/{objects,prop-games} pay nothing for them.
   const splitSources=new Set(['src/scene-objects.js','src/prop-games.js'].map(file=>path.resolve(root,file)));
   const providerImporters=new Set(['src/objects.js','src/prop-games.js'].map(file=>path.resolve(packageRoot,file)));
   const animationCoreFiles=new Set(['index','rotation-interpolation'].map(name=>path.resolve(root,`src/${name}.js`)));
-  const sharedCoreFiles=new Set(['skinned-mesh','hair-shell','scene-depth','joint-matrix','spatial','scene-graph','scene-objects','scene-attachments','contacts','action-variations','pose-bindings','behaviors','actor-behaviors','motion-layers'].map(name=>path.resolve(root,`src/${name}.js`)));
+  const sharedCoreFiles=new Set(['skinned-mesh','hair-shell','scene-depth','joint-matrix','spatial','scene-graph','scene-objects','scene-attachments','contacts','action-variations','pose-bindings','behaviors','actor-behaviors','motion-layers','kernel-refs','kernel-checks-lite'].map(name=>path.resolve(root,`src/${name}.js`)));
   const providerSuffix='?runtime-provider';
   const splitProviders={
     name:'posecraft-split-provider-modules',
@@ -29,7 +30,7 @@ export async function buildRuntimePackage(){
       return id.endsWith(providerSuffix)?fs.readFile(id.slice(0,-providerSuffix.length),'utf8'):null;
     },
   };
-  const result=await build({configFile:false,root,logLevel:'error',plugins:[splitProviders],build:{
+  const result=await build({configFile:false,root,logLevel:'error',plugins:[liteKernelChecks(root),splitProviders],build:{
     outDir:dist,emptyOutDir:true,copyPublicDir:false,target:'es2022',minify:true,
     lib:{entry:Object.fromEntries(entries.map(name=>[name,path.join(packageRoot,`src/${name}.js`)])),formats:['es']},
     // moduleSideEffects:false relies on the runtime sources having no side-effect-only imports or top-level registrations.

@@ -10,6 +10,7 @@ import {createElement} from 'react';
 import {renderToString} from 'react-dom/server';
 import {buildRuntimePackage} from '../../../tools/build-runtime-package.mjs';
 import {createWwzardIllustration} from '../../../examples/wwzard-illustration.js';
+import {walkScene,gazeScene} from '../../../test/helpers/kernel-scenes.js';
 import {createDemo} from '../../../examples/showcase.js';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
@@ -25,7 +26,8 @@ const archive=path.join(release,packed.filename);
 assert.equal(packed.name,'@posecraft/runtime');
 assert(packed.size<160*1024,`Package archive exceeds 160 KiB: ${packed.size}`);
 assert(!packed.files.some(({path:p})=>/^(src|examples|public|studio|tools)\//.test(p)));
-assert(!packed.files.some(({path:p})=>/(?:physics|3d|map|three|planck).*\.js$/.test(p)));
+// Chunk content hashes are random letters; judge module names only.
+assert(!packed.files.some(({path:p})=>/(?:physics|3d|map|three|planck).*\.js$/.test(p.replace(/-[\w-]{8}\.js$/,'.js'))));
 await fs.writeFile(path.join(consumer,'package.json'),JSON.stringify({name:'posecraft-isolated-consumer',private:true,type:'module'}));
 runNpm(['install','--offline','--ignore-scripts','--no-audit','--no-fund','--package-lock=false',archive],consumer);
 const installed=path.join(consumer,'node_modules/@posecraft/runtime');
@@ -40,6 +42,27 @@ const canvasAdapter=await import(pathToFileURL(path.join(installed,'dist/canvas.
 const objectsAdapter=await import(pathToFileURL(path.join(installed,'dist/objects.js')));
 const propGamesAdapter=await import(pathToFileURL(path.join(installed,'dist/prop-games.js')));
 const fluidAdapter=await import(pathToFileURL(path.join(installed,'dist/fluid.js')));
+const kernelAdapter=await import(pathToFileURL(path.join(installed,'dist/kernel.js')));
+const locomotionAdapter=await import(pathToFileURL(path.join(installed,'dist/locomotion.js')));
+const stateAdapter=await import(pathToFileURL(path.join(installed,'dist/state.js')));
+
+// Graph kernel, locomotion and semantic-save entries: frozen providers, full validation, mount, walk and save.
+for(const [features,keys] of [[kernelAdapter.kernelFeatures,['kernelFactory','gazeFactory']],[locomotionAdapter.locomotionFeatures,['locomotionFactory']],[stateAdapter.stateFeatures,['gameState']]]){assert.equal(Object.isFrozen(features),true);assert.deepEqual(Object.keys(features).sort(),keys.sort());}
+{
+  const walk=walkScene(),gaze=gazeScene(),kernel={...kernelAdapter.kernelFeatures,...locomotionAdapter.locomotionFeatures,...stateAdapter.stateFeatures};
+  assert.equal(runtime.supportsIllustration(walk),false);assert.equal(runtime.supportsIllustration(walk,kernelAdapter.kernelFeatures),false);assert.equal(runtime.supportsIllustration(walk,kernel),true);
+  assert.throws(()=>runtime.createIllustrationController(walk),/Missing illustration provider: behavior kernel/);
+  assert.throws(()=>runtime.createIllustrationController(walk,kernelAdapter.kernelFeatures),/Missing illustration provider: locomotion/);
+  const c=runtime.createIllustrationController(walk,kernel),events=[];c.subscribe(e=>events.push(e.type+':'+(e.id||'')));c.dispatch('walk-a');for(let i=0;i<30;i++)c.step(1/10);
+  assert(events.includes('actor.arrived:cross'),events.join());const saved=JSON.parse(JSON.stringify(c.snapshot())),copy=runtime.createIllustrationController(walk,kernel);copy.restore(saved);
+  assert.deepEqual(copy.kernel.locomotion.state.offsets,c.kernel.locomotion.state.offsets);c.dispose();copy.dispose();
+  const bare=runtime.createIllustrationController(gaze,kernelAdapter.kernelFeatures);assert.throws(()=>bare.snapshot(),/Missing illustration provider: state \(@posecraft\/runtime\/state\)\./);bare.dispose();
+  // The root entry's lite checks only require declared capabilities; the kernel entry validates contents.
+  const invalid=structuredClone(gaze);invalid.behaviorGraph.handlers[0].actions[0].duration=1000;
+  assert.equal(runtime.validateDocument(invalid).valid,true);assert.throws(()=>kernelAdapter.assertKernelDocument(invalid),/Invalid lookAt action/);
+  assert.throws(()=>runtime.createIllustrationController(invalid,kernelAdapter.kernelFeatures),/Invalid lookAt action/);
+  assert.deepEqual(stateAdapter.validateGameState(walk,saved).kernel.locomotion.offsets,saved.kernel.locomotion.offsets);
+}
 
 assert.equal(typeof animation.AnimationController,'function');
 assert.equal(typeof canvasAdapter.mountCanvas,'function');
@@ -125,11 +148,20 @@ import {mountRenderer as mountCanvasRenderer,evaluateDrawing} from '@posecraft/r
 import {objectFeatures,SceneObjects,objectGrip,type SceneObject,type ObjectCommand} from '@posecraft/runtime/objects';
 import {propGameFeatures,PropGameRuntime,predictIntercept,type PropGame} from '@posecraft/runtime/prop-games';
 import {fluidFeatures,BottleFluid,mountBottleControls,waterSurface,type FluidCommand} from '@posecraft/runtime/fluid';
+import {kernelFeatures,assertKernelDocument,validateKernelDocument,BehaviorKernel,GazeRuntime,type GazeRig,type GazeState,type KernelEvent,type ContactActivation,type KernelTarget,type KernelAction} from '@posecraft/runtime/kernel';
+import {locomotionFeatures,LocomotionRuntime,type LocomotionProfile,type LocomotionState} from '@posecraft/runtime/locomotion';
+import {stateFeatures,captureGameState,restoreGameState,type GameSceneSnapshot} from '@posecraft/runtime/state';
 const scene:SceneDocument=assertDocument(JSON.parse('{}'));
 supportsIllustration(scene,{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures});
 const player=mountIllustration(document.createElement('div'),scene,{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures,reducedMotion:'system',mountRenderer:mountCanvasRenderer,onEvent:event=>console.log(event.type)});
 player.dispatch('open-laptop');player.setVariable('mood',2);player.objectCommand({type:'release',object:'gift',vx:20,vy:-40});player.fluidInput({type:'wind',value:.5});player.dispose();
 const frame:Frame=createIllustrationController(scene,{...objectFeatures,...propGameFeatures,...fluidFeatures}).frame();renderSVG(scene,frame);evaluateDrawing(scene,frame);
+const kernelScene=assertKernelDocument(scene);const kernelController=createIllustrationController(kernelScene,{...kernelFeatures,...locomotionFeatures,...stateFeatures});
+kernelController.dispatch('speech.continued',{id:'greeting'});const speech:Frame['speech']=kernelController.frame().speech;const saved:GameSceneSnapshot=kernelController.snapshot();kernelController.restore(saved);
+const kernelPlayer=mountIllustration(document.createElement('div'),kernelScene,{...kernelFeatures,...locomotionFeatures});kernelPlayer.dispatch('speech.continued',{id:'greeting'});kernelPlayer.dispose();
+const rig:GazeRig={actor:'a',joint:'head',maxAngle:30};const profile:LocomotionProfile={actor:'a',mode:'planar',speed:100};const target:KernelTarget={type:'anchor',name:'stage'};const look:KernelAction={type:'lookAt',actor:'$role.leader',target};
+const kernelTypes:[GazeState|null,KernelEvent|null,ContactActivation|null,LocomotionState|null]=[null,null,null,null];validateKernelDocument(kernelScene,()=>{});
+void [speech,rig,profile,look,kernelTypes,BehaviorKernel,GazeRuntime,LocomotionRuntime,captureGameState,restoreGameState];
 const transition:ActivityRecipe['transition']={duration:.25,interrupt:true,match:{actor:'screen',channel:'hinge.bend'}};
 const reactHandle:PosecraftIllustrationHandle|null=null;
 const reactFeatures:import('@posecraft/runtime/react').PosecraftIllustrationProps={scene,features:{...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures,mountRenderer:mountCanvasRenderer}};
@@ -145,18 +177,22 @@ await fs.writeFile(path.join(consumer,'scene.json'),JSON.stringify(scene));
 await fs.writeFile(path.join(consumer,'handoff.json'),JSON.stringify(handoffScene));
 await fs.writeFile(path.join(consumer,'catch.json'),JSON.stringify(catchScene));
 await fs.writeFile(path.join(consumer,'bottle.json'),JSON.stringify(bottleScene));
-await fs.writeFile(path.join(consumer,'index.html'),`<!doctype html><html><head><style>body{margin:0}.stage{width:340px;height:340px}svg{width:100%;height:100%}</style></head><body><div id="host" class="stage"></div><div id="second" class="stage"></div><div id="handoff" class="stage"></div><div id="catch" class="stage"></div><div id="bottle" class="stage"></div><script type="module">
+await fs.writeFile(path.join(consumer,'walk.json'),JSON.stringify(walkScene()));
+await fs.writeFile(path.join(consumer,'index.html'),`<!doctype html><html><head><style>body{margin:0}.stage{width:340px;height:340px}svg{width:100%;height:100%}</style></head><body><div id="host" class="stage"></div><div id="second" class="stage"></div><div id="handoff" class="stage"></div><div id="catch" class="stage"></div><div id="bottle" class="stage"></div><div id="walk" class="stage"></div><script type="module">
 import {mountIllustration} from './node_modules/@posecraft/runtime/dist/index.js';
 import {illustrationFeatures} from './node_modules/@posecraft/runtime/dist/features.js';
 import {objectFeatures} from './node_modules/@posecraft/runtime/dist/objects.js';
 import {propGameFeatures} from './node_modules/@posecraft/runtime/dist/prop-games.js';
 import {fluidFeatures} from './node_modules/@posecraft/runtime/dist/fluid.js';
-const [scene,handoff,catchScene,bottle]=await Promise.all(['./scene.json','./handoff.json','./catch.json','./bottle.json'].map(url=>fetch(url).then(r=>r.json())));
+import {kernelFeatures,assertKernelDocument} from './node_modules/@posecraft/runtime/dist/kernel.js';
+import {locomotionFeatures} from './node_modules/@posecraft/runtime/dist/locomotion.js';
+const [scene,handoff,catchScene,bottle,walk]=await Promise.all(['./scene.json','./handoff.json','./catch.json','./bottle.json','./walk.json'].map(url=>fetch(url).then(r=>r.json())));
 window.player=mountIllustration(document.querySelector('#host'),scene,{reducedMotion:false});
 window.second=mountIllustration(document.querySelector('#second'),scene,{reducedMotion:true});
 window.handoff=mountIllustration(document.querySelector('#handoff'),handoff,{...illustrationFeatures,...objectFeatures,reducedMotion:false,autoplay:false});
 window.catchPlayer=mountIllustration(document.querySelector('#catch'),catchScene,{...propGameFeatures,reducedMotion:false,autoplay:false});
 window.bottle=mountIllustration(document.querySelector('#bottle'),bottle,{...fluidFeatures,reducedMotion:false,autoplay:false});
+window.walker=mountIllustration(document.querySelector('#walk'),assertKernelDocument(walk),{...kernelFeatures,...locomotionFeatures,reducedMotion:false,autoplay:false});
 window.ready=true;
 </script></body></html>`);
 const server=http.createServer(async(req,res)=>{
@@ -171,7 +207,7 @@ try{
   const page=await browser.newPage({viewport:{width:800,height:850}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.ready);
-  for(const id of ['#host','#second','#handoff','#catch','#bottle'])assert.equal(await page.locator(`${id} svg`).count(),1,id);
+  for(const id of ['#host','#second','#handoff','#catch','#bottle','#walk'])assert.equal(await page.locator(`${id} svg`).count(),1,id);
   const result=await page.evaluate(async()=>{
     const next=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     player.dispatch('close-laptop');const closing=player.controller.frame().behavior.state;
@@ -209,11 +245,12 @@ try{
     const bottleSloshed=bottleFrame.fluid.slosh>0&&bottleFrame.fluid.waterPath.length>0;
     bottle.disableMotion();
 
-    player.dispose();second.dispose();handoff.dispose();catchPlayer.dispose();bottle.dispose();await next();
+    const walkEvents=[];walker.controller.subscribe(e=>walkEvents.push(e.type));walker.dispatch('walk-a');walker.play();for(let i=0;i<40;i++)walker.controller.step(.1);walker.pause();const walkerArrived=walkEvents.includes('actor.arrived')&&walker.controller.kernel.locomotion.position('a').x===400;
+    player.dispose();second.dispose();handoff.dispose();catchPlayer.dispose();bottle.dispose();walker.dispose();await next();
     const bottleControlsCleaned=bottleHost.style.touchAction==='';
-    return {closing,opening,stayedPaused,reducedStill,reducedResponds,resumed,offscreenPaused,offscreenResumed,handoffMoved,catchThrew,bottleControlsMounted,bottleSloshed,bottleControlsCleaned,remaining:document.querySelectorAll('svg,canvas').length};
+    return {closing,opening,stayedPaused,reducedStill,reducedResponds,resumed,offscreenPaused,offscreenResumed,handoffMoved,catchThrew,bottleControlsMounted,bottleSloshed,bottleControlsCleaned,walkerArrived,remaining:document.querySelectorAll('svg,canvas').length};
   });
-  assert.deepEqual(result,{closing:'closingLaptop',opening:'openingLaptop',stayedPaused:true,reducedStill:true,reducedResponds:true,resumed:true,offscreenPaused:true,offscreenResumed:true,handoffMoved:true,catchThrew:true,bottleControlsMounted:true,bottleSloshed:true,bottleControlsCleaned:true,remaining:0});
+  assert.deepEqual(result,{closing:'closingLaptop',opening:'openingLaptop',stayedPaused:true,reducedStill:true,reducedResponds:true,resumed:true,offscreenPaused:true,offscreenResumed:true,handoffMoved:true,catchThrew:true,bottleControlsMounted:true,bottleSloshed:true,bottleControlsCleaned:true,walkerArrived:true,remaining:0});
   assert.deepEqual(errors,[]);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 
@@ -230,10 +267,11 @@ function select(file,target=new Set()){
   return target;
 }
 const selected=select('index.js');
-for(const forbiddenEntry of ['canvas.js','objects.js','prop-games.js','fluid.js'])assert(!selected.has(forbiddenEntry),`Root runtime entry must not pull in ${forbiddenEntry}`);
+for(const forbiddenEntry of ['canvas.js','objects.js','prop-games.js','fluid.js','kernel.js','locomotion.js','state.js'])assert(!selected.has(forbiddenEntry),`Root runtime entry must not pull in ${forbiddenEntry}`);
 for(const file of selected){
   const mods=fileByName.get(file).modules||[];
   assert(!/(?:objects|prop-games|fluid|planck|navigation)/.test(file),`Root runtime entry must not import chunk ${file}`);
+  assert(!mods.some(m=>/src\/(?:behavior-kernel|graph-extensions|gaze|locomotion|kernel-validation|kernel-targets|kernel-checks|scene-targets|game-state)\.js/.test(m)),`Root runtime entry must not bundle kernel, locomotion or save modules in ${file}`);
   assert(!mods.some(m=>/planck|bottle-fluid|bottle-browser|liquid-waves|device-motion|navigation|\?runtime-provider|packages\/runtime\/src\/(?:objects|prop-games|fluid|canvas)\.js/.test(m)),`Root runtime entry must not bundle optional provider module in ${file}: ${mods.join(', ')}`);
   const code=fileBuffers.get(file).toString('utf8');
   for(const marker of ['Incompatible object checkpoint.','Incompatible prop game checkpoint.','Missing bottle fluid configuration.','planck'])assert(!code.includes(marker),`Root runtime chunk ${file} unexpectedly contains ${marker}`);
@@ -244,7 +282,7 @@ const runtimeGzip=sumGzip(selected),runtimeWithFeaturesGzip=sumGzip(withFeatures
 const sceneGzip=gzipSync(JSON.stringify(scene)).length;
 assert(runtimeWithFeaturesGzip+sceneGzip<=100*1024,`Wwwzard website transfer (including features) exceeds 100 KiB: ${runtimeWithFeaturesGzip+sceneGzip}`);
 
-const entryNames=['index.js','features.js','canvas.js','objects.js','prop-games.js','fluid.js','react.js','animation.js'];
+const entryNames=['index.js','features.js','canvas.js','objects.js','prop-games.js','fluid.js','kernel.js','locomotion.js','state.js','react.js','animation.js'];
 const entriesGzip=Object.fromEntries(entryNames.map(entry=>{
   const transitive=select(entry);
   const incremental=new Set([...transitive].filter(file=>!selected.has(file)));

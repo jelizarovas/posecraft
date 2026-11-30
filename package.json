@@ -378,6 +378,7 @@
     "test:object-tools": "node test/object-tools-browser.mjs",
     "test:catch-export": "node test/catch-export-browser.mjs",
     "test:canvas-pointer": "node test/canvas-pointer-browser.mjs",
+    "test:target-picking": "node test/target-picking-browser.mjs",
     "test:actor-flow-tools": "node test/actor-flow-tools-browser.mjs",
     "test:roadmap-release": "node test/roadmap-release-browser.mjs",
     "test:navigation-studio": "node test/navigation-bake-studio-browser.mjs",

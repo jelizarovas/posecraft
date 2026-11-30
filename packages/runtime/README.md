@@ -79,6 +79,9 @@ Optional capabilities ship as separate subpath entries so sites only download wh
 | `@posecraft/runtime/objects` | `objectFeatures` | `objectFactory` | `SceneObjects`, `objectGrip`, `validateObjectCommand`, `objectEventPayload` |
 | `@posecraft/runtime/prop-games` | `propGameFeatures` | `objectFactory`, `gameFactory` (includes objects) | `PropGameRuntime`, `predictIntercept` |
 | `@posecraft/runtime/fluid` | `fluidFeatures` | `fluidFactory`, `mountBottleControls` | `BottleFluid`, `mountBottleControls`, `BottleMotionSignal`, `polygonArea`, `clipWaterPolygon`, `waterSurface` |
+| `@posecraft/runtime/kernel` | `kernelFeatures` | `kernelFactory`, `gazeFactory` — roles, reservations, broadcasts, command completions, speech, switchable contacts, gaze | `BehaviorKernel`, `GazeRuntime`, `validateKernelDocument`, `assertKernelDocument` |
+| `@posecraft/runtime/locomotion` | `locomotionFeatures` | `locomotionFactory` (use with `kernelFeatures`) | `LocomotionRuntime` |
+| `@posecraft/runtime/state` | `stateFeatures` | `gameState` for `controller.snapshot()` / `restore()` | `captureGameState`, `restoreGameState`, `validateGameState`, `gameSceneSignature` |
 | `@posecraft/runtime/canvas` | — | `mountRenderer` for `renderer: 'canvas'` | `mountRenderer`, `mountCanvas`, `renderCanvas`, `pickDrawing`, `drawingViewport`, `evaluateDrawing`, `CanvasCapabilityError` |
 
 ```js
@@ -107,6 +110,19 @@ import { mountIllustration } from '@posecraft/runtime';
 import { fluidFeatures } from '@posecraft/runtime/fluid';
 
 const player = mountIllustration(host, bottleScene, { ...fluidFeatures });
+```
+
+Scenes that declare `graph-*` capabilities need `kernelFeatures`. The root `assertDocument` keeps a size-budgeted check for these scenes (each construct needs its declared capability); call `assertKernelDocument(scene)` from `@posecraft/runtime/kernel` to report every kernel error up front. The kernel also validates when it is constructed, before playback:
+
+```js
+import { mountIllustration, assertDocument } from '@posecraft/runtime';
+import { kernelFeatures, assertKernelDocument } from '@posecraft/runtime/kernel';
+import { locomotionFeatures } from '@posecraft/runtime/locomotion';
+
+const scene = assertKernelDocument(assertDocument(await response.json()));
+const player = mountIllustration(host, scene, { ...kernelFeatures, ...locomotionFeatures });
+player.controller.subscribe(event => { if (event.type === 'actor.speech.requested') showBubble(event); });
+player.dispatch('speech.continued', { id: 'greeting' });
 ```
 
 Game bindings, physical actor modes and ensembles are outside the built-in package scope. Unsupported scenes fail explicitly; they do not silently lose their behavior. Existing advanced integrations can supply `IllustrationProviders` through the mount/controller options.

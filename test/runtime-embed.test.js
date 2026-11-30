@@ -1,7 +1,8 @@
+import {walkScene,gazeScene,reservationScene} from './helpers/kernel-scenes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {demoCatalog,createDemo} from '../examples/showcase.js';
-import {createRuntimeEmbed,sceneHostInputs} from '../src/scene-export.js';
+import {createRuntimeEmbed,sceneHostInputs,inspectSceneFeatures} from '../src/scene-export.js';
 import {supportsIllustration} from '../packages/runtime/src/index.js';
 import {illustrationFeatures} from '../packages/runtime/src/features.js';
 import {objectFeatures} from '../packages/runtime/src/objects.js';
@@ -84,4 +85,14 @@ test('canvas scenes import the canvas entry and the embed sizes its host from bo
  assert.ok(embed.packageEntries.includes('@posecraft/runtime/canvas'));
  assert.match(embed.code,/mountRenderer/);
  assert.match(embed.css,/#hero \{ width: 100%; aspect-ratio: 800 \/ 450; \}/);
+});
+
+test('kernel scenes import the kernel entry and validate it; locomotion scenes add the locomotion entry',()=>{
+ const look=createRuntimeEmbed(gazeScene());
+ assert.equal(look.supported,true);assert.deepEqual(look.packageEntries,['@posecraft/runtime','@posecraft/runtime/kernel']);
+ assert.match(look.code,/import \{ kernelFeatures, assertKernelDocument \} from '@posecraft\/runtime\/kernel';/);assert.match(look.code,/assertKernelDocument\(scene\);/);assert.match(look.code,/\.\.\.kernelFeatures/);
+ const walk=createRuntimeEmbed(walkScene());assert.deepEqual(walk.packageEntries,['@posecraft/runtime','@posecraft/runtime/kernel','@posecraft/runtime/locomotion']);assert.match(walk.code,/\.\.\.locomotionFeatures/);
+ const roles=createRuntimeEmbed(reservationScene());assert.deepEqual(roles.packageEntries,['@posecraft/runtime','@posecraft/runtime/features','@posecraft/runtime/kernel']);
+ const plain=createRuntimeEmbed(createDemo('wwzard-desk'));assert.ok(!plain.packageEntries.includes('@posecraft/runtime/kernel'));assert.doesNotMatch(plain.code,/assertKernelDocument/);
+ assert.ok(inspectSceneFeatures(walkScene()).features.includes('graph-locomotion'));assert.ok(inspectSceneFeatures(gazeScene()).features.includes('graph-kernel'));
 });

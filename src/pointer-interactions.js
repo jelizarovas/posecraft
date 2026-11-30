@@ -10,7 +10,10 @@ export function validateInteractions(document,check){
  check(document.interactions===undefined||Array.isArray(document.interactions),'interactions','Expected pointer interaction array.');
  const bindings=Array.isArray(document.interactions)?document.interactions:[],ids=new Set();check(bindings.length<=48,'interactions','At most 48 pointer bindings.');
  for(const b of bindings){if(!b||typeof b!=='object'){check(false,'interactions','Expected binding.');continue;}const path='interactions.'+b.id,actor=document.actors?.find(a=>a.id===b.actor),pack=document.packs?.[actor?.pack];
-  check(typeof b.id==='string'&&safeId.test(b.id)&&!ids.has(b.id),path,'Binding IDs must be unique.');ids.add(b.id);check(!!pack,path,'Missing interaction actor.');
+  check(typeof b.id==='string'&&safeId.test(b.id)&&!ids.has(b.id),path,'Binding IDs must be unique.');ids.add(b.id);
+  // Prop and object targets are frontmost-hit click events; actors keep every gesture.
+  if(b.actor===undefined&&(b.prop??b.object)!==undefined){check((b.prop===undefined)!==(b.object===undefined)&&document[b.prop!==undefined?'props':'objects']?.some(n=>n?.id===(b.prop??b.object))&&b.gesture==='click'&&b.response==='event'&&typeof b.event==='string'&&safeId.test(b.event)&&(b.cooldown===undefined||Number.isFinite(b.cooldown)&&b.cooldown>=0&&b.cooldown<=10),path,'Bind one existing prop or object to a click event.');check(document.requiredFeatures?.includes('target-interactions'),'requiredFeatures','Declare target-interactions.');continue;}
+  check(!!pack&&b.prop===undefined&&b.object===undefined,path,'Missing interaction actor.');
   check(['click','drag','hover-fast'].includes(b.gesture),path,'Unknown pointer gesture.');check(['event','carry','resist'].includes(b.response),path,'Unknown pointer response.');
   check(typeof b.event==='string'&&safeId.test(b.event),path,'Expected event name.');check(Number.isFinite(b.resistance)&&b.resistance>=0&&b.resistance<=1,path,'Resistance must be 0..1.');
   if(b.joint!==undefined)check(pack?.joints?.some(j=>j.id===b.joint),path,'Missing interaction joint.');if(b.part!==undefined)check(pack?.parts?.some(p=>p.id===b.part),path,'Missing interaction artwork.');
@@ -28,7 +31,7 @@ export class ScenePointerInteraction{
  input(command){
   const b=this.document.interactions?.find(b=>b.id===command?.binding);if(!b||!phases.includes(command.phase)||![command.x,command.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=10000))throw Error('Invalid pointer interaction.');
   const {phase,x,y}=command;
-  if(phase==='click'||phase==='hover'){if(b.gesture!==(phase==='click'?'click':'hover-fast'))throw Error('Gesture does not match binding.');if(this.time<(this.cooldowns.get(b.id)||0))return;this.cooldowns.set(b.id,this.time+(b.cooldown??.8));this.dispatch(b.event,{actor:b.actor,x,y});return;}
+  if(phase==='click'||phase==='hover'){if(b.gesture!==(phase==='click'?'click':'hover-fast'))throw Error('Gesture does not match binding.');if(this.time<(this.cooldowns.get(b.id)||0))return;this.cooldowns.set(b.id,this.time+(b.cooldown??.8));this.dispatch(b.event,b.actor?{actor:b.actor,x,y}:b.prop?{prop:b.prop,x,y}:{object:b.object,x,y});return;}
   if(b.gesture!=='drag')throw Error('Binding is not draggable.');
   if(phase==='start'){
    const a=this.document.actors.find(a=>a.id===b.actor),f=this.lastFrame?.actors.find(a=>a.id===b.actor);if(!f||f.physics)return;const p=this.document.packs[a.pack],j=world(p,f.pose)[b.joint||p.joints[0].id],anchor=screen(j,f.placement||a.transform);

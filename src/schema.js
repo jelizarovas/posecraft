@@ -10,9 +10,11 @@ import {validatePropGames} from './prop-games.js';
 import {validateBottleFluid} from './bottle-validation.js';
 import {validateInteractions} from './pointer-interactions.js';
 import {validateBehaviorGraph} from './behaviors.js';
+import {validateKernelScene} from './kernel-checks.js';
+import {roleRef} from './kernel-refs.js';
 import {lightRanges} from './lighting.js';
 import {spatialChannels} from './spatial.js';
-export const capabilities = Object.freeze({ schemaVersion: 1, renderer: 'svg', renderers: ['svg','canvas'], features: ['rigs', 'paths', 'instances', 'timelines', 'input-states', 'part-gradients', 'transactions', 'translation-inertia', 'appearance-variants', 'expressions','rigid-body-physics','response-states','synth-audio','prop-colliders','assisted-recovery','assisted-walking','spatial-rig','scene-lighting','scenery-layers','campfire-ensemble','soft-limbs','hair-shell','scene-groups','procedural-emitters','contacts','behavior-graphs','pointer-interactions','bottle-fluid','action-variations','directional-artwork','pose-bindings','scene-depth','surface-decals','skinned-mesh','scene-objects','prop-games','motion-layers','scroll-bindings','actor-behaviors','navigation','prop-attachments','contact-targets','game-bindings','host-transition','material-lighting'], unavailable: ['general-fluid-dynamics', 'svg-import','inter-character-collisions'] });
+export const capabilities = Object.freeze({ schemaVersion: 1, renderer: 'svg', renderers: ['svg','canvas'], features: ['rigs', 'paths', 'instances', 'timelines', 'input-states', 'part-gradients', 'transactions', 'translation-inertia', 'appearance-variants', 'expressions','rigid-body-physics','response-states','synth-audio','prop-colliders','assisted-recovery','assisted-walking','spatial-rig','scene-lighting','scenery-layers','campfire-ensemble','soft-limbs','hair-shell','scene-groups','procedural-emitters','contacts','behavior-graphs','pointer-interactions','bottle-fluid','action-variations','directional-artwork','pose-bindings','scene-depth','surface-decals','skinned-mesh','scene-objects','prop-games','motion-layers','scroll-bindings','actor-behaviors','navigation','prop-attachments','contact-targets','game-bindings','host-transition','material-lighting','graph-roles','graph-broadcast','graph-commands','graph-gaze','graph-locomotion','graph-anchors','graph-contacts','target-interactions'], unavailable: ['general-fluid-dynamics', 'svg-import','inter-character-collisions'] });
 const safeId = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 const colors = /^(#[0-9a-fA-F]{3,8}|none)$/;
 const opaqueColor = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -292,16 +294,17 @@ function validateStructure(doc) {
   check(contacts.length<=64,'contacts','At most 64 contact constraints per scene.');
   for(const contact of contacts){
    if(!record(contact)){check(false,'contacts','Expected contact constraint.');continue;}
-   const p='contacts.'+contact.id,actor=doc.actors.find(a=>a.id===contact.actor),pack=doc.packs[actor?.pack];
+   // Role-bound endpoints (`$role.x`) are checked per candidate by the kernel validator.
+   const p='contacts.'+contact.id,bound=roleRef.test(contact.actor),actor=doc.actors.find(a=>a.id===contact.actor),pack=doc.packs[actor?.pack];
    check(typeof contact.id==='string'&&safeId.test(contact.id)&&!contactIds.has(contact.id),p,'Contact IDs must be unique.');contactIds.add(contact.id);
    check(typeof contact.name==='string'&&contact.name.length>0&&contact.name.length<=100,p+'.name','Expected contact name.');
-   check(typeof contact.enabled==='boolean',p+'.enabled','Expected boolean.');check(!!pack,p+'.actor','Missing contact actor.');
+   check(typeof contact.enabled==='boolean',p+'.enabled','Expected boolean.');check(bound||!!pack,p+'.actor','Missing contact actor.');
    check(record(contact.chain),p+'.chain','Expected upper, lower and end joints.');
    if(record(contact.chain)&&pack){const {upper,lower,end}=contact.chain,a=pack.joints.find(j=>j.id===upper),b=pack.joints.find(j=>j.id===lower),c=pack.joints.find(j=>j.id===end);check(!!a&&!!b&&!!c&&new Set([upper,lower,end]).size===3&&b.parent===upper&&c.parent===lower,p+'.chain','Contact chain must be connected upper/lower/end joints.');if(b&&c)check(Math.hypot(b.x,b.y)>.001&&Math.hypot(c.x,c.y)>.001,p+'.chain','Contact bones need nonzero rest offsets.');}
    check([1,-1].includes(contact.bend),p+'.bend','Bend side must be -1 or 1.');check(finite(contact.weight,0,1),p+'.weight','Expected weight 0..1.');
    check(finite(contact.start,0,180)&&finite(contact.end,0,180)&&contact.start<=contact.end,p,'Contact window must be ordered within 0..180 seconds.');
    if(contact.period!==undefined)check(finite(contact.period,.1,180),p+'.period','Expected repeat period .1..180 seconds.');
-   if(contact.clip!==undefined)check(typeof contact.clip==='string'&&!!pack?.clips?.[contact.clip],p+'.clip','Missing contact clip.');
+   if(contact.clip!==undefined)check(typeof contact.clip==='string'&&(bound||!!pack?.clips?.[contact.clip]),p+'.clip','Missing contact clip.');
    for(const key of ['fadeIn','fadeOut'])if(contact[key]!==undefined)check(finite(contact[key],0,180),p+'.'+key,'Fade time must be 0..180 seconds.');
    check((contact.fadeIn||0)+(contact.fadeOut||0)<=contact.end-contact.start,p,'Contact fades must fit the active window.');
    if(['object','prop'].includes(contact.target?.type)||contact.fadeIn!==undefined||contact.fadeOut!==undefined)check(doc.requiredFeatures?.includes('contact-targets'),'requiredFeatures','Declare contact-targets.');
@@ -309,7 +312,7 @@ function validateStructure(doc) {
    const target=contact.target;check(record(target)&&['point','joint','object','prop'].includes(target.type),p+'.target','Expected point, joint, prop or shared object target.');
    if(record(target)&&target.type==='point')check(finite(target.x)&&finite(target.y),p+'.target','Expected finite scene target coordinates.');
    if(record(target)&&['object','prop'].includes(target.type)){const field=target.type==='object'?'objects':'props';check(Array.isArray(doc[field])&&doc[field].some(v=>v?.id===target[target.type]),p+'.target','Missing target '+target.type+'.');check(Object.keys(target).every(k=>['type',target.type,'offsetX','offsetY'].includes(k)),p+'.target','Unknown target setting.');for(const key of ['offsetX','offsetY'])if(target[key]!==undefined)check(finite(target[key],-1000,1000),p+'.target.'+key,'Expected offset -1000..1000.');}
-   if(record(target)&&target.type==='joint'){const targetActor=doc.actors.find(a=>a.id===target.actor),targetPack=doc.packs[targetActor?.pack];check(!!targetPack?.joints.some(j=>j.id===target.joint),p+'.target','Missing target actor or joint.');for(const key of ['offsetX','offsetY'])if(target[key]!==undefined)check(finite(target[key],-1000,1000),p+'.target.'+key,'Expected local offset -1000..1000.');}
+   if(record(target)&&target.type==='joint'){const targetActor=doc.actors.find(a=>a.id===target.actor),targetPack=doc.packs[targetActor?.pack];check(roleRef.test(target.actor)||!!targetPack?.joints.some(j=>j.id===target.joint),p+'.target','Missing target actor or joint.');for(const key of ['offsetX','offsetY'])if(target[key]!==undefined)check(finite(target[key],-1000,1000),p+'.target.'+key,'Expected local offset -1000..1000.');}
   }
   if(doc.ensemble!==undefined){const e=doc.ensemble;check(record(e)&&e.type==='campfire'&&Number.isInteger(e.seed)&&finite(e.seed,0,4294967295),'ensemble','Expected a seeded campfire ensemble.');
    if(record(e)){check(Array.isArray(e.members)&&e.members.length===4&&new Set(e.members).size===4,'ensemble.members','Expected four distinct campers.');
@@ -320,6 +323,7 @@ function validateStructure(doc) {
   validateMaterialLighting(doc,check);
   validateHostTransition(doc,check);
   validateGameBindings(doc,check);
+  validateKernelScene(doc,check);
   validateBehaviorGraph(doc,check);
   validateActorBehaviors(doc,check);
   validateInteractions(doc,check);
