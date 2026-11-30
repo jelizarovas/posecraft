@@ -1,0 +1,144 @@
+{
+ "capturedFrom": "examples/game-demo.js host quest at refresh/demo-pages 9c60068 (worker controller, Edge)",
+ "note": "Reference ordering for the repair quest, recorded through test/helpers/shop-page.mjs (kinds are normalised completion events plus visible state changes). Times are scene seconds after recording started and include host acknowledgement latency.",
+ "trace": [
+  {
+   "kind": "start",
+   "t": 0,
+   "quest": "The shop sign needs a little help.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 0,
+   "keeperState": "idle",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "quest",
+   "t": 0.167,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 0,
+   "keeperState": "idle",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "look",
+   "actor": "shopkeeper",
+   "t": 0.525,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 19.4,
+   "keeperState": "walk",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "arrived",
+   "actor": "shopkeeper",
+   "t": 4.175,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 222.2,
+   "keeperState": "walk",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "action",
+   "actor": "shopkeeper",
+   "t": 7.175,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "action",
+   "actor": "shopkeeper",
+   "t": 8.575,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "dialogue-shown",
+   "t": 8.575,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": true,
+   "light": false,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": true,
+   "friendBusy": false
+  },
+  {
+   "kind": "dialogue-closed",
+   "t": 8.842,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": false,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": false,
+   "friendBusy": false
+  },
+  {
+   "kind": "light-on",
+   "t": 8.85,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": true,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": false,
+   "friendBusy": true
+  },
+  {
+   "kind": "friend-starts",
+   "actor": "friend",
+   "t": 8.85,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": true,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": false,
+   "friendBusy": true
+  },
+  {
+   "kind": "action",
+   "actor": "friend",
+   "t": 9.45,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "dialogue": false,
+   "light": true,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": false,
+   "friendBusy": true
+  },
+  {
+   "kind": "quest",
+   "t": 9.45,
+   "quest": "The shop is open.",
+   "dialogue": false,
+   "light": true,
+   "keeperX": 222.2,
+   "keeperState": "idle",
+   "keeperBusy": false,
+   "friendBusy": true
+  }
+ ]
+}
