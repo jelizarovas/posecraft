@@ -151,7 +151,6 @@ export function mountSpritePuppet(element,document,{autoplay=true,reducedMotion=
     if(!visible)previous=null;
     schedule();
   }):null;
-  resizeObserver?.observe(resizeTarget);
   intersectionObserver?.observe(element);
   media?.addEventListener('change',onPreference);
   docRef.addEventListener('visibilitychange',onVisibility);
@@ -161,6 +160,7 @@ export function mountSpritePuppet(element,document,{autoplay=true,reducedMotion=
     if(disposed)return;
     atlas=img;
     syncSize();
+    resizeObserver?.observe(resizeTarget);
     draw();
     schedule();
   },error=>{

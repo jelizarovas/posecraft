@@ -174,9 +174,12 @@ try{
   assert.match(await page.locator('#key').innerText(),/3.11 s · Four/);
   const exported=page.waitForEvent('download');await page.locator('#website').click();
   const html=resolve(output,'export.html');await (await exported).saveAs(html);
+  const exportedMarkup=await readFile(html,'utf8');
+  const exportedDoc=JSON.parse(exportedMarkup.match(/id="puppet">(.*?)<\/script>/)[1].replaceAll('\\u003c','<'));
+  assert.ok(exportedDoc.atlas.width*exportedDoc.atlas.height*4<=8*1024*1024,'Exported website puppet must stay within 8 MiB decoded RGBA');
   await page.context().setOffline(true);
   await page.goto(pathToFileURL(html).href);
-  await page.waitForFunction(()=>document.querySelector('canvas').width>300);
+  await page.waitForFunction(()=>document.querySelector('canvas').width>300&&window.posecraftPuppet?.atlas instanceof HTMLImageElement);
   const pixels=()=>page.locator('canvas').evaluate(c=>c.toDataURL());
   const still=await pixels();await page.waitForTimeout(250);assert.equal(await pixels(),still);
   await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForTimeout(600);

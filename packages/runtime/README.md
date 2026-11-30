@@ -83,6 +83,7 @@ Optional capabilities ship as separate subpath entries so sites only download wh
 | `@posecraft/runtime/locomotion` | `locomotionFeatures` | `locomotionFactory` (use with `kernelFeatures`) | `LocomotionRuntime` |
 | `@posecraft/runtime/state` | `stateFeatures` | `gameState` for `controller.snapshot()` / `restore()` | `captureGameState`, `restoreGameState`, `validateGameState`, `gameSceneSignature` |
 | `@posecraft/runtime/canvas` | — | `mountRenderer` for `renderer: 'canvas'` | `mountRenderer`, `mountCanvas`, `renderCanvas`, `pickDrawing`, `drawingViewport`, `evaluateDrawing`, `CanvasCapabilityError` |
+| `@posecraft/runtime/sprite-puppet` | — | Standalone sprite-puppet playback with shared decoded atlases | `mountSpritePuppet`, `validateSpritePuppet`, `compileSpritePuppet`, `sampleSpritePuppet`, `drawSpritePuppet`, `drawSpriteFrame`, `spriteAtlasDimensions`, `spriteAtlasCacheStats`, `createSpritePuppetEmbed` |
 
 ```js
 import { mountIllustration, supportsIllustration } from '@posecraft/runtime';
@@ -124,6 +125,26 @@ const player = mountIllustration(host, scene, { ...kernelFeatures, ...locomotion
 player.controller.subscribe(event => { if (event.type === 'actor.speech.requested') showBubble(event); });
 player.dispatch('speech.continued', { id: 'greeting' });
 ```
+
+### Sprite puppets
+
+Sprite puppets (`posecraft-sprite-puppet` v1 documents) ship as a separate opt-in entry (`@posecraft/runtime/sprite-puppet`) that the root `@posecraft/runtime` entry never imports. Use a website-packed puppet atlas (for example `examples/characters/porch-zombie.web.puppet.json`, 7.0 MiB decoded RGBA instead of the 16.9 MiB Studio authoring atlas). Multiple embeds referencing the same `atlas.src` share one decoded `HTMLImageElement` and one skinned-tile cache, releasing the shared entry when the last embed disposes:
+
+```js
+import { mountSpritePuppet, validateSpritePuppet } from '@posecraft/runtime/sprite-puppet';
+
+const response = await fetch('/puppets/porch-zombie.web.puppet.json');
+if (!response.ok) throw new Error(`Puppet request failed: ${response.status}`);
+const puppet = validateSpritePuppet(await response.json());
+const player = mountSpritePuppet(document.querySelector('#zombie'), puppet, {
+  label: 'Four on the Porch',
+  onError: error => console.error(error),
+});
+await player.ready;
+// Controls: player.play(), player.pause(), player.seek(seconds), player.setOverrides(values, focus), player.dispose()
+```
+
+`mountSpritePuppet` follows system `prefers-reduced-motion` by default, suspends playback when hidden or scrolled offscreen, accepts either a container element or an existing `<canvas>`, and cleans up observers, listeners and shared atlas references on `dispose()`. Inspect active shared atlases with `spriteAtlasCacheStats()` or generate starter embed markup with `createSpritePuppetEmbed(puppet, { puppetURL })`.
 
 Game bindings, physical actor modes and ensembles are outside the built-in package scope. Unsupported scenes fail explicitly; they do not silently lose their behavior. Existing advanced integrations can supply `IllustrationProviders` through the mount/controller options.
 
