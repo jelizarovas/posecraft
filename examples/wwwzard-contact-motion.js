@@ -214,7 +214,7 @@ export function addContactMotion(scene) {
   }
   scene.packs.plane = plane;
   scene.actors.push({
-    id: 'plane', name: 'Paper plane', pack: 'plane', layer: 'characters',
+    id: 'plane', name: 'Paper plane', pack: 'plane', layer: 'characters', role: 'prop',
     depth: { value: 19 }, unlit: true,
     transform: { ...scene.actors.find(actor => actor.id === 'wwzard').transform },
   });

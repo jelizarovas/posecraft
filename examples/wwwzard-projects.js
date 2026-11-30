@@ -120,7 +120,7 @@ export function createWwwzardProjectsScene(){
     bounds:{width:360,height:450},presentation:'live',lighting:{enabled:false},
     requiredFeatures:['rigs','paths','instances','timelines','input-states','spatial-rig','scene-depth','part-gradients'],
     packs:{wwzard:wizard,desk:art.desk,workbench:workbench(),shadow:stillPack('Workbench shadow',[art.room.parts.find(part=>part.id==='desk-shadow')])},
-    actors:[actor('shadow','shadow',-20),actor('wwzard','wwzard',30),actor('desk','desk',5),actor('workbench','workbench',10)].map(a=>({...a,transform:{...a.transform,x:-90,y:-70}})),
+    actors:[actor('shadow','shadow',-20),actor('wwzard','wwzard',30),actor('desk','desk',5),actor('workbench','workbench',10)].map(a=>({...a,...(a.id==='wwzard'?{}:{role:'prop'}),transform:{...a.transform,x:-90,y:-70}})),
     interactions:[{id:'projects-visitor',actor:'wwzard',gesture:'click',response:'event',event:'visitor',resistance:0},{id:'project-inspection',actor:'workbench',gesture:'click',response:'event',event:'inspect-project',resistance:0}],
     behaviorGraph:{seed:260926,variables:{visits:0},variableBounds:{visits:{min:0,max:1000}},initial:'drafting',
       states:{drafting:{actions:[perform('draft')]},inspecting:{actions:[perform('inspect')]},quiet:{actions:[perform('quiet')]},greeting:{actions:[{type:'add',variable:'visits',value:1},perform('visitor')]}},

@@ -167,9 +167,9 @@ export function createWwzardIllustration() {
     actors: [
       { ...actor('room', 'room', 'background'), unlit: true },
       { ...actor('wwzard', 'wwzard'), depth: { value: 30 }, inputs: { action: 'work' } },
-      { ...actor('desk', 'desk'), depth: { value: 5 }, unlit: true },
-      { ...actor('keyboard', 'keyboard'), depth: { value: 10 }, unlit: true },
-      { ...actor('screen', 'screen'), depth: { value: 50 }, unlit: true },
+      { ...actor('desk', 'desk'), role: 'prop', depth: { value: 5 }, unlit: true },
+      { ...actor('keyboard', 'keyboard'), role: 'prop', depth: { value: 10 }, unlit: true },
+      { ...actor('screen', 'screen'), role: 'prop', depth: { value: 50 }, unlit: true },
     ],
   };
   return addWwwzardWindow(addWwzardBehaviors(addWwzardWave(addWwzardTransitions(addClosedLaptop(addWwzardEmotions(scene))))));
