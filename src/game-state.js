@@ -28,13 +28,11 @@ function graphState(runtime){
 }
 // Held recipes that already completed keep their final pose until the next perform or cancelActivity, so a save
 // records them (running performs are not resumable; see restoreGraph).
-function heldState(runtime){const held=[...(runtime.activities?.actions||[])].filter(([,a])=>!a.active&&a.recipe.hold);return held.length?{held:Object.fromEntries(held.map(([actor,a])=>[actor,{activity:a.activity,variant:a.variant.id,success:a.success}]))}:{};}
-function validateHeld(graph,held){if(held===undefined)return;check(record(held)&&Object.entries(held).every(([actor,h])=>{const r=record(graph.activities)&&Object.hasOwn(graph.activities,h?.activity)?graph.activities[h.activity]:null;return fields(h,['activity','variant','success'])&&!!r&&r.hold===true&&r.actor===actor&&typeof h.success==='boolean'&&[...(r.variants||[]),...(r.failureVariants||[])].some(v=>v.id===h.variant);}),'invalid held activities.');}
-function restoreHeld(runtime,held){const v=runtime.activities;if(!v)return;for(const [actor,h] of Object.entries(held||{})){const recipe=v.recipes[h.activity],variant=[...recipe.variants,...(recipe.failureVariants||[])].find(x=>x.id===h.variant),pack=v.document.packs[v.document.actors.find(a=>a.id===actor).pack],clip=pack.clips[variant.clip],start=variant.start??0,end=variant.end??clip.duration;
- v.actions.set(actor,{recipe,activity:h.activity,variant,pack,compiled:v.packs.get(pack),clip,speed:variant.speed.min,offsets:{},start,end,startedAt:runtime.time,elapsed:end-start,transition:null,success:h.success,active:false,payload:{actor}});}}
+function heldState(r){const held={};for(const [actor,a] of r.activities?.actions||[])if(!a.active&&a.recipe.hold)held[actor]=[a.activity,a.variant.id];return Object.keys(held).length?{held}:{};}
+const variantOf=(r,id)=>[...r.variants,...(r.failureVariants||[])].find(v=>v.id===id);
 function validateGraph(document,graph,state){
  if(!graph){check(state===null,'unexpected behavior state.');return;}
- check(fields(state,['state','variables','age','rng','payload','deadlines','emitters','roles','reservations','deliveries','timers','serial','held'])&&Object.hasOwn(graph.states,state.state),'unknown behavior state.');validateHeld(graph,state.held);
+ check(fields(state,['state','variables','age','rng','payload','deadlines','emitters','roles','reservations','deliveries','timers','serial','held'])&&Object.hasOwn(graph.states,state.state),'unknown behavior state.');if(state.held!==undefined)check(record(state.held)&&Object.entries(state.held).every(([actor,[name,id]=[]])=>{const r=graph.activities?.[name];return r?.hold===true&&r.actor===actor&&!!variantOf(r,id);}),'invalid held activities.');
  validateGraphMemory(document,graph,state);
  check(sameKeys(state.variables,graph.variables),'behavior variables differ.');
  for(const [name,value] of Object.entries(state.variables)){validateBehaviorVariable(graph,name,value);const bounds=graph.variableBounds?.[name];check(!bounds||finite(value,bounds.min,bounds.max),'behavior variable outside authored bounds.');}
@@ -50,7 +48,9 @@ function restoreGraph(runtime,state,time){
  runtime.deadlines=new Map(Object.entries(state.deadlines).map(([id,remaining])=>[id,time+remaining]));runtime.emitterOverrides=copy(state.emitters);
  // Never re-enter a state or replay handlers/rewards during loading. Host calls,
  // running graph activities and queued events are deliberately not resumable promises (held final poses are restored).
- runtime.queue=[];runtime.activities.actions.clear();restoreHeld(runtime,state.held);runtime.transitions=0;runtime.droppedEvents=0;
+ runtime.queue=[];runtime.activities.actions.clear();for(const [actor,[name,id]] of Object.entries(state.held||{})){const v=runtime.activities,recipe=v.recipes[name],variant=variantOf(recipe,id),pack=v.document.packs[v.document.actors.find(a=>a.id===actor).pack],clip=pack.clips[variant.clip],start=variant.start??0,end=variant.end??clip.duration;
+  v.actions.set(actor,{recipe,activity:name,variant,pack,compiled:v.packs.get(pack),clip,speed:1,offsets:{},start,end,elapsed:end-start,success:true,active:false,payload:{actor}});}
+ runtime.transitions=0;runtime.droppedEvents=0;
  if(runtime.roles)runtime.roles=state.roles?copy(state.roles):Object.fromEntries(Object.entries(runtime.graph.roles).map(([k,r])=>[k,r.initial??null]));
  if(runtime.deliveries){runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:Math.round((time+remaining)*1e6)}));runtime.timers=(state.timers||[]).map(({remaining,...t})=>({...copy(t),due:Math.round((time+remaining)*1e6)}));runtime.serial=state.serial||0;
   // Restored queues keep the runtime's (due, serial) order whatever order the save lists them in.

@@ -135,8 +135,8 @@ test('cancelActivity cancels a running perform but only releases a held pose who
 });
 
 test('semantic saves keep a completed held pose and restore it until the next cancelActivity',()=>{
- const d=holdScene(),s=new SceneController(d);s.dispatch('w');step(s,1.5);const save=captureGameState(s);assert.deepEqual(save.behavior.held,{a:{activity:'wave',variant:'once',success:true}});
- const json=JSON.parse(JSON.stringify(save));validateGameState(d,json);const wrong=structuredClone(json);wrong.behavior.held.a.variant='nope';assert.throws(()=>validateGameState(d,wrong),/held/);
+ const d=holdScene(),s=new SceneController(d);s.dispatch('w');step(s,1.5);const save=captureGameState(s);assert.deepEqual(save.behavior.held,{a:['wave','once']});
+ const json=JSON.parse(JSON.stringify(save));validateGameState(d,json);const wrong=structuredClone(json);wrong.behavior.held.a[1]='nope';assert.throws(()=>validateGameState(d,wrong),/held/);
  const t=new SceneController(d);restoreGameState(t,json);assert.equal(t.frame().actors[0].activity,'wave');near(t.frame().actors[0].pose['lower.rotation'],40,1e-6);step(t,1);near(t.frame().actors[0].pose['lower.rotation'],40,1e-6);
  t.dispatch('x');step(t,.05);assert.equal(t.frame().actors[0].activity,undefined);
  // Running performs are still not resumable: a save mid-perform restores no activity.
