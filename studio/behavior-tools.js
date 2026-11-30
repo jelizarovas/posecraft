@@ -160,7 +160,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
 
   if(page==='water'){
    const f=d.fluid;fields.innerHTML='<h3>Contained water</h3>'+input('fluid-fill','Water fill',f.fill,'number','min=".1" max=".65" step=".01"')+input('fluid-damping','Slosh damping',f.damping,'number','min=".1" max="3" step=".05"')+input('fluid-wind','Wind strength / direction',f.wind,'number','min="-2" max="2" step=".05"')+input('fluid-mass','Ship mass',f.ship.mass,'number','min=".1" max="10" step=".1"')+input('fluid-scale','Ship size',f.ship.scale,'number','min=".35" max="1" step=".05"')+button('fluid-nudge','Swirl water')+button('fluid-phone','Enable phone motion')+'<p class="note">Drag the bottle with one finger to let it hang. Two fingers hold its rotation. Shift-drag gives a second grip with a mouse. Water and ship continue moving after release. Arrow keys nudge a focused bottle.</p><p class="note">These settings are saved with the scene and included in website exports. This is a bounded 2D slosh and buoyancy model.</p>';
-   for(const key of ['fill','damping','wind'])on('fluid-'+key,v=>change(d=>d.fluid[key]=+v));for(const key of ['mass','scale'])on('fluid-'+key,v=>change(d=>d.fluid.ship[key]=+v));click('fluid-nudge',()=>{getController().fluidInput({type:'nudge',ax:1100,ay:-350});play();});click('fluid-phone',async()=>{const controls=getBottleControls();if(controls?.motionEnabled){controls.disableMotion();$('fluid-phone').textContent='Enable phone motion';}else{play();if(await controls?.enableMotion())$('fluid-phone').textContent='Motion off';}});return;
+   for(const key of ['fill','damping','wind'])on('fluid-'+key,v=>change(d=>d.fluid[key]=+v));for(const key of ['mass','scale'])on('fluid-'+key,v=>change(d=>d.fluid.ship[key]=+v));click('fluid-nudge',()=>{const c=getController();if(!c)return notify('The scene is still preparing.');c.fluidInput({type:'nudge',ax:1100,ay:-350});play();});click('fluid-phone',async()=>{const controls=getBottleControls();if(controls?.motionEnabled){controls.disableMotion();$('fluid-phone').textContent='Enable phone motion';}else{play();if(await controls?.enableMotion())$('fluid-phone').textContent='Motion off';}});return;
   }
 
   if(page!=='pointer'&&!g){fields.innerHTML=button('behavior-enable','Add behavior graph');click('behavior-enable',()=>graph(()=>{}));return;}
@@ -467,11 +467,13 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
    if(cur)actions($('handler-actions'),cur.actions,fn=>graph(g=>fn(g.handlers[handlerIndex].actions)));
    click('behavior-test',()=>{
     try{
+     const c=getController();
+     if(!c)return notify('Scene runtime is still preparing…');
      const payload={};
      if($('behavior-test-actor').value)payload.actor=$('behavior-test-actor').value;
      const tid=($('behavior-test-id')?.value||'').trim();
      if(tid)payload.id=tid;
-     getController().dispatch($('behavior-test-event').value,payload);
+     c.dispatch($('behavior-test-event').value,payload);
      play();
     }catch(e){notify(e.message);}
    });

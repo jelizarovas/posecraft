@@ -55,8 +55,8 @@ Merged: C1 opt-in entries (c91624d), Studio picker without the original SVG wwwz
 
 Follow-ups for the final wave:
 - Package consumer isolation check should also walk `dynamicImports`; add per-entry incremental gzip limits (C1 review).
-- Recast: wrist-attachment test should include `leftHand.rotation` and blends into rotated/retracting targets (excited→angry, excited→scared); remove dead `leftHand.*` tracks on raised-hand clips (`examples/wwzard-cast.js`).
+- Recast art fix: blends excited→angry (wrist gap ≤18) and excited→scared (lit forearm ≤32) still separate visibly; the test bounds document the defect.
 - Behavioral tests: remaining direct reads outside adapters (`campfire-browser.mjs` reads `doc.ensemble.*` in downloads, `game-demo-browser.mjs` reads `controller.frame()`, schema rejection test mutates `createCampfire().ensemble`) — move into adapters during the campfire/shop migrations.
 - Kernel: remove the now-unused `meta` on queue items (src/graph-extensions.js); test `neq` against an actor without a graph, that `unbound-role` failures name the actor, and that SVG website exports omit canvas.js.
-- Studio: studio/illustration-features.js statically imports the kernel/locomotion entries, so the showcase gallery bundle carries them even for non-kernel scenes; load them lazily. Physics scenes (WorkerSceneController) lack live gaze/walk previews; kernel guides draw only in SVG mode.
+- Studio/gallery: the package kernel/locomotion/state entries now load lazily, but src/scene.js (SceneController) and src/schema.js still pull 9 kernel modules (~23.8 KiB gz) into the eager Studio/gallery graph; decouple after the campfire rework. Physics scenes (WorkerSceneController) lack live gaze/walk previews; kernel guides draw only in SVG mode.
 - Art decision pending with the user: quiet Wwwzard emotions (sad/sleepy/relieved/scared/hurt) read mainly through hat and timing.

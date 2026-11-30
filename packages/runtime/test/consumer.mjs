@@ -257,22 +257,27 @@ try{
 const fileByName=new Map(manifest.files.map(item=>[item.file,item]));
 const fileBuffers=new Map(),fileGzip=new Map();
 for(const item of manifest.files){
+  assert(Array.isArray(item.dynamicImports),`Manifest entry ${item.file} must record dynamicImports`);
   const buf=await fs.readFile(path.join(root,'packages/runtime/dist',item.file));
   fileBuffers.set(item.file,buf);fileGzip.set(item.file,gzipSync(buf).length);
 }
 function select(file,target=new Set()){
   if(target.has(file)||!fileByName.has(file))return target;
   target.add(file);
-  for(const imported of fileByName.get(file).imports||[])select(imported,target);
+  const item=fileByName.get(file);
+  for(const imported of [...(item.imports||[]),...(item.dynamicImports||[])])select(imported,target);
   return target;
 }
+const stripHash=name=>name.replace(/-[\w-]{8}\.js$/,'.js');
+const forbiddenIndexName=/(?:objects|prop-games|fluid|kernel|locomotion|state|canvas|navigation|planck)/;
 const selected=select('index.js');
 for(const forbiddenEntry of ['canvas.js','objects.js','prop-games.js','fluid.js','kernel.js','locomotion.js','state.js'])assert(!selected.has(forbiddenEntry),`Root runtime entry must not pull in ${forbiddenEntry}`);
 for(const file of selected){
-  const mods=fileByName.get(file).modules||[];
-  assert(!/(?:objects|prop-games|fluid|planck|navigation)/.test(file),`Root runtime entry must not import chunk ${file}`);
-  assert(!mods.some(m=>/src\/(?:behavior-kernel|graph-extensions|gaze|locomotion|kernel-validation|kernel-targets|kernel-checks|scene-targets|game-state)\.js/.test(m)),`Root runtime entry must not bundle kernel, locomotion or save modules in ${file}`);
-  assert(!mods.some(m=>/planck|bottle-fluid|bottle-browser|liquid-waves|device-motion|navigation|\?runtime-provider|packages\/runtime\/src\/(?:objects|prop-games|fluid|canvas)\.js/.test(m)),`Root runtime entry must not bundle optional provider module in ${file}: ${mods.join(', ')}`);
+  const item=fileByName.get(file),mods=item.modules||[];
+  assert(!forbiddenIndexName.test(stripHash(file)),`Root runtime entry must not import chunk ${file}`);
+  for(const ref of [...(item.imports||[]),...(item.dynamicImports||[])])assert(!forbiddenIndexName.test(stripHash(ref)),`Root runtime chunk ${file} must not import ${ref}`);
+  assert(!mods.some(m=>/src\/(?:behavior-kernel|graph-extensions|gaze|locomotion|kernel-validation|kernel-targets|kernel-checks|scene-targets|game-state|canvas|canvas-depth|render-evaluation|render-mount)\.js/.test(m)),`Root runtime entry must not bundle kernel, locomotion, canvas or save modules in ${file}`);
+  assert(!mods.some(m=>/planck|bottle-fluid|bottle-browser|liquid-waves|device-motion|navigation|\?runtime-provider|packages\/runtime\/src\/(?:objects|prop-games|fluid|canvas|kernel|locomotion|state)\.js/.test(m)),`Root runtime entry must not bundle optional provider module in ${file}: ${mods.join(', ')}`);
   const code=fileBuffers.get(file).toString('utf8');
   for(const marker of ['Incompatible object checkpoint.','Incompatible prop game checkpoint.','Missing bottle fluid configuration.','planck'])assert(!code.includes(marker),`Root runtime chunk ${file} unexpectedly contains ${marker}`);
 }
@@ -282,14 +287,41 @@ const runtimeGzip=sumGzip(selected),runtimeWithFeaturesGzip=sumGzip(withFeatures
 const sceneGzip=gzipSync(JSON.stringify(scene)).length;
 assert(runtimeWithFeaturesGzip+sceneGzip<=100*1024,`Wwwzard website transfer (including features) exceeds 100 KiB: ${runtimeWithFeaturesGzip+sceneGzip}`);
 
-const entryNames=['index.js','features.js','canvas.js','objects.js','prop-games.js','fluid.js','kernel.js','locomotion.js','state.js','react.js','animation.js'];
+const entryIncrementalGzipLimits={
+  'index.js':82850,
+  'features.js':250,
+  'canvas.js':9150,
+  'objects.js':4050,
+  'prop-games.js':11500,
+  'fluid.js':9950,
+  'kernel.js':11350,
+  'locomotion.js':5850,
+  'state.js':5750,
+  'react.js':650,
+  'animation.js':250,
+};
+const entryNames=Object.keys(entryIncrementalGzipLimits);
 const entriesGzip=Object.fromEntries(entryNames.map(entry=>{
   const transitive=select(entry);
   const incremental=new Set([...transitive].filter(file=>!selected.has(file)));
-  return [entry,{ownGzipBytes:fileGzip.get(entry),transitiveGzipBytes:sumGzip(transitive),incrementalOverIndexGzipBytes:entry==='index.js'?runtimeGzip:sumGzip(incremental),files:[...transitive].map(file=>({file,gzipBytes:fileGzip.get(file)}))}];
+  const incrementalBytes=entry==='index.js'?runtimeGzip:sumGzip(incremental);
+  const limitBytes=entryIncrementalGzipLimits[entry];
+  assert(incrementalBytes<=limitBytes,`Entry ${entry} incremental gzip (${incrementalBytes} B) exceeds limit (${limitBytes} B)`);
+  return [entry,{ownGzipBytes:fileGzip.get(entry),transitiveGzipBytes:sumGzip(transitive),incrementalOverIndexGzipBytes:incrementalBytes,incrementalLimitGzipBytes:limitBytes,files:[...transitive].map(file=>({file,gzipBytes:fileGzip.get(file)}))}];
 }));
-const chunksGzip=manifest.files.filter(item=>item.file.startsWith('chunks/')).map(item=>({file:item.file,bytes:item.bytes,gzipBytes:fileGzip.get(item.file),imports:item.imports}));
+const chunksGzip=manifest.files.filter(item=>item.file.startsWith('chunks/')).map(item=>({file:item.file,bytes:item.bytes,gzipBytes:fileGzip.get(item.file),imports:item.imports,dynamicImports:item.dynamicImports}));
 
-const report={archive,archiveBytes:packed.size,unpackedBytes:packed.unpackedSize,files:packed.files.length,runtimeGzipBytes:runtimeGzip,runtimeWithFeaturesGzipBytes:runtimeWithFeaturesGzip,sceneGzipBytes:sceneGzip,websiteGzipBytes:runtimeWithFeaturesGzip+sceneGzip,entriesGzip,chunksGzip,checks:['archive boundaries','zero runtime dependencies','installed package imports','canvas split entry','objects opt-in entry and a-little-handoff mount/step','prop-games opt-in entry and game-of-catch mount/step','fluid opt-in entry and ship-in-a-bottle mount/step','index.js isolation (no objects/prop-games/fluid/canvas/planck)','shared scene playback','immediate interruption','unsupported feature rejection','opt-in motion provider playback','strict TypeScript consumer including React, Canvas, objects, prop-games and fluid','React server rendering','browser SVG mount','two embeds','pause/resume','offscreen suspension and resume','reduced motion response','disposal','100 KiB website transfer budget (index + features + scene)']};
+const entryTable=[
+  'Entry             Own gz   Transitive gz   Incremental gz   Limit gz   Headroom',
+  '-------------------------------------------------------------------------------',
+  ...entryNames.map(entry=>{
+    const e=entriesGzip[entry];
+    const headroom=e.incrementalLimitGzipBytes-e.incrementalOverIndexGzipBytes;
+    return `${entry.padEnd(16)} ${String(e.ownGzipBytes).padStart(7)} ${String(e.transitiveGzipBytes).padStart(15)} ${String(e.incrementalOverIndexGzipBytes).padStart(16)} ${String(e.incrementalLimitGzipBytes).padStart(10)} ${('+'+headroom+' B').padStart(10)}`;
+  }),
+].join('\n');
+
+const report={archive,archiveBytes:packed.size,unpackedBytes:packed.unpackedSize,files:packed.files.length,runtimeGzipBytes:runtimeGzip,runtimeWithFeaturesGzipBytes:runtimeWithFeaturesGzip,sceneGzipBytes:sceneGzip,websiteGzipBytes:runtimeWithFeaturesGzip+sceneGzip,entriesGzip,chunksGzip,checks:['archive boundaries','zero runtime dependencies','installed package imports','canvas split entry','objects opt-in entry and a-little-handoff mount/step','prop-games opt-in entry and game-of-catch mount/step','fluid opt-in entry and ship-in-a-bottle mount/step','index.js isolation including dynamicImports (no objects/prop-games/fluid/kernel/locomotion/state/canvas/navigation/planck)','per-entry incremental gzip limits','shared scene playback','immediate interruption','unsupported feature rejection','opt-in motion provider playback','strict TypeScript consumer including React, Canvas, objects, prop-games and fluid','React server rendering','browser SVG mount','two embeds','pause/resume','offscreen suspension and resume','reduced motion response','disposal','100 KiB website transfer budget (index + features + scene)']};
 await fs.writeFile(path.join(root,'test-results/runtime-consumer-report.json'),JSON.stringify(report,null,2)+'\n');
+console.log(entryTable+'\n');
 console.log(JSON.stringify(report,null,2));

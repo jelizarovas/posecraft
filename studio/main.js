@@ -28,7 +28,7 @@ import { DocumentStore } from '../src/commands.js';
 import { SceneController } from '../src/scene.js';
 import {createIllustrationController, supportsIllustration} from '@posecraft/runtime';
 import { WorkerSceneController } from '../src/worker.js';
-import {previewFeatures} from './illustration-features.js';
+import {canUseIllustrationPreview,currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
 import { mountSVG, renderSVG } from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
 import { SoundEffects } from '../src/audio.js';
@@ -64,11 +64,11 @@ let selectedProp=null, propPanel='shape', colliders=true;
 let sceneSelection=store.document.emitters?.length?{kind:'emitter',id:(store.document.emitters.find(e=>e.type==='flame')||store.document.emitters[0]).id}:store.document.groups?.length?{kind:'group',id:store.document.groups[0].id}:null, sidebarView=store.document.emitters?.length||store.document.groups?.length||demo?.id==='campfire-night'?'scene':'character', effectsTime=0;
 let effectFrameSource,effectFrame,effectFrameTime;
 const prop=()=>store.document.props?.find(p=>p.id===selectedProp);
-let last=null, scenario=null, drag=null, offset={x:0,y:0}, toastTimer, transitionIndex=0;
+let last=null, scenario=null, drag=null, offset={x:0,y:0}, toastTimer, transitionIndex=0, rebuildToken=0, prepareError=null, pendingSeek=null, pendingPause=false;
 const actor=()=>store.document.actors.find(a=>a.id===selected);
 const pack=()=>store.document.packs[actor()?.pack];
 const rigJoint=()=>pack()?.joints.find(j=>j.id===joint);
-const selectedRuntime=()=>controller.actors.find(a=>a.actor.id===selected);
+const selectedRuntime=()=>controller?.actors.find(a=>a.actor.id===selected);
 const inputValue=name=>actor()?.inputs?.[name] ?? pack()?.inputs[name]?.default;
 clip=inputValue('action')||pack()?.states[pack()?.initial]?.clip||clip;
 const reduced=()=>motionMode==='reduced'||(motionMode==='system'&&media.matches);
@@ -89,15 +89,49 @@ function transact(commands,message){try{store.transact(commands);persist();rebui
 function channel(){return pack()?.spatial||['x','y'].includes(poseChannel)?poseChannel:'rotation';}
 function channelRange(){return editChannels[channel()]||rigJoint();}
 function baseValue(){return overrides[joint+'.'+channel()]??sampleClip({...pack().clips[clip],loop:false},previewTime)[joint+'.'+channel()]??(channel()==='rotation'?rigJoint().rotation:channel()==='opacity'?1:0);}
-function frame(){if(actor()&&tab==='timeline'&&!sceneSelection)controller.previewClip(selected,clip,previewTime,overrides);const value=controller.frame();if(value!==effectFrameSource||effectsTime!==effectFrameTime){effectFrameSource=value;effectFrameTime=effectsTime;effectFrame={...value,effectsTime};}return effectFrame;}
-function mount(){bottleControls?.dispose();pointers?.dispose();renderer?.dispose();renderer=(sceneSelection?mountRenderer:mountSVG)($('art'),store.document,frame(),{bones:!sceneSelection&&!selectedProp&&inspector!=='surface'&&bones,limits:!sceneSelection&&limits,selectedActor:selectedProp||sceneSelection?undefined:selected,selectedJoint:joint,physicsDebug:!sceneSelection&&inspector==='feel',colliders:!sceneSelection&&colliders,selectedProp});pointers=mountScenePointers($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection&&!behaviorTools.isCapturingPointer?.()&&!actorBehaviorTools.isCapturingPointer?.(),onInteract:()=>{playing=true;controller.play();}});bottleControls=mountBottleControls($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection,onInteract:()=>{playing=true;controller.play();},onStatus:toast});behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');}
-function refresh(){renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');updateTime();if($('rotation')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}}
+function frame(){if(!controller)return null;if(actor()&&tab==='timeline'&&!sceneSelection)controller.previewClip(selected,clip,previewTime,overrides);const value=controller.frame();if(value!==effectFrameSource||effectsTime!==effectFrameTime){effectFrameSource=value;effectFrameTime=effectsTime;effectFrame={...value,effectsTime};}return effectFrame;}
+function mount(){
+ bottleControls?.dispose();pointers?.dispose();renderer?.dispose();bottleControls=null;pointers=null;renderer=null;
+ if(!controller){$('art').innerHTML='';$('status').textContent=prepareError||'Preparing…';return;}
+ renderer=(sceneSelection?mountRenderer:mountSVG)($('art'),store.document,frame(),{bones:!sceneSelection&&!selectedProp&&inspector!=='surface'&&bones,limits:!sceneSelection&&limits,selectedActor:selectedProp||sceneSelection?undefined:selected,selectedJoint:joint,physicsDebug:!sceneSelection&&inspector==='feel',colliders:!sceneSelection&&colliders,selectedProp});
+ pointers=mountScenePointers($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection&&!behaviorTools.isCapturingPointer?.()&&!actorBehaviorTools.isCapturingPointer?.(),onInteract:()=>{playing=true;pendingPause=false;controller?.play();}});
+ bottleControls=mountBottleControls($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection,onInteract:()=>{playing=true;pendingPause=false;controller?.play();},onStatus:toast});
+ behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');
+}
+function refresh(){if(!controller||!renderer)return;renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');updateTime();if($('rotation')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}}
 function rebuild(){
- bottleControls?.dispose();pointers?.dispose();controller?.dispose();if(sceneSelection&&!['behavior','actor-behavior','objects','scroll','motion-layers','game'].includes(sceneSelection.kind)&&!store.document[{group:'groups',actor:'actors',prop:'props',emitter:'emitters'}[sceneSelection.kind]]?.some(e=>e.id===sceneSelection.id))sceneSelection=null;if(!prop())selectedProp=null;if(!actor())selected=store.document.actors[0]?.id;
+ bottleControls?.dispose();pointers?.dispose();controller?.dispose();controller=null;pendingSeek=null;pendingPause=false;
+ if(sceneSelection&&!['behavior','actor-behavior','objects','scroll','motion-layers','game'].includes(sceneSelection.kind)&&!store.document[{group:'groups',actor:'actors',prop:'props',emitter:'emitters'}[sceneSelection.kind]]?.some(e=>e.id===sceneSelection.id))sceneSelection=null;if(!prop())selectedProp=null;if(!actor())selected=store.document.actors[0]?.id;
  if(pack()&&!pack().joints.some(j=>j.id===joint))joint=pack().joints[0].id;
  if(pack()&&!pack().clips[clip])clip=Object.keys(pack().clips)[0];
  if(pack())previewTime=Math.min(previewTime,pack().clips[clip].duration);
- controller=supportsIllustration(store.document,previewFeatures)?createIllustrationController(store.document,{...previewFeatures,reducedMotion:reduced()}):new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()});behaviorTools.attachController?.(controller);controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+ const mine=++rebuildToken;prepareError=null;
+ const activate=next=>{
+  controller=next;
+  behaviorTools.attachController?.(controller);
+  controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+  if(pendingSeek!==null){const t=pendingSeek;pendingSeek=null;effectsTime=t;controller.seek(t);}
+  if(pendingPause){pendingPause=false;controller.pause();}
+ };
+ const runtimeCandidate=canUseIllustrationPreview(store.document);
+ const features=runtimeCandidate?currentPreviewFeatures(store.document):null;
+ if(!runtimeCandidate){
+  activate(new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()}));
+ }else if(features){
+  activate(createIllustrationController(store.document,{...features,reducedMotion:reduced()}));
+ }else{
+  behaviorTools.attachController?.(null);
+  loadPreviewFeatures(store.document).then(loaded=>{
+   if(mine!==rebuildToken)return;
+   if(!loaded||!supportsIllustration(store.document,loaded))throw new Error('Scene runtime providers could not be loaded.');
+   activate(createIllustrationController(store.document,{...loaded,reducedMotion:reduced()}));
+   mount();if(sceneSelection)drawInspector();refresh();last=null;
+  }).catch(e=>{
+   if(mine!==rebuildToken)return;
+   const message='Could not load scene runtime: '+e.message;
+   prepareError=message;$('status').textContent=message;toast(message);
+  });
+ }
  $('stage').style.aspectRatio=`${store.document.bounds.width}/${store.document.bounds.height}`;
  $('undo').disabled=!store.past.length;$('redo').disabled=!store.future.length;
  $('delete').disabled=$('duplicate').disabled=!actor();
@@ -116,7 +150,7 @@ function drawHierarchy(){
  $('hierarchy').querySelectorAll('[data-select-joint]').forEach(b=>b.onclick=()=>selectJoint(selected,b.dataset.selectJoint));
  $('joint-count').textContent=pack()?`${pack().joints.length} joints`:'';$('pack-note').textContent=actor()?`${store.document.actors.length} in scene`:'';
 }
-function selectJoint(actorId,jointId){controller.play();sceneSelection=null;sidebarView='character';selectedProp=null;if(selected!==actorId){controller.clearPreview(selected);overrides={};}selected=actorId;joint=jointId;if(!pack().clips[clip])clip=Object.keys(pack().clips)[0];previewTime=Math.min(previewTime,pack().clips[clip].duration);inspector='pose';drawHierarchy();drawInspector();drawTimeline();drawDemo();mount();}
+function selectJoint(actorId,jointId){pendingPause=false;controller?.play();sceneSelection=null;sidebarView='character';selectedProp=null;if(selected!==actorId){controller?.clearPreview(selected);overrides={};}selected=actorId;joint=jointId;if(!pack().clips[clip])clip=Object.keys(pack().clips)[0];previewTime=Math.min(previewTime,pack().clips[clip].duration);inspector='pose';drawHierarchy();drawInspector();drawTimeline();drawDemo();mount();}
 function field(label,id,value,attrs=''){return `<label class="field">${label}<input id="${id}" value="${esc(value)}" ${attrs}></label>`;}
 function drawInspector(){
  $('inspector').classList.toggle('mesh-panel',inspector==='surface'&&!sceneSelection&&!selectedProp);
@@ -214,10 +248,10 @@ function drawLighting(){
 
 function changeBehavior(patch){
  if(!actor())return;const index=store.document.actors.indexOf(actor()),next=behaviorConfig({...actor().behavior,...patch});
- try{controller.setBehavior(selected,next);store.transact([set(['actors',index,'behavior'],next)]);persist();drawInspector();$('undo').disabled=!store.past.length;refresh();}catch(e){toast(e.message);}
+ try{controller?.setBehavior(selected,next);store.transact([set(['actors',index,'behavior'],next)]);persist();drawInspector();$('undo').disabled=!store.past.length;refresh();}catch(e){toast(e.message);}
 }
 function runInteraction(name){
- if(!actor())return;
+ if(!actor()||!controller)return;
  if(['drop','toss'].includes(name)&&behaviorConfig(actor().behavior).mode==='animated')changeBehavior({mode:name==='toss'?'floating':'protective'});
  if(reduced()&&['drop','toss'].includes(name)){toast('Choose Motion on to test falls and floating.');return;}
  controller.interact(selected,name);refresh();
@@ -278,18 +312,18 @@ function download(name,content,type='application/json'){const url=URL.createObje
 function reset(){effectsTime=0;offset={x:0,y:0};scenario=null;drag=null;$('stage').style.transform='';previewTime=0;overrides={};playing=false;rebuild();}
 function shake(){if(reduced()){toast('Still preview is active. Choose Motion on to preview reactions.');return;}scenario={start:performance.now(),origin:{...offset}};}
 function load(doc){new DocumentStore(doc);projectFiles?.detach();sceneSelection=doc.emitters?.length?{kind:'emitter',id:(doc.emitters.find(e=>e.type==='flame')||doc.emitters[0]).id}:null;sidebarView=doc.emitters?.length||doc.ensemble?.type==='campfire'?'scene':'character';effectsTime=0;selectedProp=null;const next=new DocumentStore(doc);store=next;selected=(next.document.actors.find(a=>!a.layer||a.layer==='characters')||next.document.actors[0])?.id;joint='head';clip=inputValue('action')||pack()?.states[pack()?.initial]?.clip||'idle';previewTime=0;overrides={};offset={x:0,y:0};$('stage').style.transform='';persist();rebuild();}
-const meshTools=createMeshTools({getDocument:()=>store.document,getActor:()=>actor(),getFrame:()=>frame(),commit:transact,notice:toast,pause:()=>{playing=false;controller.pause();}});
-const contactTools=createContactTools({getDocument:()=>store.document,getFrame:()=>frame(),commit:commands=>{const t=controller.frame().time;playing=false;transact(commands);controller.pause();controller.seek(t);refresh();}});
-const behaviorTools=createBehaviorTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,getBottleControls:()=>bottleControls,play:()=>{playing=true;controller.play();},notify:toast});
+const meshTools=createMeshTools({getDocument:()=>store.document,getActor:()=>actor(),getFrame:()=>frame(),commit:transact,notice:toast,pause:()=>{playing=false;pendingPause=true;controller?.pause();}});
+const contactTools=createContactTools({getDocument:()=>store.document,getFrame:()=>frame(),commit:commands=>{const t=controller?.frame().time??pendingSeek??effectsTime;playing=false;transact(commands);if(controller){controller.pause();controller.seek(t);refresh();}else{pendingPause=true;pendingSeek=t;}}});
+const behaviorTools=createBehaviorTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,getBottleControls:()=>bottleControls,play:()=>{playing=true;pendingPause=false;controller?.play();},notify:toast});
 const objectTools=createObjectTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,notify:toast});
 const flowTools=createFlowTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,notify:toast});
-const actorBehaviorTools=createActorBehaviorTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,play:()=>{playing=true;controller.play();},notify:toast});
+const actorBehaviorTools=createActorBehaviorTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,play:()=>{playing=true;pendingPause=false;controller?.play();},notify:toast});
 const gameTools=createGameTools({getDocument:()=>store.document,commit:transact});
-const sceneTools=createSceneTools({game:gameTools,getFrame:()=>frame(),actorBehaviors:actorBehaviorTools,flows:flowTools,objects:objectTools,behaviors:behaviorTools,contacts:contactTools,getDocument:()=>store.document,getSelection:()=>sceneSelection,select:selectSceneItem,commit:transact,editEntity:s=>{sceneSelection=null;sidebarView='character';if(s.kind==='actor'){selected=s.id;selectJoint(s.id,pack().joints[0].id);}else selectProp(s.id);drawSceneSidebar();drawTimeline();},play:()=>{playing=true;controller.play();},pause:()=>{playing=false;controller.pause();},isPlaying:()=>playing&&!reduced(),getTime:()=>effectsTime,setTime:t=>{effectsTime=t;refresh();},getSceneTime:()=>controller?.frame().time||0,setSceneTime:t=>{effectsTime=t;controller.seek(t);refresh();}});
+const sceneTools=createSceneTools({game:gameTools,getFrame:()=>frame(),actorBehaviors:actorBehaviorTools,flows:flowTools,objects:objectTools,behaviors:behaviorTools,contacts:contactTools,getDocument:()=>store.document,getSelection:()=>sceneSelection,select:selectSceneItem,commit:transact,editEntity:s=>{sceneSelection=null;sidebarView='character';if(s.kind==='actor'){selected=s.id;selectJoint(s.id,pack().joints[0].id);}else selectProp(s.id);drawSceneSidebar();drawTimeline();},play:()=>{playing=true;pendingPause=false;controller?.play();},pause:()=>{playing=false;pendingPause=true;controller?.pause();},isPlaying:()=>playing&&!reduced(),getTime:()=>effectsTime,setTime:t=>{effectsTime=t;refresh();},getSceneTime:()=>controller?.frame().time??pendingSeek??0,setSceneTime:t=>{effectsTime=t;if(controller){controller.seek(t);refresh();}else pendingSeek=t;}});
 function drawSceneSidebar(){document.querySelector('.sidebar.left').classList.toggle('scene-mode',sidebarView==='scene');$('scene-workspace').classList.toggle('active',sidebarView==='scene');$('character-workspace').classList.toggle('active',sidebarView==='character');sceneTools.tree($('scene-tree'));}
 function selectSceneItem(s){controller?.clearPreview(selected);sceneSelection=s;selectedProp=null;sidebarView='scene';overrides={};if(s.kind==='actor'){selected=s.id;if(pack()&&!pack().clips[clip])clip=Object.keys(pack().clips)[0];if(pack()&&!pack().joints.some(j=>j.id===joint))joint=pack().joints[0].id;}drawHierarchy();drawInspector();drawTimeline();mount();}
-$('scene-workspace').onclick=()=>{const item=sceneSelection||(store.document.groups?.length?{kind:'group',id:store.document.groups[0].id}:actor()?{kind:'actor',id:actor().id}:null);if(item)selectSceneItem(item);else{sidebarView='scene';drawSceneSidebar();}};$('character-workspace').onclick=()=>{controller.play();sceneSelection=null;sidebarView='character';drawHierarchy();drawInspector();drawTimeline();mount();};
-const animationGuides=createAnimationPreviewTools({stage:$('stage'),host:document.querySelector('.viewport'),getContext:()=>({available:!!actor()&&!sceneSelection&&!selectedProp&&tab==='timeline'&&inspector!=='surface',playing:playing&&!reduced(),document:store.document,actor:selected,clip,joint,time:previewTime,overrides,frame}),pause:()=>{playing=false;controller.pause();updateTime();}});
+$('scene-workspace').onclick=()=>{const item=sceneSelection||(store.document.groups?.length?{kind:'group',id:store.document.groups[0].id}:actor()?{kind:'actor',id:actor().id}:null);if(item)selectSceneItem(item);else{sidebarView='scene';drawSceneSidebar();}};$('character-workspace').onclick=()=>{pendingPause=false;controller?.play();sceneSelection=null;sidebarView='character';drawHierarchy();drawInspector();drawTimeline();mount();};
+const animationGuides=createAnimationPreviewTools({stage:$('stage'),host:document.querySelector('.viewport'),getContext:()=>({available:!!actor()&&!sceneSelection&&!selectedProp&&tab==='timeline'&&inspector!=='surface',playing:playing&&!reduced(),document:store.document,actor:selected,clip,joint,time:previewTime,overrides,frame}),pause:()=>{playing=false;pendingPause=true;controller?.pause();updateTime();}});
 const timelineTools=createTimelineTools({
  getContext:()=>actor()?({packId:actor().pack,clipId:clip,clip:pack().clips[clip],name:actor().name,retimeSummary:`This pack is used by ${store.document.actors.filter(a=>a.pack===actor().pack).length} character(s). Matching contact windows, fades and markers move together.`,canUndo:!!store.past.length,canRedo:!!store.future.length}):null,
  commit:next=>{store.transact([set(['packs',actor().pack,'clips',clip],next)]);overrides={};playing=false;persist();rebuild();},
@@ -302,7 +336,7 @@ $('actors').onchange=e=>{sceneSelection=null;selectedProp=null;selected=e.target
 $('clip').onchange=$('demo-action').onchange=e=>chooseAction(e.target.value);$('emotion').onchange=e=>{changeBehavior({autoFace:false});changeInput('emotion',e.target.value);};
 $('play').onclick=()=>{playing=!playing;overrides={};last=null;updateTime();};$('start').onclick=()=>seek(0);$('add-key').onclick=addKey;$('remove-key').onclick=removeKey;
 $('undo').onclick=()=>{store.undo();overrides={};persist();rebuild();};$('redo').onclick=()=>{store.redo();overrides={};persist();rebuild();};
-$('duplicate').onclick=()=>addActor(actor().pack,true);$('delete').onclick=()=>{const next=removeSceneEntity(store.document,'actor',selected);for(const p of next.props||[])if(store.document.props.find(v=>v.id===p.id)?.attachment&&!p.attachment){const live=evaluatedProps(store.document,frame()).find(v=>v.id===p.id);if(live&&!live.hidden)Object.assign(p,{x:live.x,y:live.y,rotation:wrapAngle(live.rotation)});}transact(['actors','props','emitters','lighting','ensemble','contacts','behaviorGraph','interactions','fluid','objects','objectGames','motionLayers','actorBehaviors','scroll','poseBindings','game'].filter(k=>next[k]!==undefined||store.document[k]!==undefined).map(k=>next[k]===undefined?{op:'delete',path:[k]}:set([k],next[k])));};
+$('duplicate').onclick=()=>addActor(actor().pack,true);$('delete').onclick=()=>{const next=removeSceneEntity(store.document,'actor',selected),currentFrame=frame();for(const p of next.props||[])if(currentFrame&&store.document.props.find(v=>v.id===p.id)?.attachment&&!p.attachment){const live=evaluatedProps(store.document,currentFrame).find(v=>v.id===p.id);if(live&&!live.hidden)Object.assign(p,{x:live.x,y:live.y,rotation:wrapAngle(live.rotation)});}transact(['actors','props','emitters','lighting','ensemble','contacts','behaviorGraph','interactions','fluid','objects','objectGames','motionLayers','actorBehaviors','scroll','poseBindings','game'].filter(k=>next[k]!==undefined||store.document[k]!==undefined).map(k=>next[k]===undefined?{op:'delete',path:[k]}:set([k],next[k])));};
 projectFiles=createProjectFiles({getDocument:()=>store.document,load,validate:doc=>new DocumentStore(doc),backup:doc=>localStorage.setItem(key+'.before-open',JSON.stringify(doc)),download,pickFallback:()=>$('file').click(),notify:toast,onChange:state=>{
  $('saved').textContent=state.busy?'Working…':state.name?(state.dirty?'Draft changes · ':'Saved · ')+state.name:'Recovery draft saved';
  $('reopen-project').disabled=state.busy||!state.recentName;
@@ -315,7 +349,7 @@ $('recover-project').onclick=()=>{try{const raw=localStorage.getItem(key+'.befor
 $('export').onclick=()=>download(store.document.id+'.posecraft.json',JSON.stringify(store.document,null,2));
 window.addEventListener('beforeunload',event=>{if(projectFiles.state().dirty){event.preventDefault();event.returnValue='';}});
 installStudioPWA({button:$('install-studio'),notify:toast});
-$('svg-export').onclick=()=>download(store.document.id+'.svg',renderSVG(store.document,frame()),'image/svg+xml');
+$('svg-export').onclick=()=>{const f=frame();if(!f)return toast('Scene runtime is still preparing…');download(store.document.id+'.svg',renderSVG(store.document,f),'image/svg+xml');};
 $('import').onclick=()=>projectFiles.open();$('file').onchange=async e=>{const file=e.target.files[0];if(file)await projectFiles.importFile(file);e.target.value='';};
 $('upgrade-rig').onclick=()=>{const p=pack(),type=['ona','dummy'].find(id=>library[id].packs[id].provenance?.source===p?.provenance?.source);if(!type||p.spatial){toast('This character already has a depth rig, or uses custom artwork.');return;}const next=addSpatialRig(structuredClone(p),type,{studies:false});if(type==='ona')addOnaArmJoints(next);transact([set(['packs',actor().pack],next),set(['requiredFeatures'],[...new Set([...(store.document.requiredFeatures||[]),'spatial-rig','hair-shell'])])],'Depth artwork added. Your existing clips remain editable; Undo restores the earlier rig.');};
 $('reload-demo').onclick=()=>{if(!demo)return;download(store.document.id+'-before-demo-reload.json',JSON.stringify(store.document,null,2));load(freshDemo());toast('Current demo loaded. Previous draft downloaded as a backup.');};
@@ -326,9 +360,9 @@ $('legacy').onclick=()=>{try{const old=localStorage.getItem('posecraft.studio.v1
 $('reset').onclick=reset;$('shake').onclick=shake;
 $('bones').onclick=()=>{bones=!bones;$('bones').classList.toggle('active',bones);mount();};$('limits').onclick=()=>{limits=!limits;bones=true;$('limits').classList.toggle('active',limits);$('bones').classList.add('active');mount();};
 $('select-tool').onclick=()=>{dragMode=false;$('select-tool').classList.add('active');$('drag-tool').classList.remove('active');};$('drag-tool').onclick=()=>{dragMode=true;$('select-tool').classList.remove('active');$('drag-tool').classList.add('active');};
-$('motion-policy').onchange=e=>{motionMode=e.target.value;controller.reducedMotion=reduced();controller.rebaseline();if(reduced())playing=false;refresh();};
+$('motion-policy').onchange=e=>{motionMode=e.target.value;if(controller){controller.reducedMotion=reduced();controller.rebaseline();}if(reduced())playing=false;refresh();};
 for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>{sceneSelection=null;selectedProp=null;drawProps();inspector=b.dataset.panel;drawInspector();mount();};
-for(const t of ['timeline','states'])$(t+'-tab').onclick=()=>{tab=t;overrides={};if(t==='states')controller.clearPreview(selected);drawTimeline();};
+for(const t of ['timeline','states'])$(t+'-tab').onclick=()=>{tab=t;overrides={};if(t==='states')controller?.clearPreview(selected);drawTimeline();};
 $('scene-panel').onclick=()=>{document.querySelector('.workspace').classList.toggle('show-scene');document.querySelector('.workspace').classList.remove('show-inspector');};$('inspector-panel').onclick=()=>{document.querySelector('.workspace').classList.toggle('show-inspector');document.querySelector('.workspace').classList.remove('show-scene');};
 function drawProps(){
  $('props').innerHTML='<option value="">Props</option>'+(store.document.props||[]).map(p=>`<option value="${p.id}" ${p.id===selectedProp?'selected':''}>${esc(p.name)}</option>`).join('');
@@ -351,7 +385,7 @@ $('add-prop').onclick=()=>{sceneSelection=null;const {width:w,height:h}=store.do
 $('show-colliders').onclick=()=>{colliders=!colliders;$('show-colliders').classList.toggle('active',colliders);mount();};
 function localPoint(actorId,x,y){const g=$('art').querySelector(`[data-actor="${actorId}"]`);return new DOMPoint(x,y).matrixTransform(g.getScreenCTM().inverse());}
 $('stage').addEventListener('pointerdown',e=>{if(e.button===0&&(behaviorTools.handlePointerDown?.(e,scenePoint)||actorBehaviorTools.handlePointerDown?.(e,scenePoint))){e.stopPropagation();$('stage').setPointerCapture(e.pointerId);}},true);
-$('stage').addEventListener('pointermove',e=>{if(behaviorTools.handlePointerMove?.(e,scenePoint)||actorBehaviorTools.handlePointerMove?.(e,scenePoint)){e.stopPropagation();behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');}},true);
+$('stage').addEventListener('pointermove',e=>{if(behaviorTools.handlePointerMove?.(e,scenePoint)||actorBehaviorTools.handlePointerMove?.(e,scenePoint)){e.stopPropagation();if(controller)behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');}},true);
 $('stage').addEventListener('pointerup',e=>{if(behaviorTools.handlePointerUp?.()||actorBehaviorTools.handlePointerUp?.()){e.stopPropagation();}},true);
 $('stage').addEventListener('pointercancel',()=>{behaviorTools.handlePointerUp?.();actorBehaviorTools.handlePointerUp?.();},true);
 $('stage').onpointerdown=e=>{
@@ -359,7 +393,7 @@ $('stage').onpointerdown=e=>{
  const propHit=e.target.closest('[data-prop]');if(!dragMode&&propHit){selectProp(propHit.dataset.prop);if(prop().attachment){toast('Edit attachment offsets in the Scene prop panel.');return;}const p=scenePoint(e.clientX,e.clientY);drag={type:'prop',start:p,origin:{x:prop().x,y:prop().y},next:null};$('stage').setPointerCapture(e.pointerId);return;}
  const hit=e.target.closest('[data-joint],[data-bone],[data-scene-joint]'),a=e.target.closest('[data-actor],[data-scene-actor]'),actorId=a?.dataset.actor||a?.dataset.sceneActor;
  if(!dragMode&&hit&&a&&behaviorConfig(store.document.actors.find(v=>v.id===actorId)?.behavior).mode!=='animated'){selectedProp=null;selected=actorId;inspector='feel';drawHierarchy();drawInspector();mount();runInteraction('tap');drag=null;return;}
- if(!dragMode&&hit&&a){const id=hit.dataset.joint||hit.dataset.bone||hit.dataset.sceneJoint;selectJoint(actorId,id);playing=false;if(channel()!=='rotation'){toast('Use the channel slider to adjust this value.');return;}const evaluated=frame().actors.find(a=>a.id===selected),w=pack().spatial?spatialKinematics(pack(),evaluated.pose)[id]:evaluated.world[id],p=localPoint(selected,e.clientX,e.clientY);drag={type:'pose',x:e.clientX,y:e.clientY,pivot:w,angle:Math.atan2(p.y-w.y,p.x-w.x),rotation:baseValue()};}
+ if(!dragMode&&hit&&a){const id=hit.dataset.joint||hit.dataset.bone||hit.dataset.sceneJoint;selectJoint(actorId,id);playing=false;if(channel()!=='rotation'){toast('Use the channel slider to adjust this value.');return;}const evaluated=frame()?.actors.find(a=>a.id===selected);if(!evaluated)return;const w=pack().spatial?spatialKinematics(pack(),evaluated.pose)[id]:evaluated.world[id],p=localPoint(selected,e.clientX,e.clientY);drag={type:'pose',x:e.clientX,y:e.clientY,pivot:w,angle:Math.atan2(p.y-w.y,p.x-w.x),rotation:baseValue()};}
  else drag={type:'card',x:e.clientX,y:e.clientY,origin:{...offset}};
  $('stage').setPointerCapture(e.pointerId);
 };
@@ -367,12 +401,12 @@ $('stage').onpointermove=e=>{if(!drag)return;if(drag.type==='prop'){const p=scen
 $('stage').onpointerup=()=>{const d=drag;drag=null;if(d?.type==='prop'&&d.next)editProp(d.next);};$('stage').onpointercancel=()=>{drag=null;mount();};
 $('stage').onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();if(prop()&&!dragMode&&!e.shiftKey){if(prop().attachment){toast('Edit attachment offsets in the Scene prop panel.');return;}editProp({x:clamp(prop().x+(e.key==='ArrowLeft'?-4:e.key==='ArrowRight'?4:0),0,store.document.bounds.width),y:clamp(prop().y+(e.key==='ArrowUp'?-4:e.key==='ArrowDown'?4:0),0,store.document.bounds.height)});return;}if(e.shiftKey||dragMode){offset.x=clamp(offset.x+(e.key==='ArrowLeft'?-16:e.key==='ArrowRight'?16:0),-170,170);offset.y=clamp(offset.y+(e.key==='ArrowUp'?-16:e.key==='ArrowDown'?16:0),-100,100);$('stage').style.transform=`translate(${offset.x}px,${offset.y}px)`;}else if(actor())pose(baseValue()+(e.key==='ArrowLeft'||e.key==='ArrowDown'?-2:2));};
 window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!['INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();(e.shiftKey?$('redo'):$('undo')).click();}});
-window.addEventListener('blur',()=>{drag=null;last=null;controller.rebaseline();});
+window.addEventListener('blur',()=>{drag=null;last=null;controller?.rebaseline();});
 window.addEventListener('pagehide',()=>sound.dispose());
-document.addEventListener('visibilitychange',()=>{last=null;controller.rebaseline();});media.addEventListener('change',()=>{controller.reducedMotion=reduced();controller.rebaseline();});
+document.addEventListener('visibilitychange',()=>{last=null;controller?.rebaseline();});media.addEventListener('change',()=>{if(controller){controller.reducedMotion=reduced();controller.rebaseline();}});
 rebuild();
 function tick(now){const dt=last===null||document.hidden?0:Math.min((now-last)/1000,.05);last=now;
- if(!document.hidden&&controller.stats?.execution!=='failed'){
+ if(!document.hidden&&controller&&renderer&&controller.stats?.execution!=='failed'){
  if(scenario){const t=(now-scenario.start)/1000;offset={x:scenario.origin.x+Math.sin(Math.min(t/.9,1)*Math.PI*2)*95,y:scenario.origin.y-Math.sin(Math.min(t/.9,1)*Math.PI)*25};$('stage').style.transform=`translate(${offset.x}px,${offset.y}px)`;if(t>.9)scenario=null;}
  if(playing&&!reduced())effectsTime+=dt;controller.animationPlaying=sceneSelection?playing:tab==='timeline'||playing;controller.sampleHost({...offset,time:now/1000});controller.step(drag?.type==='prop'?0:dt);
  if(playing&&!reduced()&&pack()&&!sceneSelection){if(tab==='timeline')previewTime=(previewTime+dt)%pack().clips[clip].duration;else{const r=selectedRuntime();previewTime=r.runtime.layers[0].time%pack().clips[pack().states[r.runtime.layers[0].state].clip].duration;}}
