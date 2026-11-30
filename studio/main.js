@@ -1,4 +1,5 @@
 import {renderMaterialLighting} from './material-lighting-tools.js';
+import {sceneCharacters} from '../src/scene-cast.js';
 import {demoURL} from './urls.js';
 import {siteNavHTML,demoEditorURL} from './site-nav.js';
 import {createProjectFiles} from './project-files.js';
@@ -423,7 +424,7 @@ function tick(now){const dt=last===null||document.hidden?0:Math.min((now-last)/1
  renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);updateTime();if(playing&&$('rotation')&&document.activeElement!==$('rotation-number')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}
  const s=selectedRuntime()?.spring;
  behaviorTools.update(controller.frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());actorBehaviorTools.update?.(controller.frame());
- $('status').textContent=sceneSelection?`Scene · ${store.document.groups?.length||0} folders · ${store.document.emitters?.length||0} effects`:`${store.document.actors.length} character${store.document.actors.length===1?'':'s'} · ${controller.stats?'Worker '+controller.stats.computeMs.toFixed(1)+' ms':'Main thread'} · ${title(joint)} · ${title(selectedRuntime()?.response.state||'calm')}${Object.keys(overrides).length?' · Unsaved pose, add a key':''}`;
+ $('status').textContent=sceneSelection?`Scene · ${store.document.groups?.length||0} folders · ${store.document.emitters?.length||0} effects`:`${(n=>n+' character'+(n===1?'':'s'))(sceneCharacters(store.document).length)} · ${controller.stats?'Worker '+controller.stats.computeMs.toFixed(1)+' ms':'Main thread'} · ${title(joint)} · ${title(selectedRuntime()?.response.state||'calm')}${Object.keys(overrides).length?' · Unsaved pose, add a key':''}`;
  if($('scene-time')&&document.activeElement!==$('scene-time'))$('scene-time').value=Math.min(+$('scene-time').max,controller.frame().time);
  if($('effect-time')&&document.activeElement!==$('effect-time'))$('effect-time').value=Math.min(60,effectsTime);
  $('motion-status').textContent=reduced()?'Still preview · motion disabled':`Lean ${Math.abs(s?.x||0).toFixed(1)}° · ${drag?.type==='card'?'Dragging':'Motion on'}`;

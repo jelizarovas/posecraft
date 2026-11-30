@@ -4,6 +4,7 @@ import './demos.css';
 import {demoCatalog,demoGroups,findDemo,loadDemo,loadedDemo} from '../examples/demo-catalog.js';
 import thumbnails from '../examples/demo-thumbnails.json';
 import {SoundEffects} from '../src/audio.js';
+import {sceneCharacters} from '../src/scene-cast.js';
 /**
  * The gallery shell loads only the catalog. A demo's data, its review helpers and
  * the player it needs load when it is selected; cards show baked thumbnails.
@@ -73,7 +74,7 @@ const actionReview=()=>{if(nativeGym||selected?.id!=='gym-routine')return null;c
 const sceneDuration=()=>selected?.id==='campfire-night'||documentData?.fluid?180:Math.min(180,Math.max(...documentData.actors.map(a=>{const p=documentData.packs[a.pack],state=p.states[a.inputs?.action]||p.states[p.initial];return p.clips[state.clip].duration;})));
 function select(id,seed,mode){
  const routed=id==='game-of-catch'&&(mode==='obstacles'||mode!=='open-field'&&selected?.id===id&&!!documentData?.objectGames?.[0]?.navigation),previousSkill=selected?.id===id?documentData?.objectGames?.[0]?.participants[0]?.skill:undefined;
- cleanup();selected=findDemo(id)||demoCatalog[0];documentData=null;helpers={};
+ cleanup();selected=findDemo(id)||demoCatalog[0];documentData=null;helpers={};$('download-demo').disabled=true;
  frame=null;time=0;last=null;debug=selected.id==='drop-lab';playing=!media.matches;const mine=token;
  const url=new URL(location.href);url.hash=selected.id;if(routed)url.searchParams.set('obstacles','1');else url.searchParams.delete('obstacles');history.replaceState(null,'',url);document.title=selected.title+' · Posecraft demos';
  document.querySelectorAll('[data-demo]').forEach(b=>{b.classList.toggle('active',b.dataset.demo===selected.id);b.setAttribute('aria-pressed',String(b.dataset.demo===selected.id));});
@@ -125,7 +126,7 @@ function start(mine,seed,mode,previousSkill,routed){
    else import('../src/worker.js').then(({WorkerSceneController})=>{if(mine===token)play(new WorkerSceneController(documentData,{onError:e=>{if(mine===token)report(e.message);}}));}).catch(error=>{if(mine===token)fail(error.message);});
   };
   const play=scene=>{
-   drawControls();controller=scene;controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=player.mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=player.mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):'Live · '+documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).length+' characters';}).catch(()=>{});transport();
+   drawControls();controller=scene;controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=player.mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=player.mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):(n=>'Live · '+n+(n===1?' character':' characters'))(sceneCharacters(documentData).length);}).catch(()=>{});transport();
   };
   if(!player.canUseIllustrationPreview(documentData))mountScene(null);
   else{
@@ -158,12 +159,12 @@ function show(f){
 }
 function send(){if(!ready||inFlight||pending===null)return;inFlight=true;worker.postMessage({type:'frame',time:pending});pending=null;}
 function requestFrame(){pending=Math.min(time,helpers.episodeDuration(documentData));send();}
-function transport(){scheduleGalleryFrame();const episode=documentData?.kind==='episode';$('demo-play').innerHTML=icon(playing?'pause':'play_arrow');$('demo-play').setAttribute('aria-label',playing?'Pause demo':'Play demo');if(failed){$('demo-time').textContent='Unavailable';}else if(!documentData){$('demo-time').textContent='Loading…';}else if(mapDemo||gameDemo||mountingPlayer||nativeGym||documentData.presentation==='live'&&!reviewLive){$('demo-time').textContent=playing?'Live illustration':'Paused';}else if(timedScenes.has(selected?.id)){const duration=sceneDuration(),t=scrubPending??(documentData.presentation==='live'||actionReview()?Math.min(duration,frame?.time||0):(frame?.time||0)%duration);$('demo-scrub').value=t;$('demo-time').textContent=(reviewLive?'Replay: ':'')+t.toFixed(1)+' / '+duration+' s';}else if(episode){$('demo-scrub').value=time;$('demo-time').textContent=time.toFixed(1)+' / '+helpers.episodeDuration(documentData).toFixed(0)+' s';}else $('demo-time').textContent=playing?'Live preview':'Paused';}
-const targets=()=>documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).filter(a=>$('demo-target')?.value==='all'||a.id===$('demo-target')?.value);
+function transport(){scheduleGalleryFrame();$('download-demo').disabled=!documentData||failed||mountingPlayer;const episode=documentData?.kind==='episode';$('demo-play').innerHTML=icon(playing?'pause':'play_arrow');$('demo-play').setAttribute('aria-label',playing?'Pause demo':'Play demo');if(failed){$('demo-time').textContent='Unavailable';}else if(!documentData){$('demo-time').textContent='Loading…';}else if(mapDemo||gameDemo||mountingPlayer||nativeGym||documentData.presentation==='live'&&!reviewLive){$('demo-time').textContent=playing?'Live illustration':'Paused';}else if(timedScenes.has(selected?.id)){const duration=sceneDuration(),t=scrubPending??(documentData.presentation==='live'||actionReview()?Math.min(duration,frame?.time||0):(frame?.time||0)%duration);$('demo-scrub').value=t;$('demo-time').textContent=(reviewLive?'Replay: ':'')+t.toFixed(1)+' / '+duration+' s';}else if(episode){$('demo-scrub').value=time;$('demo-time').textContent=time.toFixed(1)+' / '+helpers.episodeDuration(documentData).toFixed(0)+' s';}else $('demo-time').textContent=playing?'Live preview':'Paused';}
+const targets=()=>sceneCharacters(documentData).filter(a=>$('demo-target')?.value==='all'||a.id===$('demo-target')?.value);
 function resume(){playing=true;last=null;controller?.play();transport();}
 function drawControls(){
  $('demo-controls').innerHTML=`<label>Cast<select id="demo-target"><option value="all">Everyone</option></select></label><div id="demo-actions" class="demo-actions"></div>`;
- for(const a of documentData.actors.filter(a=>!a.layer||a.layer==='characters')){const option=document.createElement('option');option.value=a.id;option.textContent=a.name;$('demo-target').append(option);}
+ for(const a of sceneCharacters(documentData)){const option=document.createElement('option');option.value=a.id;option.textContent=a.name;$('demo-target').append(option);}
  const action=(id,label,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=label;b.onclick=()=>{resume();fn();};$('demo-actions').append(b);};
  if(selected.id==='wwzard-desk'){
   $('demo-target').parentElement.remove();
