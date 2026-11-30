@@ -43,6 +43,8 @@ Use the scene's `bounds.width / bounds.height` for the host aspect ratio. The ho
 
 `mountIllustration` is synchronous. Host calls such as `setInput`, `setVariable` and `dispatch` render on the next animation frame while the scene plays, so driving an input from a tween does not drop animation time. The scene clock advances in fixed steps, 120 per second by default; pass `stepRate: 240` to advance every frame on displays faster than 120 Hz, at about twice the simulation cost. It supplies the behavior and pointer providers. It returns a player with `dispatch`, `setVariable`, `setInput`, `play`, `pause`, `reset`, `seek`, `previewClip`, `clearPreview`, `controller` and `dispose`.
 
+To keep the mount itself DOM-only, build the controller ahead of time, for example in `requestIdleCallback`, and pass it as `controller`: `mountIllustration(host, scene, {...illustrationFeatures, controller: createIllustrationController(scene, illustrationFeatures)})`. It must come from the same scene object (unmutated since), with identical providers and the mount's effective `stepRate`, and must be fresh: not stepped, paused, mounted or disposed. Otherwise the mount throws `Invalid options.controller.` The controller ignores mount-only options, so the same options object works for both calls. An invalid `scroll` config or source throws before anything renders, leaving the host's existing children intact. The player owns it: `player.dispose()` disposes it, and so does a mount that fails after accepting it. Scenes that share a character can ship as overlays plus shared libraries; see [scene overlays](https://github.com/jelizarovas/posecraft/blob/main/docs/scene-overlays.md).
+
 Reduced motion follows the system preference by default. Hidden and offscreen hosts suspend the animation clock. Set `autoplay: false` to start paused. For a static accessible fallback, render an illustration image alongside your page content rather than relying on animation to convey essential information.
 
 ## React
@@ -75,7 +77,7 @@ Optional capabilities ship as separate subpath entries so sites only download wh
 
 | Subpath | Frozen provider | Provides | Named exports | Added gzip (measured / limit) |
 |---|---|---|---|---|
-| `@posecraft/runtime` (root) | — | Scene validation, illustration controller, SVG rendering, `mountIllustration` | See `index.d.ts` | 77,336 B / 82,850 B (whole entry) |
+| `@posecraft/runtime` (root) | — | Scene validation, illustration controller, SVG rendering, `mountIllustration` | See `index.d.ts` | 77,566 B / 82,850 B (whole entry) |
 | `@posecraft/runtime/features` | `illustrationFeatures` | `contactSolver`, `motionLayerSolver`, `actorBehaviorFactory` | `applyMotionLayers`, `ActorBehaviorRuntime` | 201 B / 250 B |
 | `@posecraft/runtime/canvas` | — | `mountRenderer` for `renderer: 'canvas'` | `mountRenderer`, `mountCanvas`, `renderCanvas`, `pickDrawing`, `drawingViewport`, `evaluateDrawing`, `CanvasCapabilityError` | 8,308 B / 9,150 B |
 | `@posecraft/runtime/react` | — | React adapter (optional peer `react`) | `PosecraftIllustration` | 584 B / 650 B |
@@ -86,9 +88,10 @@ Optional capabilities ship as separate subpath entries so sites only download wh
 | `@posecraft/runtime/kernel` | `kernelFeatures` | `kernelFactory`, `gazeFactory`: roles, reservations, broadcasts, timers, command completions, speech, switchable contacts, gaze | `BehaviorKernel`, `GazeRuntime`, `validateKernelDocument`, `assertKernelDocument` | 11,173 B / 11,350 B |
 | `@posecraft/runtime/locomotion` | `locomotionFeatures` | `locomotionFactory` (use with `kernelFeatures`) | `LocomotionRuntime`, `validateLocomotion`, `assertLocomotion` | 7,050 B / 7,700 B |
 | `@posecraft/runtime/state` | `stateFeatures` | `gameState` for `controller.snapshot()` / `restore()` | `captureGameState`, `restoreGameState`, `validateGameState`, `gameSceneSignature` | 5,811 B / 6,000 B |
+| `@posecraft/runtime/compose` | — | Resolve a scene overlay and its shared, content-hashed libraries into a full scene before mounting | `resolveScene`, `isSceneOverlay`, `libraryHash`, `contentHash` | 1,842 B / 1,900 B |
 | `@posecraft/runtime/sprite-puppet` | — | Standalone sprite-puppet playback with shared decoded atlases | `mountSpritePuppet`, `validateSpritePuppet`, `compileSpritePuppet`, `sampleSpritePuppet`, `drawSpritePuppet`, `drawSpriteFrame`, `spriteAtlasDimensions`, `spriteAtlasCacheStats`, `createSpritePuppetEmbed` and lower-level draw-list helpers | 10,729 B / 12,000 B |
 
-**Added gzip** is the gzip size an entry adds on top of the root entry, as measured by `npm run test:runtime-consumer` (`packages/runtime/test/consumer.mjs`), which fails above the limit. Figures are for this release build. The root entry plus `features` and the reference Wwwzard scene must stay within 100 KiB gzip; it measured 102,073 of 102,400 B.
+**Added gzip** is the gzip size an entry adds on top of the root entry, as measured by `npm run test:runtime-consumer` (`packages/runtime/test/consumer.mjs`), which fails above the limit. Figures are for this release build. The root entry plus `features` and the reference Wwwzard scene must stay within 100 KiB gzip; it measured 102,265 of 102,400 B.
 
 ```js
 import { mountIllustration, supportsIllustration } from '@posecraft/runtime';

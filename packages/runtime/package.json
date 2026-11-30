@@ -21,6 +21,7 @@
     "./prop-games": {"types": "./dist/prop-games.d.ts", "import": "./dist/prop-games.js", "default": "./dist/prop-games.js"},
     "./fluid": {"types": "./dist/fluid.d.ts", "import": "./dist/fluid.js", "default": "./dist/fluid.js"},
     "./sprite-puppet": {"types": "./dist/sprite-puppet.d.ts", "import": "./dist/sprite-puppet.js", "default": "./dist/sprite-puppet.js"},
+    "./compose": {"types": "./dist/compose.d.ts", "import": "./dist/compose.js", "default": "./dist/compose.js"},
     "./package.json": "./package.json"
   },
   "peerDependencies": {"react": ">=18"},

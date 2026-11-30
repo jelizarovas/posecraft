@@ -122,6 +122,14 @@
       "types": "./src/illustration.d.ts",
       "default": "./src/illustration.js"
     },
+    "./scene-compose": {
+      "types": "./src/scene-compose.d.ts",
+      "default": "./src/scene-compose.js"
+    },
+    "./scene-overlay-export": {
+      "types": "./src/scene-overlay-export.d.ts",
+      "default": "./src/scene-overlay-export.js"
+    },
     "./scene-poster": {
       "types": "./src/scene-poster.d.ts",
       "default": "./src/scene-poster.js"
@@ -297,6 +305,9 @@
     "tools/build-export-runtimes.mjs",
     "tools/compile-scene.mjs",
     "tools/export-scene-poster.mjs",
+    "tools/export-portfolio-overlays.mjs",
+    "tools/resolve-scene.mjs",
+    "docs/scene-overlays.md",
     "docs/scene-posters.md",
     "docs/live-scenes.md",
     "docs/fluids.md",
@@ -384,6 +395,7 @@
     "test:scene-export": "node test/scene-export-browser.mjs",
     "test:scene-poster": "node test/scene-poster-browser.mjs",
     "test:scene-poster-studio": "node test/scene-poster-studio-browser.mjs",
+    "test:scene-compose": "node test/scene-compose-browser.mjs",
     "export:poster": "node tools/export-scene-poster.mjs",
     "test:live-pointer": "node test/live-pointer-browser.mjs",
     "test:bottle-fluid": "node test/bottle-fluid-browser.mjs",
@@ -423,9 +435,10 @@
     "test:workout-browser": "node test/workout-browser.mjs",
     "test:workout-lazy": "node test/native-workout-lazy-browser.mjs",
     "build:runtime": "node tools/build-runtime-package.mjs",
-    "pack:runtime": "npm run build:runtime && npm run export:wwwzard && npm pack --workspace @posecraft/runtime --pack-destination releases",
+    "pack:runtime": "npm run build:runtime && npm run export:wwwzard && npm run export:portfolio-overlays && npm pack --workspace @posecraft/runtime --pack-destination releases",
     "export:wwwzard": "node tools/export-wwwzard.mjs",
     "export:portfolio": "node tools/export-portfolio-scenes.mjs",
+    "export:portfolio-overlays": "node tools/export-portfolio-overlays.mjs",
     "bake:thumbnails": "node tools/bake-demo-thumbnails.mjs",
     "check:thumbnails": "node tools/check-demo-thumbnails.mjs",
     "predev": "npm run build:runtime",
@@ -437,7 +450,7 @@
     "test:runtime-consumer": "node packages/runtime/test/consumer.mjs",
     "test:studio-files": "node --test test/project-files.test.js && node test/project-files-browser.mjs",
     "test:studio-pwa": "node test/studio-pwa-browser.mjs",
-    "release:prealpha": "npm run build:runtime && npm run export:wwwzard && npm run test:runtime-consumer"
+    "release:prealpha": "npm run build:runtime && npm run export:wwwzard && npm run export:portfolio-overlays && npm run test:runtime-consumer"
   },
   "peerDependencies": {
     "react": ">=18"
