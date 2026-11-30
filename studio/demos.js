@@ -14,6 +14,7 @@ import {gymIdleReviews} from '../examples/gym-idle-actions.js';
 import {gymAsymmetryReviews} from '../examples/gym-asymmetry.js';
 const gymActionReviews=[...gymGripReviews,...gymPreparationReviews,...gymSceneReviews,...gymIdleReviews,...gymAsymmetryReviews];
 import {lightingConfig} from '../src/lighting.js';
+import {lightPresets,presetMaterial} from '../examples/light-and-shade.js';
 import './demos.css';
 import {demoCatalog,demoGroups,createDemo,findDemo} from '../examples/showcase.js';
 import {EpisodeController,episodeDuration} from '../src/episode.js';
@@ -173,17 +174,25 @@ function drawControls(){
   for(const [value,label] of [['','More reactions…'],['share-missed','Missed offer'],['share-help','Friend calls out'],['burn','Burned treat']])beat.add(new Option(label,value));
   beat.onchange=()=>{const event=beat.value;if(event){resume();controller.triggerEnsemble(event);beat.value='';}};$('demo-actions').append(beat);
  }else if(selected.id==='light-and-shade'){
+  // Material lighting relights the cast; receiver lighting keeps cast shadows and the floor reflection.
   documentData.lighting=lightingConfig(documentData);
-  const relight=patch=>{Object.assign(documentData.lighting,patch);document.querySelectorAll('[data-light-control]').forEach(input=>input.value=documentData.lighting[input.dataset.lightControl]);renderer?.dispose();renderer=null;show(frame||controller.frame());};
-  const shading=document.createElement('label');shading.innerHTML='<span>Shading</span><select id="demo-shading" aria-label="Character shading"><option value="gradient">Soft gradient</option><option value="cel">Sharp / cel</option></select>';$('demo-controls').insertBefore(shading,$('demo-actions'));$('demo-shading').value=documentData.lighting.shading||'gradient';$('demo-shading').onchange=e=>relight({shading:e.target.value,enabled:true});
-  const source=document.createElement('label');source.innerHTML='<span>Light</span><select id="demo-light-type" aria-label="Light source"><option value="directional">Directional</option><option value="point">Moving point</option></select>';$('demo-controls').insertBefore(source,$('demo-actions'));$('demo-light-type').onchange=e=>{relight({type:e.target.value,motion:e.target.value==='point'?'orbit':'none',showSource:e.target.value==='point'});resume();};
-  action('light-warm','Warm',()=>{relight({enabled:true,color:'#fff1d6',ambient:.6,intensity:.8,gloss:.35});});
-  action('light-cool','Moonlight',()=>{relight({enabled:true,color:'#a8caff',ambient:.35,intensity:1.1,gloss:.5});});
-  action('light-flat','Flat',()=>relight({enabled:false}));
+  const cast=()=>documentData.materialLighting.actors,key=()=>documentData.materialLighting.lights[0];
+  const redraw=()=>{document.querySelectorAll('[data-light-control]').forEach(input=>input.value=documentData.lighting[input.dataset.lightControl]);document.querySelectorAll('[data-material-control]').forEach(input=>input.value=input.dataset.materialControl==='ambient'?documentData.materialLighting.ambient:key()[input.dataset.materialControl]);renderer?.dispose();renderer=null;show(frame||controller.frame());};
+  const relight=patch=>{Object.assign(documentData.lighting,patch);redraw();};
+  const look=name=>{const preset=lightPresets[name];documentData.materialLighting=presetMaterial(name,cast());Object.assign(documentData.lighting,{enabled:true,...preset.receiver});controller.setInput('studio-light','light',1);if(!playing)controller.tick?.();$('demo-light-level').value=1;document.querySelectorAll('[data-look]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.look===name)));$('demo-status').textContent=preset.label+' · material lighting';redraw();};
+  for(const [id,name,label] of [['light-warm','warm','Warm key'],['light-cool','moon','Moonlight'],['light-lamp','lamp','Desk lamp']]){action(id,label,()=>look(name));$(id).dataset.look=name;$(id).setAttribute('aria-pressed',String(name==='warm'));}
+  action('light-flat','Unlit',()=>{controller.setInput('studio-light','light',0);if(!playing)controller.tick?.();$('demo-light-level').value=0;relight({enabled:false});$('demo-status').textContent='Unlit · authored colors';});
   action('light-jump','Jump',()=>{for(const a of targets()){controller.clearPreview(a.id);controller.setInput(a.id,'action','tuck-jump');}});
   action('light-turn','Turn',()=>{for(const a of targets()){controller.clearPreview(a.id);controller.setInput(a.id,'action','turnaround');}});
-  const controls=document.createElement('div');controls.className='lighting-controls';controls.innerHTML=[['celThickness','Cel coverage',0,1,.05],['celIntensity','Cel intensity',0,1,.05],['angle','Direction',-180,180,1],['shadowLength','Shadow length',0,3,.05],['softness','Softness',0,16,1],['gloss','Highlights',0,1,.05],['reflection','Reflection',0,.8,.05]].map(([id,label,min,max,step])=>`<label>${label}<input data-light-control="${id}" aria-label="${label}" type="range" min="${min}" max="${max}" step="${step}" value="${documentData.lighting[id]}"></label>`).join('');$('demo-controls').append(controls);
-  controls.querySelectorAll('input').forEach(input=>input.oninput=()=>relight({enabled:true,[input.dataset.lightControl]:+input.value}));
+  const controls=document.createElement('div');controls.className='lighting-controls';
+  controls.innerHTML=`<label>Light level<input id="demo-light-level" aria-label="Light level" type="range" min="0" max="1" step=".05" value="1"></label>`
+   +[['angle','Key direction',-180,180,1],['intensity','Key intensity',0,2,.05],['ambient','Ambient',0,1,.05]].map(([id,label,min,max,step])=>`<label>${label}<input data-material-control="${id}" aria-label="${label}" type="range" min="${min}" max="${max}" step="${step}" value="${id==='ambient'?documentData.materialLighting.ambient:key()[id]}"></label>`).join('')
+   +[['shadowLength','Shadow length',0,3,.05],['softness','Softness',0,16,1],['reflection','Reflection',0,.8,.05]].map(([id,label,min,max,step])=>`<label>${label}<input data-light-control="${id}" aria-label="${label}" type="range" min="${min}" max="${max}" step="${step}" value="${documentData.lighting[id]}"></label>`).join('');
+  $('demo-controls').append(controls);
+  // The light level is a scene input, so it eases through the same path a website uses.
+  $('demo-light-level').oninput=e=>{controller.setInput('studio-light','light',+e.target.value);if(!playing){controller.tick?.();show(controller.frame());}};
+  controls.querySelectorAll('[data-material-control]').forEach(input=>input.oninput=()=>{const field=input.dataset.materialControl;if(field==='ambient')documentData.materialLighting.ambient=+input.value;else{key()[field]=+input.value;if(field==='angle')documentData.lighting.angle=+input.value;}redraw();});
+  controls.querySelectorAll('[data-light-control]').forEach(input=>input.oninput=()=>relight({enabled:true,[input.dataset.lightControl]:+input.value}));
  }else if(selected.id==='turn-and-pose'){
   const play=clip=>{for(const a of targets()){controller.clearPreview(a.id);controller.setInput(a.id,'action',clip);}for(const input of document.querySelectorAll('[data-spatial-control]')){input.value=0;input.nextElementSibling.value='0';}};
   action('study-turn','Turnaround',()=>play('turnaround'));action('study-glance','Look around',()=>play('glance'));action('study-reach','Reach & hide',()=>play('reach-depth'));action('study-jump','Tuck jump',()=>play('tuck-jump'));action('study-extremities','Hands & feet',()=>play('hands-feet'));

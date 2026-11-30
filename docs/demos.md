@@ -41,7 +41,7 @@ Open [the showcase](https://jelizarovas.github.io/posecraft/demos.html). Section
 | Interactive scenes | Ship in a bottle (`ship-in-a-bottle`) | Package | No: bottle fluid |
 | Interactive scenes | One more flight (`loveseat-stairs`) | Package | Yes, with `features` |
 | Interactive scenes | One more rep (`gym-routine`) | Package (2D) | Yes, with `features` |
-| Character studies | Light & shade (`light-and-shade`) | Package | Yes |
+| Character studies | Light & shade (`light-and-shade`) | Package | Yes, with `features` |
 | Character studies | Turn & pose (`turn-and-pose`) | Package | Yes |
 | Character studies | The expression lineup (`expression-ensemble`) | Package | Yes |
 | Physics labs | Shake & settle (`shake-and-settle`) | Worker | No: physics |
@@ -57,7 +57,7 @@ Every demo has a fullscreen button beside the playback controls. Native browser 
 
 ## Opening and sharing
 
-Episode demos have play/pause, a time slider and direct shot buttons. Interactive demos have a cast selector and their own controls. Reset restores the original demo. **Download project** exports the starting project; gallery interactions are temporary, except the Light & shade lighting settings which are included in its download. **Copy demo link** shares the selected demo, not the current playback time or live physics state.
+Episode demos have play/pause, a time slider and direct shot buttons. Interactive demos have a cast selector and their own controls. Reset restores the original demo. **Download project** exports the starting project; gallery interactions are temporary, except the Light & shade lighting look (material and receiver settings), which is included in its download. **Copy demo link** shares the selected demo, not the current playback time or live physics state.
 
 **Edit in Director** and **Edit in Studio** open a separate local copy. Demo drafts use storage keys ending in `.demo.<id>`, so they do not overwrite your regular Studio or Director draft. Reopening that demo's editor restores your edited copy. Export it to a file to keep or share it. The regular editor link in the gallery header opens your ordinary draft.
 

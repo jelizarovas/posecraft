@@ -3,7 +3,8 @@ const clamp=v=>Math.max(0,Math.min(1,v)),record=v=>v&&typeof v==='object'&&!Arra
 export function validateMaterialLighting(doc,check){
  const config=doc.materialLighting;if(config===undefined)return;
  const signal=(value,path)=>{const actor=doc.actors.find(a=>a.id===value?.actor),pack=doc.packs[actor?.pack],at=typeof value?.channel==='string'?value.channel.lastIndexOf('.'):-1,joint=value?.channel?.slice?.(0,at),channel=value?.channel?.slice?.(at+1);check(fields(value,['actor','channel','invert'])&&pack?.joints.some(j=>j.id===joint)&&['rotation','x','y','opacity','yaw','pitch','bend'].includes(channel)&&(value.invert===undefined||typeof value.invert==='boolean'),path,'Expected an existing normalized pose channel and optional inversion.');};
- check(fields(config,['weight','ambient','tint','actors','lights']),'materialLighting','Unknown material lighting field.');if(!record(config))return;
+ check(fields(config,['weight','ambient','tint','actors','lights','surfaces']),'materialLighting','Unknown material lighting field.');if(!record(config))return;
+ check(config.surfaces===undefined||typeof config.surfaces==='boolean','materialLighting.surfaces','Expected true or false.');
  signal(config.weight,'materialLighting.weight');check(finite(config.ambient,0,1),'materialLighting.ambient','Expected ambient strength 0..1.');check(color(config.tint),'materialLighting.tint','Expected six-digit tint.');
  if(config.actors!==undefined)check(Array.isArray(config.actors)&&config.actors.length<=32&&new Set(config.actors).size===config.actors.length&&config.actors.every(id=>doc.actors.some(a=>a.id===id)),'materialLighting.actors','Expected distinct scene actors.');
  check(Array.isArray(config.lights)&&config.lights.length<=2,'materialLighting.lights','Expected up to two material lights.');

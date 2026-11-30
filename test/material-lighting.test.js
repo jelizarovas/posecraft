@@ -89,3 +89,23 @@ test('material lighting caches invalidate on visibility, opacity, and in-place r
  assert.equal(updated.actors.has('character'),false);assert.equal(updated.actors.has('other'),true);
  c.dispose();
 });
+
+test('surfaces relights the receiver form gradient instead of flattening, identically in SVG and Canvas',async()=>{
+ const {createDemo}=await import('../examples/showcase.js');
+ const {IllustrationController}=await import('../src/illustration-core.js');
+ const {applyMotionLayers}=await import('../src/motion-layers.js');
+ const scene=createDemo('light-and-shade');assert.equal(scene.materialLighting.surfaces,true);
+ const controller=new IllustrationController(scene,{motionLayerSolver:applyMotionLayers});controller.step(.1);const frame=controller.frame();
+ const without=structuredClone(scene);without.materialLighting.surfaces=false;
+ const day=structuredClone(scene);delete day.materialLighting;day.requiredFeatures=day.requiredFeatures.filter(f=>f!=='material-lighting');
+ const lit=renderSVG(scene,frame),flat=renderSVG(without,frame),unlit=renderSVG(day,frame);
+ // Flat-fill parts keep pointing at their form gradients, and those gradients carry the material-lit colors.
+ assert.ok(lit.split("-surface)").length>flat.split("-surface)").length);
+ const ona=lit.slice(lit.indexOf('data-actor="ona"'));
+ const part=scene.packs.ona.parts.find(p=>!p.gradient&&ona.includes(`data-surface="${p.id}"`)).id;
+ const stopsOf=svg=>{const from=svg.slice(svg.indexOf('data-actor="ona"')),m=from.match(new RegExp(`data-surface="${part}"[^>]*>(.*?)</radialGradient>`));return [...m[1].matchAll(/stop-color="([^"]+)"/g)].map(x=>x[1]);};
+ assert.notDeepEqual(stopsOf(lit),stopsOf(unlit));
+ // Canvas draws the same radial ramp from the same lit color.
+ const command=evaluateDrawing(scene,frame).units.flatMap(u=>u.commands).find(c=>c.pick?.actor==='ona'&&c.pick?.part===part);
+ assert.equal(command.fill.type,'radial');assert.deepEqual(command.fill.stops.map(([,color])=>color),stopsOf(lit));
+});

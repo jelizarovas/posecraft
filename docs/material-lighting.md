@@ -33,6 +33,16 @@ Studio → Lighting → Authored material lighting creates and edits weight chan
 
 Verification: `test/material-lighting.test.js` checks daylight identity, directional response, multiplicative shuttering, deterministic flicker and SVG/Canvas parity. `test/material-lighting-browser.mjs` reviews the actual Contact artwork at 300 px, checks live restoration and unchanged path count, exercises Studio save/reopen, and measures two simultaneous renderer updates. Its desktop browser cost excludes raster/compositor work and is not physical-phone evidence.
 
+## Form shading on flat-fill rigs
+
+Material lighting relights authored gradient stops. A part with a single flat fill would otherwise receive one evaluated tone and lose the form gradient (cel band or soft ramp) that the scene's receiver lighting draws. Set `surfaces: true` to keep that form: the receiver builds its ramp from the material-lit color instead of the authored one. Parts with authored gradients are unchanged. SVG and Canvas build the same ramp. The default (`false`) keeps the original behavior, so existing scenes such as Wwwzard look the same.
+
+```js
+materialLighting: {weight: {actor: 'studio-light', channel: 'key.bend'}, ambient: .82, tint: '#5b4a6a', surfaces: true, lights: [...]}
+```
+
+Studio exposes it as **Lighting → Authored material lighting → Keep form shading on flat parts**. The [Light & shade](demos.md) study uses it with Ona and Dummy.
+
 ## Reflected color and emissive artwork
 
 Direct light multiplies the authored material color before adding its contribution. A purple robe therefore reflects purple/blue light instead of turning uniformly white. Ambient remains a separate low-intensity contribution. The revised Wwwzard preset uses a darker ambient level, blue-violet moonlight and a smaller cyan screen-light reach.

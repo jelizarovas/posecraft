@@ -1,6 +1,7 @@
 import {createWoodlandMap} from './woodland-map.js';
 import {createGameExample} from './game-scene.js';
 import {createHandoff} from './handoff.js';
+import {addStudioLighting} from './light-and-shade.js';
 import {createCatch} from './catch.js';
 import {createBottle} from './bottle.js';
 import {createLoveseat} from './loveseat.js';
@@ -40,7 +41,7 @@ export const demoCatalog=[
  {id:'loveseat-stairs',group:'interactive',title:'One more flight',category:'Two movers, one loveseat',description:'Two dummies haul a loveseat up an endless staircase. When one arm needs a break, the other hands carry the load.',features:['Shared hand contacts','Planted steps','Strain & rest'],instruction:'Review a step, weight transfer or arm rest at quarter speed. Open in Studio to edit the supporting grips and synchronized clips.',color:'#e6d9ca',kind:'scene'},
  {id:'gym-routine',group:'interactive',title:'One more rep',category:'Effort, failure and recovery',description:'Every attempt changes Atlas’s fatigue and thirst. He varies his pace, struggles, rests and takes water breaks between stations.',features:['Action variations','Stat-driven outcomes','Water breaks'],instruction:'Try Tired or Thirsty to affect later attempts. Live workout keeps going; recorded routines let you review fixed animation beats. Edit the actions and stats in Studio.',color:'#d4dad8',kind:'scene'},
  {id:'campfire-night',group:'interactive',title:'Campfire night',category:'Four friends after dark',description:'Four friends gather around the fire, chat, drift off and notice shooting stars. Distractions can burn dinner; sometimes a friend shares a treat.',features:['Editable emitters','Shared reactions','Seeded live events'],instruction:'An endless live illustration. Click the fire to put it out, drag a treat, or tug a head or hand. Open Studio to edit states, branches and pointer responses.',color:'#172b3a',kind:'scene'},
- {id:'light-and-shade',group:'studies',title:'Light & shade',category:'Lighting study',description:'A warm key light, soft shadows and a polished floor. Watch the light follow moving silhouettes.',features:['Surface gradients','Cast shadows','Floor reflections'],instruction:'Move the light, compare warm and cool presets, or jump to see the contact shadow soften. Open in Studio for receiver and shadow controls.',color:'#e2d3c4',kind:'scene'},
+ {id:'light-and-shade',group:'studies',title:'Light & shade',category:'Lighting study',description:'Material lighting relights each character’s own colors: a warm key, moonlight or a desk lamp, with cast shadows and a polished floor.',features:['Material lighting','Cast shadows','Floor reflections'],instruction:'Choose a look, turn the key light, or dim it to daylight colors. Jump to see the contact shadow soften. Open in Studio to edit the lights under Lighting → Authored material lighting.',color:'#e2d3c4',kind:'scene'},
  {id:'turn-and-pose',group:'studies',title:'Turn & pose',category:'2.5D character study',description:'Turn the head and body, reach in front or behind, and bring a knee toward the camera.',features:['Depth & overlap','Shape morphs','Keyable turns'],instruction:'Play an acting study, or pause with the sliders. Open in Studio to key Yaw, Pitch, Depth and Shape on a selected joint.',color:'#e5ddd2',kind:'scene'},
  {id:'shake-and-settle',group:'physics',title:'Shake & settle',category:'Phone motion & recovery',description:'Shake or turn your phone to tumble the cast. They get up and walk back to their marks.',features:['Phone sensors','Assisted get-up','Walk & return'],instruction:'Enable phone motion, or use Shake scene. Stop moving to let the cast recover. Select a character and tap the stage to walk somewhere.',color:'#d4e4df',kind:'scene'},
  {id:'www-after-hours',group:'episodes',title:'WWW after hours',category:'Short cartoon',description:'A late night at the studio. wwwzard takes a break, Ona has an idea, and Rusty wants attention.',features:['3 characters','3 camera shots','Expression timing'],instruction:'Play the scene, or scrub through the camera cuts. Open it in Director to change the performance.',color:'#dce6ee',kind:'episode'},
@@ -75,7 +76,7 @@ export function createDemo(id){
  if(id==='light-and-shade'){
   const doc=createDemo('turn-and-pose');doc.id=id;doc.name='Light & shade';doc.props=[rect('wall',400,150,800,300,'#d8d0c9'),rect('floor',400,375,800,150,'#beb4aa')];
   for(const a of doc.actors){a.transform.y=365-standingTarget(doc,a,doc.packs[a.pack],a.transform.x).box.bottom;a.inputs.action='glance';}
-  doc.lighting={enabled:true,shading:'cel',angle:-135,elevation:35,intensity:.8,ambient:.6,color:'#fff1d6',shadowColor:'#292438',softness:3,floorY:365,wallY:300,floorShadow:.24,wallShadow:.14,reflection:.22,gloss:.35};doc.requiredFeatures.push('scene-lighting');return doc;
+  return addStudioLighting(doc,'warm');
  }
  if(id==='turn-and-pose'){
   const doc=scene(id,'Turn & pose',[actor('ona','ona',250,285,1.8),actor('dummy','dummy',565,235,1.6)],[rect('backdrop',400,225,800,450,'#f1ece3'),rect('ground',400,395,800,110,'#dfd6c7')]);
