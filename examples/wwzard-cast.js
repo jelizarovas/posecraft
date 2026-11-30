@@ -68,6 +68,9 @@ function withdrawn(rest, amount) {
 }
 // The far sleeve folds cleanly only to about half bend without a rotation.
 const farLift = y => ({'rightHand.y': y, 'rightArm.bend': Math.min(.5, -y / 10)});
+// The near hand held in front of the body on the wave sleeve's own path
+// (0.3 is its halfway contour, at the chest). The wave frames place the hand.
+const chestHand = bend => ({'waveNear.bend': bend, 'waveNear.z': 0, 'leftArm.bend': 0, 'leftArm.rotation': 0, 'leftGrip.bend': 0});
 
 // The near arm's raise and lower follow greet's own keys (sleeve morph, fold
 // depth and their easings); only the hold between them is new. The wave morph
@@ -120,6 +123,7 @@ function feelingClips(clips) {
   // Earlier in the clench, so the near fist rests on the keys rather than at
   // the keyboard's front corner, where the angry lean would push it into the desk.
   const fists = heldPose(frustrated, .4);
+  const farOnly = amount => { const pose = withdrawn(rest, amount); for (const key of Object.keys(pose)) if (!/^(right|farRetract)/.test(key)) delete pose[key]; return pose; };
   const nearOnly = amount => { const pose = withdrawn(rest, amount); for (const key of Object.keys(pose)) if (/^(right|farRetract)/.test(key)) delete pose[key]; return pose; };
   return {
     // His ordinary state is the work loop itself.
@@ -143,12 +147,16 @@ function feelingClips(clips) {
       'rightArm.bend': [[0, 0], [.4, .5], [down + .3, .5], [down + .6, 0], [3.2, 0]],
       'head.rotation': [[0, 0], [up, -4], [up + .4, 0], [up + .8, -4], [up + 1.2, 0], [3.2, 0]],
     })),
-    // Hands slip back from the keys; a slow sigh every few seconds.
-    'feel-sad': poseLoop(5.6, withdrawn(rest, .3), {
-      'torso.y': [[0, 0], [1.6, 0], [2.6, -2.5], [3.6, 2.5], [4.6, 0], [5.6, 0]],
-      'head.rotation': [[0, 0], [1.6, 0], [2.6, -3], [3.8, 3], [5.6, 0]],
-      'hat.rotation': [[0, 0], [2.6, -2], [3.9, 2], [5.6, 0]],
-      'leftHand.rotation': [[0, 6], [5.6, 6]],
+    // Sunk deep into the robe, the hat brim pulled level over the hidden face
+    // and both hands slid back off the keys to lie limp at the keyboard edge.
+    // Nothing moves for a long beat, then one small breath in and a heavier
+    // settle out; the crown flops after the brim.
+    'feel-sad': poseLoop(5.6, {...withdrawn(rest, maxWithdraw), 'leftHand.rotation': 2, 'rightHand.rotation': 10, 'torso.y': 5, 'torso.bend': .2, 'head.rotation': 4, 'hat.rotation': 3, 'hat.y': 1}, {
+      'torso.y': [[0, 0], [1.8, 0], [2.8, -3], [4.2, 1.2], [5, .3], [5.6, 0]],
+      'head.rotation': [[0, 0], [1.8, 0], [2.8, -4], [4.2, 1], [5.6, 0]],
+      'hat.rotation': [[0, 0], [1.9, 0], [2.9, -2], [4.4, 1], [5.6, 0]],
+      'leftHand.rotation': [[0, 0], [1.8, 0], [2.8, -2], [4.2, 1], [5.6, 0]],
+      'rightHand.rotation': [[0, 0], [1.9, 0], [2.9, -3], [4.3, 1], [5.6, 0]],
     }),
     // Clenched fists on the keyboard: a tremor and two hammering wrist beats
     // per cycle. The fists rotate in place; they never press into the desk.
@@ -167,15 +175,19 @@ function feelingClips(clips) {
       'rightHand.rotation': wave(2.4, 3, 3, 1),
       'hatTip.bend': [[0, .35], [.6, .5], [1.2, .3], [1.8, .45], [2.4, .35]],
     }),
-    // Hands slack; the head sinks, catches itself, drifts again.
-    'feel-sleepy': poseLoop(4.6, withdrawn(rest, .25), {
-      'head.rotation': [[0, 2], [2.6, 12], [3, 16], [3.2, 4, 'smooth'], [3.6, 2], [4.6, 2]],
-      'torso.bend': [[0, .2], [2.6, .55], [3, .7], [3.3, .25], [4.6, .2]],
-      'torso.y': [[0, 1], [2.6, 3], [3, 4], [3.3, 0], [4.6, 1]],
-      'hat.rotation': [[0, 1], [2.8, 6], [3.1, 8], [3.4, 2], [4.6, 1]],
-      'hatTip.bend': [[0, .5], [2.8, .9], [3.2, .3], [3.6, .55], [4.6, .5]],
-      'leftHand.rotation': [[0, 8], [4.6, 8]],
-      'rightHand.rotation': [[0, -6], [4.6, -6]],
+    // Leaned back and slack, the far hand left on the keys: the near hand
+    // rolls loose off the keyboard while the head sinks forward and the hat slides down over the face. At the bottom
+    // of the nod he jerks upright; the hat lags, pops up and resettles, and
+    // the slow sink starts again.
+    'feel-sleepy': poseLoop(5.2, {...nearOnly(.25), 'leftHand.rotation': 2, 'hat.x': 2, 'hatTip.bend': .3}, {
+      'head.rotation': [[0, 0], [2.7, 12], [3.05, 17], [3.25, -4], [3.6, -2], [4.4, 0], [5.2, 0]],
+      'torso.bend': [[0, 0], [2.7, .35], [3.05, .5], [3.3, 0], [5.2, 0]],
+      'torso.y': [[0, 0], [2.7, 2], [3.05, 3], [3.3, -1], [3.6, 0], [5.2, 0]],
+      'torso.rotation': [[0, 0], [2.7, 3], [3.05, 4], [3.3, -2], [3.7, 0], [5.2, 0]],
+      'hat.rotation': [[0, 0], [2.7, 6], [3.1, 10], [3.3, 10], [3.45, -2], [3.75, 1], [4.2, 0], [5.2, 0]],
+      'hat.y': [[0, 0], [2.8, 2], [3.2, 4], [3.33, 4], [3.48, -1.5], [3.75, .5], [4.1, 0], [5.2, 0]],
+      'hatTip.bend': [[0, 0], [2.8, .2], [3.1, .4], [3.4, -.3], [3.65, .15], [4.1, 0], [5.2, 0]],
+      'leftHand.rotation': [[0, 0], [2.8, 6], [3.1, 9], [3.3, 0], [5.2, 0]],
     }),
     // Hand at the chin; the hat tips toward the question and back.
     'feel-curious': poseLoop(3.2, chin, {
@@ -184,21 +196,28 @@ function feelingClips(clips) {
       'hatTip.bend': [[0, .3], [.5, .5], [1, .05], [1.6, .4], [2.2, .1], [3.2, .3]],
       'leftHand.rotation': [[0, 0], [1.2, 5], [2, -3], [3.2, 0]],
     }),
-    // Shrinks into the hat: hands drawn in, a fast shiver.
-    'feel-scared': poseLoop(1.6, withdrawn(rest, maxWithdraw), {
-      'torso.x': wave(1.6, 1.2, 10),
-      'hat.x': wave(1.6, .8, 10, 1.1),
-      'torso.y': [[0, 0], [.8, 1], [1.6, 0]],
-      'hatTip.bend': [[0, 0], [.4, .15], [.8, -.05], [1.2, .2], [1.6, 0]],
+    // Recoils from the screen and shrinks under a hat pulled low: the near
+    // hand comes up in front of the chest as a guard, the far hand lifts
+    // above the lid, and everything trembles with a fast, small shiver.
+    'feel-scared': poseLoop(1.6, {...chestHand(.38), 'rightHand.y': -12, 'rightArm.bend': .5, 'rightArm.rotation': -20, 'torso.y': 3, 'torso.bend': .3, 'head.rotation': 5, 'hat.rotation': 4, 'hat.y': 3}, {
+      'torso.x': wave(1.6, .7, 12, 0, 0, 48),
+      'hat.x': wave(1.6, .5, 12, 1.1, 0, 48),
+      'waveNear.bend': wave(1.6, .012, 8, .4, 0, 32),
+      'rightHand.y': wave(1.6, .8, 8, 1.3, 0, 32),
+      'torso.y': [[0, 0], [.8, .8], [1.6, 0]],
+      'hatTip.bend': [[0, .05], [.4, .15], [.8, 0], [1.2, .18], [1.6, .05]],
     }),
-    // Near arm pulled in to the side; a sharp wince, then a slow recovery.
-    'feel-hurt': poseLoop(3.4, {...nearOnly(.3), 'rightHand.y': -2, 'rightArm.bend': .2}, {
-      'torso.y': [[0, 0], [.25, 4], [.6, 3], [2, 1], [3.4, 0]],
-      'torso.rotation': [[0, 0], [.25, 4], [.7, 3], [2.2, 1], [3.4, 0]],
-      'head.rotation': [[0, 0], [.25, 7], [.7, 5], [2.2, 2], [3.4, 0]],
-      'hatTip.bend': [[0, 0], [.3, .5], [.8, .3], [2.2, .1], [3.4, 0]],
-      'rightHand.y': [[0, 0], [.25, -4], [.7, -2], [2.2, 0], [3.4, 0]],
-      'rightArm.bend': [[0, 0], [.25, .2], [.7, .1], [2.2, 0], [3.4, 0]],
+    // Curled over the near hand, which presses into his side; the far hand
+    // braces on the desk and the hat cants toward the hurt side. He holds very
+    // still, breathing shallowly, until a small second wince.
+    'feel-hurt': poseLoop(6, {...chestHand(.22), 'rightHand.y': -2, 'rightArm.bend': .2, 'torso.x': 2, 'torso.y': 3}, {
+      'torso.y': [[0, 0], [1.4, .6], [2.8, 0], [3.6, 0], [3.75, 2.5], [4.3, 1.8], [6, 0]],
+      'torso.rotation': [[0, 0], [3.6, 0], [3.75, 3], [4.4, 2], [6, 0]],
+      'head.rotation': [[0, 0], [3.6, 0], [3.75, 4], [4.5, 3], [6, 0]],
+      'hat.rotation': [[0, 0], [3.6, 0], [3.8, 3], [4.6, 2], [6, 0]],
+      'hatTip.bend': [[0, 0], [3.75, 0], [3.9, .35], [4.3, .15], [6, 0]],
+      'waveNear.bend': [[0, 0], [3.6, 0], [3.75, .03], [4.6, .015], [6, 0]],
+      'rightHand.y': [[0, 0], [3.6, 0], [3.75, -1.5], [4.6, -.5], [6, 0]],
     }),
     // A wobbling orbit: torso leads, head and hat lag behind it.
     'feel-dizzy': loop(2.4, {
@@ -214,12 +233,17 @@ function feelingClips(clips) {
       'rightHand.y': wave(2.4, 2, 1, 2, -2),
       'rightArm.bend': wave(2.4, .2, 1, 2, .2),
     }),
-    // Hands off the keys, a long exhale, the hat settles.
-    'feel-relieved': poseLoop(4.4, withdrawn(rest, .3), {
-      'torso.y': [[0, 0], [1.2, -3], [2.6, 3], [3.4, 2], [4.4, 0]],
-      'head.rotation': [[0, 0], [1.2, -4], [2.6, 4], [3.4, 2], [4.4, 0]],
-      'hat.rotation': [[0, 0], [1.3, -2], [2.8, 3], [4.4, 0]],
-      'hatTip.bend': [[0, .1], [1.2, 0], [2.8, .4], [4.4, .1]],
+    // A hand to the chest and a lean back in the chair: a breath in, then a
+    // long exhale that drops the shoulders, with the hat tipping back on the
+    // release before it settles.
+    'feel-relieved': poseLoop(4.4, {...chestHand(.3), ...farOnly(.3), 'hat.y': -1}, {
+      'torso.y': [[0, 0], [1.1, -3], [1.5, -3], [2.7, 3], [3.5, 2], [4.4, 0]],
+      'torso.rotation': [[0, 0], [1.1, 1], [2.7, -3], [4.4, 0]],
+      'head.rotation': [[0, 0], [1.1, -3], [1.6, -4], [2.7, 4], [3.4, 3], [4.4, 0]],
+      'hat.rotation': [[0, 0], [1.2, -3], [1.5, -7], [2, -6], [2.8, -1], [4.4, 0]],
+      'hat.y': [[0, 0], [1.5, -2], [2.2, -1], [2.8, 0], [4.4, 0]],
+      'hatTip.bend': [[0, .1], [1.2, 0], [1.6, .15], [2.8, .45], [3.4, .35], [4.4, .1]],
+      'waveNear.bend': [[0, 0], [1.1, .02], [2.7, -.03], [3.1, -.01], [4.4, 0]],
     }),
     // Lifts the near hand to the brim and tips the hat down over the hidden
     // eye with a small seated bow, then lowers the hand back to the keys.
@@ -241,13 +265,13 @@ const expressions = {
   neutral: {},
   happy: {'head.rotation': -3, 'hat.rotation': -2},
   excited: {'head.rotation': -5, 'hat.rotation': -3, 'torso.x': -1},
-  sad: {'torso.y': 6, 'torso.bend': .8, 'head.rotation': 14, 'hat.rotation': 8, 'hatTip.bend': 1},
+  sad: {'torso.y': 6, 'torso.bend': .8, 'head.rotation': 14, 'hat.rotation': 8, 'hat.y': 3, 'hatTip.bend': 1},
   angry: {'torso.bend': .45, 'head.rotation': 5, 'hat.rotation': 7, 'hatTip.bend': .2},
   surprised: {'torso.rotation': -6, 'head.rotation': -10, 'hat.rotation': -8},
-  sleepy: {'torso.y': 4, 'torso.bend': .35, 'hat.rotation': 6, 'hatTip.bend': .45},
+  sleepy: {'torso.y': 4, 'torso.rotation': -4, 'torso.x': -4, 'torso.bend': .3, 'hat.rotation': 10, 'hat.y': 2, 'hatTip.bend': .2},
   curious: {'head.rotation': -6, 'hat.rotation': -5, 'torso.x': 2},
-  scared: {'torso.rotation': 5, 'head.rotation': 10, 'hat.rotation': 10, 'torso.bend': .6, 'torso.y': 4, 'hatTip.bend': .6},
-  hurt: {'torso.bend': .5, 'head.rotation': 6, 'hat.rotation': 4},
+  scared: {'torso.rotation': -4, 'torso.x': -3, 'torso.y': 7, 'torso.bend': .6, 'head.rotation': 12, 'hat.rotation': 6, 'hat.y': 4, 'hatTip.bend': .2},
+  hurt: {'torso.bend': .6, 'torso.rotation': 4, 'head.rotation': 8, 'hat.rotation': 10, 'hatTip.bend': .2},
   dizzy: {'hatTip.bend': .2},
   focused: {'torso.bend': .4, 'head.rotation': 8, 'hat.rotation': 3, 'torso.x': 2},
   relieved: {'torso.rotation': -8, 'torso.x': -3, 'head.rotation': -8, 'hat.rotation': -7},
@@ -276,6 +300,16 @@ function mergeStatic(parts) {
     merged.push(group ? {...part, id: group} : {...part});
   }
   return merged;
+}
+
+// A morph layer that follows the near sleeve's retraction: each of the
+// sleeve's nearRetract stops is turned into the wrist travel at that stop
+// (the sleeve's wrist edge is its 8th and 9th points) and handed to `at`.
+function retractLayer(sleeve, at) {
+  const layer = sleeve.spatial.morph.layers.find(item => item.channel === 'nearRetract.bend');
+  const wrist = d => { const n = d.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g).map(Number); return [(n[14] + n[16]) / 2, (n[15] + n[17]) / 2]; };
+  const base = wrist(sleeve.d), travel = d => wrist(d).map((value, i) => value - base[i]);
+  return {channel: 'nearRetract.bend', frames: layer.frames.map(frame => ({value: frame.value, target: at(travel(frame.target))})), target: at(travel(layer.target))};
 }
 
 /** One self-contained pack: the seated wizard plus his desk, keyboard and laptop. */
@@ -322,7 +356,11 @@ export function createWwzardCastPack() {
   };
   hero.parts.splice(sleeveIndex + 1, 0, {id: 'left-forearm-lit', joint: sleeve.joint, transform: sleeve.transform, d: forearm(wristAt(0)), fill: '#b0408c',
     gradient: {...structuredClone(sleeve.gradient), stops: [[0, '#7a2d6d'], [1, '#c957a2']]}, opacityChannel: 'waveNear.opacity',
-    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, morph: {channel: 'waveNear.bend', frames: [{value: .3, target: forearm(wristAt(.3))}, {value: .6, target: forearm(wristAt(.6))}], target: forearm(wristAt(1))}}});
+    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, morph: {channel: 'waveNear.bend', frames: [{value: .3, target: forearm(wristAt(.3))}, {value: .6, target: forearm(wristAt(.6))}], target: forearm(wristAt(1)),
+      // The sleeve's retraction moves its wrist too. Blending a raised hand
+      // into a withdrawn one mixes both layers, so the facet carries the same
+      // wrist travel as an additive layer and stays on the sleeve.
+      layers: [retractLayer(sleeve, wrist => forearm(wristAt(0).map((value, i) => value + wrist[i])))]}}});
   // The palm, thumb and fingers travel with the same wave frames instead of
   // through leftHand.x/y. Above 0.6 the wrist barely moves while the bend
   // still changes a lot, so a hand keyed separately would leave the sleeve in

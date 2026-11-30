@@ -178,7 +178,7 @@ test('the near hand stays on its sleeve and lit forearm through raise, hold, low
   };
   const worst = {sleeve: [0, ''], lit: [0, '']};
   // Every clip that raises the near hand, sampled at 60 Hz.
-  for (const id of ['greet', 'feel-wink', 'feel-excited', 'celebrate']) {
+  for (const id of ['greet', 'feel-wink', 'feel-excited', 'celebrate', 'feel-relieved', 'feel-scared', 'feel-hurt']) {
     const duration = pack.clips[id].duration;
     for (let t = 0; t <= duration + 1e-9; t += 1 / 60) {
       const c = new SceneController(createDemo('expression-ensemble')); c.previewClip('wwzard', id, t);
@@ -196,17 +196,56 @@ test('the near hand stays on its sleeve and lit forearm through raise, hold, low
   }
   assert.ok(worst.sleeve[0] <= 4, `sleeve wrist gap ${worst.sleeve[0].toFixed(2)} at ${worst.sleeve[1]}`);
   assert.ok(worst.lit[0] <= 4, `lit forearm gap ${worst.lit[0].toFixed(2)} at ${worst.lit[1]}`);
-  // Blends into rotated (angry) and retracting (scared) targets: these looser bounds
-  // capture known pre-existing visual blend defects tracked for an art fix, NOT
-  // acceptable wrist attachment. During excited->angry, leftHand.rotation pivots around
-  // the resting keyboard wrist while the raised hand lowers; during excited->scared,
-  // left-forearm-lit lacks a nearRetract.bend morph layer while fading out.
+  // Raised into withdrawn: the lit forearm carries the sleeve's retraction
+  // as a layer, so it stays on the wrist while it fades out.
+  const withdrawing = {sleeve: [0, ''], lit: [0, '']};
+  for (const target of ['sad', 'sleepy']) sampleBlend(withdrawing, ['emotion', 'excited', 1.4], 'emotion', target);
+  assert.ok(withdrawing.sleeve[0] <= 3, `raised->withdrawn sleeve gap ${withdrawing.sleeve[0].toFixed(2)} at ${withdrawing.sleeve[1]}`);
+  assert.ok(withdrawing.lit[0] <= 3, `raised->withdrawn lit forearm gap ${withdrawing.lit[0].toFixed(2)} at ${withdrawing.lit[1]}`);
+  // Known pre-existing defect, tracked for an art fix and NOT acceptable wrist
+  // attachment: during excited->angry, leftHand.rotation pivots around the
+  // resting keyboard wrist while the raised hand lowers.
   const angry = {sleeve: [0, ''], lit: [0, '']};
   sampleBlend(angry, ['emotion', 'excited', 1.4], 'emotion', 'angry');
   assert.ok(angry.sleeve[0] <= 18, `excited->angry sleeve gap ${angry.sleeve[0].toFixed(2)} at ${angry.sleeve[1]}`);
   assert.ok(angry.lit[0] <= 18, `excited->angry lit forearm gap ${angry.lit[0].toFixed(2)} at ${angry.lit[1]}`);
-  const scared = {sleeve: [0, ''], lit: [0, '']};
-  sampleBlend(scared, ['emotion', 'excited', 1.4], 'emotion', 'scared');
-  assert.ok(scared.sleeve[0] <= 4, `excited->scared sleeve gap ${scared.sleeve[0].toFixed(2)} at ${scared.sleeve[1]}`);
-  assert.ok(scared.lit[0] <= 32, `excited->scared lit forearm gap ${scared.lit[0].toFixed(2)} at ${scared.lit[1]}`);
+});
+
+test('quiet emotions keep the near hand attached through blends with their lineup neighbours', async () => {
+  const {morphPath, poseDefaults} = await import('../src/spatial.js');
+  const {interpolate} = await import('@posecraft/runtime/animation');
+  const pack = createDemo('expression-ensemble').packs.wwzard, part = id => pack.parts.find(p => p.id === id);
+  const sleeve = part('left-sleeve'), lit = part('left-forearm-lit'), palm = part('left-hand');
+  const numbers = d => d.match(/[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g).map(Number);
+  const contour = (p, pose) => numbers(morphPath(p, pose[p.spatial.morph.channel], pose));
+  const pivot = numbers(palm.transform).map(v => -v);
+  const hand = pose => {
+    const n = contour(palm, pose), rad = (pose['leftHand.rotation'] || 0) * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad), dx = n[0] - pivot[0], dy = n[1] - pivot[1];
+    return [pivot[0] + (pose['leftHand.x'] || 0) + dx * c - dy * s, pivot[1] + (pose['leftHand.y'] || 0) + dx * s + dy * c];
+  };
+  const wrists = {sleeve: pose => { const n = contour(sleeve, pose); return [(n[14] + n[16]) / 2, (n[15] + n[17]) / 2]; }, lit: pose => { const n = contour(lit, pose); return [(n[2] + n[4]) / 2, (n[3] + n[5]) / 2]; }};
+  const neutral = poseDefaults(pack), frames = [0, .3, .6, 1];
+  const design = Object.fromEntries(Object.entries(wrists).map(([key, wrist]) => [key, frames.map(bend => { const pose = {...neutral, 'waveNear.bend': bend}, w = wrist(pose), h = hand(pose); return [w[0] - h[0], w[1] - h[1]]; })]));
+  const worst = {sleeve: [0, ''], lit: [0, '']};
+  // Surprised and dizzy place the hand with leftHand.y over a bent arm, and
+  // angry and curious rotate it about the keyboard wrist; this design-offset
+  // measure does not model either, so their pairs are reviewed visually.
+  const others = wwzardEmotions.filter(e => !['surprised', 'dizzy', 'angry', 'curious'].includes(e));
+  for (const quiet of ['sad', 'sleepy', 'relieved', 'scared', 'hurt']) for (const other of others) for (const [from, to] of [[quiet, other], [other, quiet]]) {
+    if (from === to) continue;
+    const c = new SceneController(createDemo('expression-ensemble'));
+    c.setInput('wwzard', 'emotion', from); advance(c, 2.4); c.setInput('wwzard', 'emotion', to);
+    for (let i = 0; i < 30; i++) {
+      advance(c, 1 / 60);
+      const pose = wizard(c).pose, h = hand(pose), bend = pose['waveNear.bend'];
+      for (const key of ['sleeve', 'lit']) {
+        if (key === 'lit' && (pose['waveNear.opacity'] ?? 0) < .2) continue;
+        const w = wrists[key](pose), e = [0, 1].map(k => interpolate(frames.map((f, j) => [f, design[key][j][k]]), Math.max(0, Math.min(1, bend)), 'linear'));
+        const gap = Math.hypot(w[0] - h[0] - e[0], w[1] - h[1] - e[1]);
+        if (gap > worst[key][0]) worst[key] = [gap, `${from}->${to}+${i}`];
+      }
+    }
+  }
+  assert.ok(worst.sleeve[0] <= 5, `sleeve wrist gap ${worst.sleeve[0].toFixed(2)} at ${worst.sleeve[1]}`);
+  assert.ok(worst.lit[0] <= 5, `lit forearm gap ${worst.lit[0].toFixed(2)} at ${worst.lit[1]}`);
 });
