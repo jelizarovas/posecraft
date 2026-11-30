@@ -34,7 +34,9 @@ export class CommandBehaviorRuntime extends BehaviorRuntime {
    if(unbound){this.fail(action,'unbound-role',actor);continue;}
    if(command)try{validateObjectCommand(this.document,action.command);}catch{this.fail(action,'invalid-target',action.command.actor);continue;}
    const t=action.type;
-   if(t==='perform'&&action.id){if(!this.activities.start(action.activity,this.time,{...payload,id:action.id}))this.fail(action,'unavailable',this.graph.activities[action.activity]?.actor);}
+   // An actor graph performs a scene recipe for its owner; the scene graph plays it and routes the completion back.
+   if(t==='perform'&&this.owner){const ok=this.host.perform?.(action.activity,{...payload,actor:this.owner,...(action.id?{id:action.id}:{})});if(!ok&&action.id)this.fail(action,'unavailable',this.owner);}
+   else if(t==='perform'&&action.id){if(!this.activities.start(action.activity,this.time,{...payload,id:action.id}))this.fail(action,'unavailable',this.graph.activities[action.activity]?.actor);}
    else if(t==='role'){const holder=action.actor===null?null:this.ref(action.actor,payload),c=this.graph.roles[action.role].candidates;if(holder&&c&&!c.includes(holder))this.fail(action,'not-candidate',holder);else this.roles[action.role]=holder??null;}
    else if(t==='reserve')this.reserve(action);
    else if(t==='release')this.release(action.id);
@@ -46,10 +48,13 @@ export class CommandBehaviorRuntime extends BehaviorRuntime {
  /** Atomic: candidates are judged against one snapshot, and only a complete pick changes anything.
   * The reservation replaces one with the same id. A requested role held by a different reservation
   * fails the request (reason 'role-held') instead of tearing that reservation down; actors of every
-  * other reservation stay busy. `where` needs the candidate's own graph variable. */
- reserve(a){if(this.reservations.some(r=>r.id!==a.id&&r.roles.some(n=>a.roles.includes(n)))){this.dispatch(a.onFailure||'reservation.failed',{id:a.id,reason:'role-held'});return;}const replaced=new Set(this.reservations.filter(r=>r.id===a.id)),picked=[],busy=new Set(this.reservations.filter(r=>!replaced.has(r)).flatMap(r=>r.actors)),where=a.where;
-  for(const name of a.roles){const c=this.graph.roles[name].candidates,pool=this.document.actors.map(x=>x.id).filter(v=>{if(c&&!c.includes(v)||a.pool&&!a.pool.includes(v)||busy.has(v)||picked.includes(v)||!(this.host.available?.(v)??true))return false;if(!where)return true;const value=this.host.variable?.(v,where.variable);return value!==undefined&&compare[where.op](value,where.value);});
-   if(!pool.length){this.dispatch(a.onFailure||'reservation.failed',{id:a.id});return;}picked.push(pool[a.order==='document'?0:Math.floor(this.random()*pool.length)]);}
+  * other reservation stay busy. Candidates follow `pool` order (else document order); `order` takes the
+  * first ('document'), the last ('reverse') or a seeded pick ('random'). Every `where` condition must hold
+  * for the candidate's actor-graph variable or numeric/boolean input; a missing scope or input never matches. */
+ reserve(a){if(this.reservations.some(r=>r.id!==a.id&&r.roles.some(n=>a.roles.includes(n)))){this.dispatch(a.onFailure||'reservation.failed',{id:a.id,reason:'role-held'});return;}const replaced=new Set(this.reservations.filter(r=>r.id===a.id)),picked=[],busy=new Set(this.reservations.filter(r=>!replaced.has(r)).flatMap(r=>r.actors)),where=a.where===undefined?[]:Array.isArray(a.where)?a.where:[a.where],order=a.pool||this.document.actors.map(x=>x.id);
+  const fits=v=>where.every(w=>{const value=w.input!==undefined?this.host.input?.(v,w.input):this.host.variable?.(v,w.variable);return value!==undefined&&compare[w.op](value,w.value);});
+  for(const name of a.roles){const c=this.graph.roles[name].candidates,pool=order.filter(v=>!(c&&!c.includes(v)||busy.has(v)||picked.includes(v)||!(this.host.available?.(v)??true))&&fits(v));
+   if(!pool.length){this.dispatch(a.onFailure||'reservation.failed',{id:a.id});return;}picked.push(a.order==='document'?pool[0]:a.order==='reverse'?pool.at(-1):pool[Math.floor(this.random()*pool.length)]);}
   for(const r of replaced)this.release(r.id);a.roles.forEach((name,i)=>this.roles[name]=picked[i]);this.reservations.push({id:a.id,roles:[...a.roles],actors:picked});this.dispatch(a.onSuccess||'reservation.succeeded',{id:a.id,actor:picked[0]});}
  release(id){this.reservations=this.reservations.filter(r=>{if(id!==undefined&&r.id!==id)return true;r.roles.forEach((name,i)=>{if(this.roles[name]===r.actors[i])this.roles[name]=null;});return false;});}
  // Recipients and delays are sampled once; delivery order is (due microsecond, serial).
@@ -64,13 +69,14 @@ export class CommandBehaviorRuntime extends BehaviorRuntime {
  // The ordinary bounded tick, plus filters, role conditions, activity completions and broadcast deliveries.
  tick(dt){if(!Number.isFinite(dt)||dt<0)throw Error('Behavior elapsed time must be finite and nonnegative.');this.time+=dt;
   // Reduced motion has no running clock: active performs finish at once, and timed edges count as due on
-  // ticks that handled an event, so the graph settles forward after input but never churns on its own.
+  // ticks that handled an event (each at most once per tick), so the graph settles forward after input but never churns.
   const reduced=!!this.host.reduced?.();if(reduced)for(const a of this.activities.actions.values())if(a.active)a.startedAt=this.time-(a.end-a.start)/a.speed-1e-6;
-  for(const a of this.activities.advance(this.time)){if(a.payload.id)this.route('actor.action.completed',{actor:a.recipe.actor,id:a.payload.id});this.activities.actions.delete(a.recipe.actor);}let transitions=0,events=0,handled=false;
-  while(transitions<8&&events<16){const pending=this.queue.shift();if(pending){events++;handled=true;for(const h of this.handlers.get(pending.event)||[])if(this.matches(h.match,pending.payload))this.runActions(h.actions,pending.payload);}const choices=this.outgoing.get(this.state).filter(edge=>this.when(edge.when,pending?.payload||this.payload)&&(pending?edge.event===pending.event&&this.matches(edge.match,pending.payload):edge.after&&(reduced&&handled||this.time+1e-9>=this.deadlines.get(edge.id))));
+  for(const a of this.activities.advance(this.time)){if(a.payload.id)this.route('actor.action.completed',{actor:a.recipe.actor,id:a.payload.id});this.host.finished?.(a.recipe.actor,this.activities.pose(a.recipe.actor)?.pose);this.activities.actions.delete(a.recipe.actor);}let transitions=0,events=0,handled=false;const taken=new Set();
+  while(transitions<8&&events<16){const pending=this.queue.shift();if(pending){events++;handled=true;for(const h of this.handlers.get(pending.event)||[])if(this.matches(h.match,pending.payload))this.runActions(h.actions,pending.payload);}const choices=this.outgoing.get(this.state).filter(edge=>this.when(edge.when,pending?.payload||this.payload)&&(pending?edge.event===pending.event&&this.matches(edge.match,pending.payload):edge.after&&(reduced?!taken.has(edge.id)&&(handled||this.time+1e-9>=this.deadlines.get(edge.id)):this.time+1e-9>=this.deadlines.get(edge.id))));
    if(!choices.length){if(pending)continue;break;}
    let edge=choices[0];if(choices.length>1){let threshold=this.random()*choices.reduce((sum,e)=>sum+e.weight,0);for(const candidate of choices){threshold-=candidate.weight;if(threshold<0){edge=candidate;break;}}}
-   this.transitions++;transitions++;this.enter(edge.to,pending?.payload||this.payload);
+   // Under reduced motion each timed edge fires at most once per tick, so a retry loop settles instead of spinning.
+   if(!pending)taken.add(edge.id);this.transitions++;transitions++;this.enter(edge.to,pending?.payload||this.payload);
   }
   // Deliveries are enqueued into the recipient scope; unavailable (sleeping, previewed) recipients drop them.
   const now=micro(this.time);while(this.deliveries.length&&this.deliveries[0].due<=now){const{actor,event,id}=this.deliveries.shift();if(this.host.available?.(actor)??true)this.host.deliver?.(actor,event,{actor,...(id?{id}:{})});}

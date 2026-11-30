@@ -364,7 +364,9 @@ const entryIncrementalGzipLimits={
   'prop-games.js':11500,
   'fluid.js':9950,
   'kernel.js':11350,
-  'locomotion.js':5850,
+  // Fire-1: placement space, eased posture, turn-to-face with the profile band, anchor spots and the activity
+  // yaw hand-off grew the walker from 5.85 KB to about 6.2 KB gzip; about 10% headroom above that.
+  'locomotion.js':6800,
   'state.js':5750,
   'react.js':650,
   'animation.js':250,

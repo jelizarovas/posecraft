@@ -145,6 +145,25 @@ try{
  assert.equal(pipLoco.clearance,14);
  assert.equal(pipLoco.timeout,12);
  assert.deepEqual(pipLoco.avoid,{x:400,y:310,radius:42});
+ await page.locator('#loco-space').selectOption('placement');await page.locator('#loco-posture').selectOption({index:1});const posture=await page.locator('#loco-posture').inputValue();
+ {const e=(await saved()).locomotion.find(e=>e.actor==='pip');assert.equal(e.space,'placement');assert.equal(e.posture,posture);if(await page.locator('#loco-turn').count()){await change('#loco-turn',240);assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').turn,240);await change('#loco-turn','');}await page.locator('#loco-space').selectOption('pose');await page.locator('#loco-posture').selectOption('');const back=(await saved()).locomotion.find(e=>e.actor==='pip');assert.equal(back.space,undefined);assert.equal(back.posture,undefined);assert.equal(back.turn,undefined);}
+ // Anchor spots: where this walker stands for a named anchor (blank X and Y clears it).
+ {const names=Object.keys((await saved()).anchors),k=names.indexOf('stageSpot');assert.ok(k>=0);
+  await change(`#loco-spot-x-${k}`,270);assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots,undefined,'one coordinate alone is not saved');await change(`#loco-spot-y-${k}`,322);
+  assert.deepEqual((await saved()).locomotion.find(e=>e.actor==='pip').spots,{stageSpot:{x:270,y:322}});
+  await change(`#loco-spot-x-${k}`,'');await change(`#loco-spot-y-${k}`,'');assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots,undefined);}
+  // At most 16 spots per walker: a 17th is refused with a message; editing an existing spot still works. Undo restores the scene.
+ {const before=await saved(),extra=17-Object.keys(before.anchors).length;let steps=0;await tab('anchors');
+  for(let i=0;i<extra;i++){await change('#anchor-new-name','cap'+i);await page.locator('#anchor-add').click();steps++;}
+  await tab('locomotion');await page.locator('#loco-selected').selectOption('pip');const names=Object.keys((await saved()).anchors);assert.equal(names.length,17);
+  for(let k=0;k<16;k++){await change(`#loco-spot-x-${k}`,100+k);await change(`#loco-spot-y-${k}`,200);steps++;}
+  assert.equal(Object.keys((await saved()).locomotion.find(e=>e.actor==='pip').spots).length,16);
+  await change('#loco-spot-x-16',90);await change('#loco-spot-y-16',90);
+  assert.equal(Object.keys((await saved()).locomotion.find(e=>e.actor==='pip').spots).length,16,'a 17th spot is refused');assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots[names[16]],undefined);
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('at most 16 anchor spots'));
+  await change('#loco-spot-x-0',150);steps++;assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').spots[names[0]].x,150,'an existing spot can still be edited at the cap');
+  for(let i=0;i<steps;i++)await page.locator('#undo').click();
+  const after=await saved();assert.deepEqual(Object.keys(after.anchors),Object.keys(before.anchors));assert.deepEqual(after.locomotion,before.locomotion);}
  await page.locator('#loco-mode').selectOption('arc');
  assert.equal(await page.locator('#loco-avoid-enabled').isDisabled(),true);
  await page.locator('#loco-mode').selectOption('planar');
@@ -223,7 +242,9 @@ try{
  await page.locator('[data-reserve-pool="0"][value="pip"]').check();
  await page.locator('[data-reserve-pool="0"][value="fern"]').check();
  await page.locator('#action-reserve-order-0').selectOption('document');
- await page.locator('#action-reserve-where-var-0').selectOption('ready');
+ await page.locator('#action-reserve-order-0').selectOption('reverse');assert.equal((await saved()).behaviorGraph.handlers.at(-1).actions[0].order,'reverse');await page.locator('#action-reserve-order-0').selectOption('document');
+ await page.locator('#action-reserve-where-add-0').click();await page.locator('#action-reserve-where-src-0-0').selectOption('variable:ready');await page.locator('#action-reserve-where-val-0-0').selectOption('true');
+ await page.locator('#action-reserve-where-add-0').click();assert.equal((await saved()).behaviorGraph.handlers.at(-1).actions[0].where.length,2,'a second condition makes a list');await page.locator('#action-reserve-where-remove-0-1').click();
  await change('#action-reserve-ok-0','duo.ok');
  await change('#action-reserve-fail-0','duo.fail');
  assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'reserve',id:'duo',roles:['leader','helper'],pool:['pip','fern'],where:{variable:'ready',op:'eq',value:true},order:'document',onSuccess:'duo.ok',onFailure:'duo.fail'});
@@ -296,6 +317,20 @@ try{
  await page.locator('#action-add').click();
  await page.locator('#action-actor-0').selectOption('$role.leader');
  assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'cancelMotion',actor:'$role.leader'});
+
+ // cancelActivity: a scene recipe for pip (added through storage, then reopened); the editor is an actor picker
+ // limited to performers, never a Send event form, and its use declares graph-commands.
+ await page.evaluate(k=>{const d=JSON.parse(localStorage.getItem(k));d.behaviorGraph.activities={...(d.behaviorGraph.activities||{}),'pip-wave':{actor:'pip',variants:[{id:'once',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]}};d.requiredFeatures=[...new Set([...d.requiredFeatures,'action-variations'])];localStorage.setItem(k,JSON.stringify(d));},key);
+ await page.reload();await page.locator('#scene-workspace').click();await page.locator('#scene-behaviors').click();await tab('events');
+ await addHandler('run-cancel-activity');
+ await page.locator('#action-add-type').selectOption('cancelActivity');
+ await page.locator('#action-add').click();
+ assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'cancelActivity',actor:'pip'});
+ assert.equal(await page.locator('#action-event-0').count(),0,'cancelActivity has its own editor');
+ assert.deepEqual(await page.locator('#action-actor-0 option').evaluateAll(o=>o.map(v=>v.value)),['$actor','pip']);
+ await page.locator('#action-actor-0').selectOption('$actor');
+ assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'cancelActivity',actor:'$actor'});
+ assert.ok((await saved()).requiredFeatures.includes('graph-commands'));
 
  // contact action with target override
  await addHandler('run-contact');
@@ -539,7 +574,7 @@ try{
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({
   passed:true,
-  primitives:['roles','reserve','release','broadcast','lookAt','gaze-rig','moveTo','cancelMotion','locomotion-profile','anchors','graph-contacts','say','match','role-when','prop-object-clicks','live-inspector','export-entries','cold-load-lazy-kernel'],
+  primitives:['roles','reserve','release','broadcast','lookAt','gaze-rig','moveTo','cancelMotion','cancelActivity','locomotion-profile','anchor-spots','anchors','graph-contacts','say','match','role-when','prop-object-clicks','live-inspector','export-entries','cold-load-lazy-kernel'],
   screenshots:[`${shotDir}/roles.png`,`${shotDir}/anchors.png`,`${shotDir}/gaze.png`,`${shotDir}/locomotion.png`,`${shotDir}/contact-kernel.png`,`${shotDir}/actions-and-match.png`,`${shotDir}/live-inspector.png`,`${shotDir}/export.png`,`${shotDir}/mobile-390.png`],
  }));
 }finally{await browser.close();}

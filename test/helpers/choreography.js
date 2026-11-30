@@ -6,9 +6,14 @@
 // is replaced by authored behavior graphs, update that section so it reads and
 // drives the same facts through the new shapes; the recorder, the scenarios and
 // the invariants in the tests should not need to change.
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {spatialKinematics} from '../../src/spatial.js';
 import {createCampfire} from '../../examples/campfire.js';
 import {SceneController} from '../../src/scene.js';
+import {BehaviorKernel} from '../../src/behavior-kernel.js';
+import {GazeRuntime} from '../../src/gaze.js';
+import {LocomotionRuntime} from '../../src/locomotion.js';
 
 export const TICK=.05;
 /** Controllers clamp one step() to this many seconds. */
@@ -22,6 +27,12 @@ export function home(document,id){const t=document.actors.find(a=>a.id===id).tra
 // ADAPTER — baseline shapes (src/ensemble.js, examples/campfire.js).
 // =====================================================================
 
+/** Kernel providers a lightweight IllustrationController needs for the authored campfire (the plain
+ * illustration entry no longer imports them). */
+export const kernelProviders=Object.freeze({kernelFactory:BehaviorKernel,gazeFactory:GazeRuntime,locomotionFactory:LocomotionRuntime});
+/** A campfire saved before cooking graphs existed (createCampfire at 0f98016^): no actor graphs, no cooking
+ * inputs and the old fire graph without a helper role. */
+export function legacyCampfire(){return JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/campfire-pre-cooking.json.gz',import.meta.url))));}
 /** The campers that take part in the choreography, in document order. */
 export function campers(document){return document.ensemble?.members||document.actors.filter(a=>/^camper-/.test(a.id)).map(a=>a.id);}
 /** Changes the seed that drives unprompted social choices. */

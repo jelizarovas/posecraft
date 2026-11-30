@@ -265,3 +265,12 @@ function spritePuppetTypes(host: HTMLElement){
   void [dims.decodedBytes, rect[0], stats.decodedBytes, embed.code];
 }
 void spritePuppetTypes;
+import type { KernelAction } from 'posecraft/behaviors';
+import type { ActorBehaviorRuntime } from 'posecraft/actor-behaviors';
+const kernelActionTypes: KernelAction[] = [
+  { type: 'reserve', id: 'relight', roles: ['helper'], order: 'reverse', where: [{ input: 'busy', op: 'eq', value: false }, { variable: 'cooking', op: 'eq', value: false }] },
+  { type: 'reserve', id: 'single', roles: ['helper'], where: { input: 'busy', op: 'eq', value: false } },
+  { type: 'cancelActivity', actor: '$role.helper' },
+];
+const senseActors = (runtime: ActorBehaviorRuntime) => runtime.sense({ disabledActors: new Set(['a']) });
+void kernelActionTypes; void senseActors;

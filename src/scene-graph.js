@@ -48,15 +48,24 @@ export function removeSceneEntity(document,kind,id){
  const targetsRemoved=t=>!!t&&(kind==='actor'&&['actor','joint'].includes(t.type)&&t.actor===id||kind==='prop'&&t.type==='prop'&&t.prop===id||kind==='object'&&t.type==='object'&&t.object===id);
  if(kind==='actor'){if(next.gaze)next.gaze=next.gaze.filter(e=>e.actor!==id);if(next.locomotion)next.locomotion=next.locomotion.filter(e=>e.actor!==id);}
  if(next.anchors)next.anchors=Object.fromEntries(Object.entries(next.anchors).filter(([,t])=>!targetsRemoved(t)));
+ // A walker's spot for an anchor goes with the anchor.
+ for(const e of next.locomotion||[])if(e.spots){for(const name of Object.keys(e.spots))if(!Object.hasOwn(next.anchors||{},name))delete e.spots[name];if(!Object.keys(e.spots).length)delete e.spots;}
  if(kind!=='actor'&&next.interactions)next.interactions=next.interactions.filter(b=>!(kind==='prop'&&b.prop===id||kind==='object'&&b.object===id));
  const roles=next.behaviorGraph?.roles;
  if(kind==='actor'&&roles)for(const [name,role] of Object.entries(roles)){if(role.initial===id)role.initial=null;if(role.candidates?.includes(id)){role.candidates=role.candidates.filter(a=>a!==id);if(!role.candidates.length)delete roles[name];}}
- for(const graph of [next.behaviorGraph,...(next.actorBehaviors||[]).map(s=>s.graph)].filter(Boolean)){
-  if(kind==='actor'&&graph.activities)for(const [key,activity]of Object.entries(graph.activities))if(activity.actor===id)delete graph.activities[key];
-  const keep=action=>!(action.type==='object'&&(kind==='actor'&&(action.command.actor===id||action.command.from===id)||kind==='object'&&action.command.object===id))&&!(action.type==='perform'&&!graph.activities?.[action.activity])&&!(action.actor&&action.actor!=='$actor'&&!(typeof action.actor==='string'&&action.actor.startsWith('$role.')&&next.behaviorGraph?.roles?.[action.actor.slice(6)])&&!next.actors.some(a=>a.id===action.actor))&&!targetsRemoved(action.target)&&!(action.type==='emitter'&&!next.emitters?.some(e=>e.id===action.emitter))&&!(action.type==='ensemble'&&!next.ensemble)&&!(action.type==='input'&&action.actor==='$actor'&&!next.actors.some(a=>validBehaviorInput(next,a.id,action.input,action.value)));
-  for(const state of Object.values(graph.states))state.actions=state.actions.filter(keep);
-  for(const handler of graph.handlers||[])handler.actions=handler.actions.filter(keep);
-  for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=(activity[key]||[]).filter(keep);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=variant.onSuccess.filter(keep);}
+ const scopes=next.actorBehaviors||[];
+ if(kind==='actor'&&next.behaviorGraph?.activities)for(const [key,activity]of Object.entries(next.behaviorGraph.activities))if(activity.actor===id)delete next.behaviorGraph.activities[key];
+ for(const graph of [next.behaviorGraph,...scopes.map(s=>s.graph)].filter(Boolean)){
+  // Actor graphs perform scene recipes; the scene graph performs its own.
+  const recipes=graph===next.behaviorGraph?graph.activities:next.behaviorGraph?.activities;
+  const keep=action=>!(action.type==='object'&&(kind==='actor'&&(action.command.actor===id||action.command.from===id)||kind==='object'&&action.command.object===id))&&!(action.type==='perform'&&!recipes?.[action.activity])&&!(action.actor&&action.actor!=='$actor'&&!(typeof action.actor==='string'&&action.actor.startsWith('$role.')&&next.behaviorGraph?.roles?.[action.actor.slice(6)])&&!next.actors.some(a=>a.id===action.actor))&&!targetsRemoved(action.target)&&!(action.type==='emitter'&&!next.emitters?.some(e=>e.id===action.emitter))&&!(action.type==='ensemble'&&!next.ensemble)&&!(action.type==='input'&&action.actor==='$actor'&&!next.actors.some(a=>validBehaviorInput(next,a.id,action.input,action.value)));
+  // Every action list (states, handlers, recipe callbacks) drops dead actions and the removed actor from reserve pools.
+  const prune=list=>(list||[]).filter(keep).map(action=>action.type==='reserve'&&Array.isArray(action.pool)?{...action,pool:action.pool.filter(actor=>actor!==id)}:action);
+  for(const state of Object.values(graph.states))state.actions=prune(state.actions);
+  // Event filters that name the removed actor can never fire again.
+  if(kind==='actor'){if(graph.edges)graph.edges=graph.edges.filter(e=>e.match?.actor!==id);if(graph.handlers)graph.handlers=graph.handlers.filter(h=>h.match?.actor!==id);}
+  for(const handler of graph.handlers||[])handler.actions=prune(handler.actions);
+  for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=prune(activity[key]);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=prune(variant.onSuccess);}
  }
  if(next.lighting?.emitter&&!next.emitters?.some(e=>e.id===next.lighting.emitter)){delete next.lighting.emitter;next.lighting.enabled=false;}
  return next;
