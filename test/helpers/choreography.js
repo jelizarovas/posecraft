@@ -14,6 +14,8 @@ import {SceneController} from '../../src/scene.js';
 import {BehaviorKernel} from '../../src/behavior-kernel.js';
 import {GazeRuntime} from '../../src/gaze.js';
 import {LocomotionRuntime} from '../../src/locomotion.js';
+import {SceneObjects} from '../../src/scene-objects.js';
+import {applyContacts} from '../../src/contacts.js';
 
 export const TICK=.05;
 /** Controllers clamp one step() to this many seconds. */
@@ -29,10 +31,15 @@ export function home(document,id){const t=document.actors.find(a=>a.id===id).tra
 
 /** Kernel providers a lightweight IllustrationController needs for the authored campfire (the plain
  * illustration entry no longer imports them). */
-export const kernelProviders=Object.freeze({kernelFactory:BehaviorKernel,gazeFactory:GazeRuntime,locomotionFactory:LocomotionRuntime});
+export const kernelProviders=Object.freeze({kernelFactory:BehaviorKernel,gazeFactory:GazeRuntime,locomotionFactory:LocomotionRuntime,
+ // The authored share: the snack object and the receivers' graph-gated contacts.
+ objectFactory:SceneObjects,contactSolver:applyContacts});
 /** A campfire saved before cooking graphs existed (createCampfire at 0f98016^): no actor graphs, no cooking
  * inputs and the old fire graph without a helper role. */
 export function legacyCampfire(){return JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/campfire-pre-cooking.json.gz',import.meta.url))));}
+/** A campfire saved before sharing moved into graphs (createCampfire at 7b5ac48): conversations, dozing and meteors
+ * on graphs, sharing still in the legacy ensemble director. */
+export function preShareCampfire(){return JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/campfire-pre-share.json.gz',import.meta.url))));}
 /** The campers that take part in the choreography, in document order. */
 export function campers(document){return document.ensemble?.members||document.actors.filter(a=>/^camper-/.test(a.id)).map(a=>a.id);}
 /** Changes the seed that drives unprompted social choices. */
@@ -40,6 +47,8 @@ export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;
  // Graph-driven social life draws from the scene and camper graph seeds.
  if(document.behaviorGraph&&campers(document).every(id=>document.packs[document.actors.find(a=>a.id===id).pack].inputs?.social)){document.behaviorGraph.seed=(seed*2654435761)>>>0;for(const [i,s] of (document.actorBehaviors||[]).entries())s.graph.seed=(seed*2654435761+(i+1)*7919)>>>0;}
  return document;}
+/** A copy of the document with its campfire configuration (seed, members, sky, type) patched. */
+export function withCampfireConfig(document,patch){const d=structuredClone(document);Object.assign(d.ensemble,patch);return d;}
 /** Authoring: the scene graph's delay before an autonomous relight is attempted. */
 export function setRecoveryDelay(document,min,max){document.behaviorGraph.edges.find(e=>e.id==='recover').after={min,max};return document;}
 /** Scene-space centre of the fire (where tossed food should land). */
@@ -67,8 +76,17 @@ export function jointPoint(document,frame,id,joint){
 const fireStates=new Set(['warm','cold','blocked','pick','approach','relight','light','abort']);
 export function fireState(frame){const s=frame.behavior?.state??null;return s===null||fireStates.has(s)?s:'warm';}
 /** Normalised view of one frame. */
+/** The share in progress. Legacy files report it from the ensemble; authored shares are read from the scene graph
+ * (giver/receiver/caller roles and its `share-*` state), the snack object's owner and the receiver's reach contact. */
+// Scene-graph share states in the baseline's phase vocabulary (`carry`: the giver holds the gift ready or walks it over).
+const SHARE_PHASES={'share-pick':'prepare','share-prep':'prepare','share-carry':'carry','share-offer':'offer','share-call':'offer','share-wait':'offer','share-noticed':'notice','share-reach':'handoff','share-hold':'handoff','share-pass':'handoff','share-done':'eat','share-fail':'toss','share-end':'return','share-abort':'cancelled'};
+function shareOf(frame){
+ const e=frame.ensemble||{};if(e.share?.phase)return e.share;const roles=frame.behavior?.roles||{},state=frame.behavior?.state||'';if(!roles.giver||!roles.receiver)return null;
+ const snack=frame.objects?.find(o=>o.id==='snack'),phase=SHARE_PHASES[state]??'return',reach=frame.contacts?.find(c=>c.id==='share-reach-'+roles.receiver);
+ return {phase,giver:roles.giver,receiver:roles.receiver,owner:snack?.enabled&&snack.visible!==false?snack.owner?.actor??null:null,observer:roles.caller??null,noticed:['notice','handoff','eat'].includes(phase),giverHand:'take',receiverHand:'take',contact:reach?.active?reach.error:null};
+}
 export function observeCampfire(document,frame){
- const e=frame.ensemble||{},s=e.share||null;
+ const e=frame.ensemble||{},s=shareOf(frame);
  return {
   time:frame.time,
   events:(e.events||[]).map(v=>({type:v.type,actors:[...v.actors],time:v.time,detail:v.detail||''})),
@@ -164,19 +182,18 @@ export function near(a,b,eps=1e-6,path='$'){
 // Actors are chosen from what the run shows, never by id.
 // =====================================================================
 
-/** Moves the receiver of a forced share next to its giver (probing which pair the share picks). */
-function besideGiver(document){
- const probe=new SceneController(structuredClone(document));let s;try{trigger(probe,'share');s=observeCampfire(probe.document,probe.step(TICK)).share;}finally{probe.dispose();}
- const g=document.actors.find(a=>a.id===s.giver).transform,r=document.actors.find(a=>a.id===s.receiver).transform,side=r.x>=g.x?1:-1;Object.assign(r,{x:g.x+side*95,y:g.y});
-}
 const once=(at,run)=>({at,run});
 export const forcedScenarios={
  share:{until:20,steps:[once(0,c=>trigger(c,'share'))]},
  'share-missed':{until:15,steps:[once(0,c=>trigger(c,'share-missed'))]},
  'share-help':{until:18,steps:[once(0,c=>trigger(c,'share-help'))]},
- 'share-close':{until:14,document:besideGiver,steps:[once(0,c=>trigger(c,'share'))]},
- // Interrupt whoever is actually walking to the gift, part-way along.
- 'share-interrupted':{until:12,steps:[once(0,c=>trigger(c,'share')),{when:o=>o.share?.phase==='approach'&&o.actors[o.share.receiver].away>20,run:(c,o)=>retire(c,o.share.receiver)}]},
+  // The walker stops 10 units farther out than its clips were baked for and the reach contacts are nearly off: the hands
+ // end about 10 units apart, the contacts accept that, and the snack object's own transfer recheck (4 units) must refuse.
+ 'share-far':{until:18,document:d=>{for(const g of d.actorBehaviors)for(const st of Object.values(g.graph.states))for(const a of st.actions)if(a.id==='share-walk')a.target.standOff+=10;for(const c of d.contacts.filter(c=>c.id.startsWith('share-reach-')))Object.assign(c,{threshold:1000,weight:.001});},steps:[once(0,c=>trigger(c,'share'))]},
+ // Interrupt whichever partner is actually walking, part-way along.
+ 'share-interrupted':{until:14,steps:[once(0,c=>trigger(c,'share')),{when:o=>!!o.share&&[o.share.giver,o.share.receiver].some(id=>o.actors[id].away>20),run:(c,o)=>retire(c,[o.share.giver,o.share.receiver].find(id=>o.actors[id].away>20))}]},
+ // Douse the fire while the gift is being carried or offered.
+ 'share-doused':{until:16,steps:[once(0,c=>trigger(c,'share')),{when:o=>['carry','offer'].includes(o.share?.phase),run:douse}]},
  meteor:{until:6,steps:[once(0,c=>trigger(c,'meteor'))]},
  'meteor-unobserved':{until:6,steps:[once(0,c=>{for(const id of campers(c.document))retire(c,id);trigger(c,'meteor');})]},
  burn:{until:3,steps:[once(0,c=>trigger(c,'burn'))]},

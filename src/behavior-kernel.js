@@ -37,7 +37,7 @@ export class BehaviorKernel {
   * deliveries, scoped performs and their completions run in up to four extra zero-time rounds. */
  // `round` runs one zero-time pass: actor graphs, then the scene graph.
  settle(round){const c=this.controller,g=sceneGraph(c),scopes=c.actorBehaviors?.scopes||[];if(!c.reducedMotion)return;
-  for(let i=0;i<4;i++){const pending=(g?.queue.length||0)+(g?.deliveries?.length||0)+[...(g?.activities?.actions.values()||[])].filter(a=>a.active).length+scopes.reduce((n,s)=>n+s.runtime.queue.length+(s.runtime.deliveries?.length||0),0);if(!pending&&i)break;round();}}
+  for(let i=0;i<4;i++){const pending=this.pending().length+(g?.queue.length||0)+(g?.deliveries?.length||0)+[...(g?.activities?.actions.values()||[])].filter(a=>a.active).length+scopes.reduce((n,s)=>n+s.runtime.queue.length+(s.runtime.deliveries?.length||0),0);if(!pending&&i)break;round();this.contactCheck();}}
  disabled(){return new Set(this.controller.actors.filter(a=>a.preview||a.sleeping).map(a=>a.actor.id));}
  busy(actor){return !!(this.gaze?.busy(actor)||this.locomotion?.busy(actor)||this.speech[actor]);}
  // Run initial-state actions once the scene graph and every actor graph exist (scene graph first).
@@ -65,16 +65,19 @@ export class BehaviorKernel {
  continued(id){for(const [actor,s] of Object.entries(this.speech))if(s.id===id)delete this.speech[actor];}
  /** Per-contact overrides for the contact solver: resolved role endpoints, graph switching and release fades. */
  contactActivations(time=this.clock){const out={},roles=sceneGraph(this.controller)?.roles||{},ref=v=>{const m=typeof v==='string'&&roleRef.exec(v);return m?roles[m[1]]??null:v;};
-  for(const c of this.document.contacts||[]){const s=this.contacts[c.id];if(!s&&!roleRef.test(c.actor)&&!roleRef.test(c.target?.actor))continue;const t=s?.target||c.target,actor=ref(c.actor),other=t.actor===undefined?undefined:ref(t.actor),weight=!s||s.enabled?1:s.release!==null&&c.fadeOut>0?(s.from??1)*clamp(1-(time-s.release)/c.fadeOut,0,1):0;
-   out[c.id]={actor,target:other===undefined?t:{...t,actor:other},enabled:(s?weight>0:c.enabled)&&actor!==null&&other!==null,weight,...(s?{elapsed:time-s.at}:{})};}
+  for(const c of this.document.contacts||[]){const s=this.contacts[c.id];if(!s&&!roleRef.test(c.actor)&&!roleRef.test(c.target?.actor))continue;const t=s?.target||c.target,actor=ref(c.actor),other=t.actor===undefined?undefined:ref(t.actor),reduced=this.controller.reducedMotion,weight=!s||s.enabled?1:!reduced&&s.release!==null&&c.fadeOut>0?(s.from??1)*clamp(1-(time-s.release)/c.fadeOut,0,1):0;
+   out[c.id]={actor,target:other===undefined?t:{...t,actor:other},enabled:(s?weight>0:c.enabled)&&actor!==null&&other!==null,weight,...(s?{elapsed:reduced?Math.max(time-s.at,c.start+(c.fadeIn||0)):time-s.at}:{})};}
   return out;}
  tick(dt){const c=this.controller,reduced=c.reducedMotion,disabled=this.disabled(),time=this.clock+=dt;let probe;const frame=()=>probe??=this.probe();
   if(this.locomotion){this.route(this.locomotion.tick(dt,time,frame,reduced,disabled),'move');probe=undefined;}
   if(this.gaze)this.route(this.gaze.tick(dt,time,frame,reduced,disabled),'look');
-  const pending=Object.entries(this.contacts).filter(([,s])=>s.enabled&&s.status==='pending');if(!pending.length)return;const results=c.frame().contacts||[],activations=this.contactActivations();
+  this.contactCheck();}
+ pending(){return Object.entries(this.contacts).filter(([,s])=>s.enabled&&s.status==='pending');}
+ // Reduced motion has no running clock: an activation is already faded in, and one that is not satisfied fails at once.
+ contactCheck(){const c=this.controller,reduced=c.reducedMotion,time=this.clock,pending=this.pending();if(!pending.length)return;const results=c.frame().contacts||[],activations=this.contactActivations();
   for(const [contact,s] of pending){const spec=this.document.contacts.find(v=>v.id===contact),r=results.find(r=>r.id===contact),base={actor:activations[contact].actor,contact,id:s.id,gen:s.gen};
    if(r?.active&&r.error!==null&&r.error<=(spec.threshold??3)){s.status='done';this.route([{...base,type:spec.onSatisfied||'contact.satisfied',error:r.error}],'contact');}
-   else if(time-s.at+1e-9>=(spec.timeout??1)+spec.start+(spec.fadeIn||0)){s.status='failed';this.route([{...base,type:'actor.command.failed',reason:!activations[contact].enabled?'unbound-role':r?.reason==='target-unavailable'?'lost-target':'unreachable'}],'contact');}
+   else if(reduced||time-s.at+1e-9>=(spec.timeout??1)+spec.start+(spec.fadeIn||0)){s.status='failed';this.route([{...base,type:'actor.command.failed',reason:!activations[contact].enabled?'unbound-role':r?.reason==='target-unavailable'?'lost-target':'unreachable'}],'contact');}
   }
  }
  apply(frame){const disabled=this.disabled(),g=sceneGraph(this.controller),performing=new Set(g?.activities?[...g.activities.actions.keys()]:[]);let f=this.locomotion?this.locomotion.apply(frame,disabled,performing):frame;if(this.gaze&&!this.probing)f=this.gaze.apply(f,disabled);const speech=Object.entries(this.speech);return speech.length?{...f,speech:speech.map(([actor,s])=>({actor,...s}))}:f;}

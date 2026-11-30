@@ -14,7 +14,7 @@ export function validateSceneObjects(doc,check){
  check(doc.objects===undefined||Array.isArray(doc.objects)&&objects.length<=64,'objects','Expected up to 64 shared objects.');
  const ids=new Set();
  for(const [i,o]of objects.entries()){
-  const p='objects.'+i;check(fields(o,['id','name','shape','x','y','radius','width','height','rotation','fill','mass','restitution','friction','damping','category','mask','depth','enabled','owner']),p,'Unknown shared object field.');if(!record(o))continue;
+  const p='objects.'+i;check(fields(o,['id','name','shape','x','y','radius','width','height','rotation','fill','mass','restitution','friction','damping','category','mask','depth','enabled','owner','path','stroke']),p,'Unknown shared object field.');if(!record(o))continue;
   check(id(o.id)&&!ids.has(o.id),p+'.id','Expected unique object ID.');ids.add(o.id);check(typeof o.name==='string'&&o.name.length>0&&o.name.length<=100,p+'.name','Expected object name.');
   check(['circle','box'].includes(o.shape),p+'.shape','Expected circle or static box.');for(const k of ['x','y'])check(finite(o[k]),p+'.'+k,'Expected finite position.');
   check(/^#[0-9a-fA-F]{6}$/.test(o.fill),p+'.fill','Expected six digit color.');check(finite(o.mass,0,100),p+'.mass','Mass is 0..100; zero is static.');
@@ -22,6 +22,8 @@ export function validateSceneObjects(doc,check){
   for(const [k,a,b]of [['rotation',-180,180],['restitution',0,1],['friction',0,1],['damping',0,10],['depth',-10000,10000]])if(o[k]!==undefined)check(finite(o[k],a,b),p+'.'+k,'Value is outside its supported range.');
   for(const k of ['category','mask'])if(o[k]!==undefined)check(Number.isInteger(o[k])&&finite(o[k],0,65535),p+'.'+k,'Expected collision bit mask.');
   if(o.enabled!==undefined)check(typeof o.enabled==='boolean',p+'.enabled','Expected boolean.');
+  // Optional artwork: an SVG path in object space drawn instead of the circle or box, and its outline color.
+  if(o.path!==undefined)check(typeof o.path==='string'&&o.path.length<=2000&&/^[MLHVCSQTAZmlhvcsqtaz0-9.,eE\s+-]+$/.test(o.path),p+'.path','Expected path data up to 2000 characters.');if(o.stroke!==undefined)check(/^#[0-9a-fA-F]{6}$/.test(o.stroke),p+'.stroke','Expected six digit color.');
   if(o.owner!==undefined){check(o.mass>0,p+'.owner','Static objects cannot have an owner.');const a=doc.actors.find(a=>a.id===o.owner?.actor);check(fields(o.owner,['actor','joint','offsetX','offsetY','breakDistance'])&&doc.packs[a?.pack]?.joints.some(j=>j.id===o.owner.joint),p+'.owner','Expected an existing actor joint.');for(const k of ['offsetX','offsetY','breakDistance'])if(o.owner?.[k]!==undefined)check(finite(o.owner[k],k==='breakDistance'?1:-200,500),p+'.owner.'+k,'Invalid grip offset or break distance.');}
  }
  if(doc.objectPhysics!==undefined){const p=doc.objectPhysics;check(fields(p,['gravity','floorY','actorCollisions']), 'objectPhysics','Unknown shared physics setting.');if(record(p)){if(p.gravity!==undefined)check(finite(p.gravity,0,3000),'objectPhysics.gravity','Gravity is 0..3000 pixels/s².');if(p.floorY!==undefined)check(finite(p.floorY,0,doc.bounds.height),'objectPhysics.floorY','Floor must be inside scene.');if(p.actorCollisions!==undefined)check(typeof p.actorCollisions==='boolean','objectPhysics.actorCollisions','Expected boolean.');}}
@@ -62,7 +64,7 @@ export class SceneObjects {
   if(!b.enabled)return false;
   if(c.type==='attach'||c.type==='transfer'){
    if(c.type==='attach'&&b.owner||c.type==='transfer'&&b.owner?.actor!==c.from)return false;
-   const owner={actor:c.actor,joint:c.joint,offsetX:c.offsetX||0,offsetY:c.offsetY||0},p=objectGrip(this.document,frame,owner);if(!p||Math.hypot(b.x-p.x,b.y-p.y)>(c.maxDistance??b.radius+6))return false;
+   const owner={actor:c.actor,joint:c.joint,offsetX:c.offsetX||0,offsetY:c.offsetY||0},p=objectGrip(this.document,frame,owner),held=b.owner&&objectGrip(this.document,frame,b.owner);if(held){b.x=held.x;b.y=held.y;}if(!p||Math.hypot(b.x-p.x,b.y-p.y)>(c.maxDistance??b.radius+6))return false;
    const from=b.owner?.actor;b.owner=owner;b.x=p.x;b.y=p.y;b.vx=b.vy=0;this.emit({type:'object-attached',object:b.id,actor:owner.actor,from});return true;
   }
   if(c.actor&&b.owner?.actor!==c.actor)return false;

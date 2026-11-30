@@ -56,6 +56,8 @@ export function requiredKernelFeatures(doc){
   if([c.gate,c.threshold,c.onSatisfied,c.timeout].some(v=>v!==undefined))needed.add('graph-contacts');
  }
 
+ for(const r of Object.values(record(doc.behaviorGraph?.activities)?doc.behaviorGraph.activities:{}))if(r?.hold!==undefined)needed.add('graph-commands');
+
  for(const b of Array.isArray(doc.interactions)?doc.interactions:[]){
   if(record(b)&&(b.prop!==undefined||b.object!==undefined))needed.add('target-interactions');
  }

@@ -63,7 +63,9 @@ export function removeSceneEntity(document,kind,id){
   const prune=list=>(list||[]).filter(keep).map(action=>action.type==='reserve'&&Array.isArray(action.pool)?{...action,pool:action.pool.filter(actor=>actor!==id)}:action);
   for(const state of Object.values(graph.states))state.actions=prune(state.actions);
   // Event filters that name the removed actor can never fire again.
-  if(kind==='actor'){if(graph.edges)graph.edges=graph.edges.filter(e=>e.match?.actor!==id);if(graph.handlers)graph.handlers=graph.handlers.filter(h=>h.match?.actor!==id);}
+  // So do role conditions that compare a holder with it.
+  const names=e=>e.match?.actor===id||[].concat(e.when??[]).some(c=>c?.role!==undefined&&c.value===id);
+  if(kind==='actor'){if(graph.edges)graph.edges=graph.edges.filter(e=>!names(e));if(graph.handlers)graph.handlers=graph.handlers.filter(h=>!names(h));}
   for(const handler of graph.handlers||[])handler.actions=prune(handler.actions);
   for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=prune(activity[key]);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=prune(variant.onSuccess);}
  }
