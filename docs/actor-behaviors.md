@@ -133,6 +133,6 @@ New campfire scenes save four cooking graphs. Each graph controls its camper's h
 
 Old scenes without actor graphs retain their previous cooking behavior. `convertCampfireCooking(document)` returns a revised clone, preserving existing actor graphs and artwork. Studio can commit that result as one undoable edit; it must not replace a user's saved draft silently.
 
-The saved graphs now own cooking decisions. The ensemble still plans social attention, meteor reactions, sharing, relighting routes and hand-contact choreography. This is not a claim that all campfire behavior has moved into editable graphs.
+The saved graphs now own cooking decisions. Heat, distraction and busyness arrive through ordinary actor inputs (`input.heating`, `input.distracted`, `input.busy`); the numeric heat is still written back for the pose. Serving and burning play authored `serve` and `burn` clips. On a new campfire the scene graph also reserves a helper (reverse document order, skipping anyone cooking or reacting), walks them around the fire with `moveTo`, relights, and sends them home. Conversation, dozing, meteors and sharing still run through the ensemble. Older campfire files without a `helper` role keep the previous relight path.
 
 `test/actor-behaviors.test.js` verifies independent actors, scoped events, bounded signals, modified cooking thresholds, cold heat, explicit migration, preview pause and cached full/illustration replay.

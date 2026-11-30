@@ -54,7 +54,8 @@ export class SceneController {
     this.graph=null;this.actorBehaviors=null;this.kernel=kernelNeeded(this.document)?new BehaviorKernel(this,{gazeFactory:GazeRuntime,locomotionFactory:LocomotionRuntime}):null;
     this.graph=this.document.behaviorGraph&&this.document.presentation!=='sequence'?new (this.kernel?.Runtime||BehaviorRuntime)(this.document,{apply:(action,payload)=>this.applyGraphAction(action,payload),host:this.kernel?.host(false)}):null;
     this.actorBehaviors=this.document.actorBehaviors?.length&&this.document.presentation!=='sequence'?new ActorBehaviorRuntime(this.document,actorBehaviorContext(this)):null;
-    if(this.ensemble)this.ensemble.authoredCooking=new Set((this.actorBehaviors?this.document.actorBehaviors:[]).filter(s=>s.outputs?.some(b=>b.source==='campfire.heat')).map(s=>s.actor));
+    if(this.ensemble)this.ensemble.authoredCooking=new Set((this.actorBehaviors?this.document.actorBehaviors:[]).filter(s=>s.outputs?.some(b=>b.source==='campfire.heat'||b.source==='input.heat')).map(s=>s.actor));
+    this.ensemble?.bindCampfire?.(this);
     this.pointers=new ScenePointerInteraction(this.document,{dispatch:(event,payload)=>this.dispatch(event,payload)});
     this.kernel?.start();
     for(const a of this.actors)if(a.behavior.autoRecover&&a.behavior.mode!=='floating'&&a.behavior.mode!=='animated'){a.recovery=new RecoveryMotion(this.document,a.actor,a.pack,this.frame().actors.find(f=>f.id===a.actor.id),{walkX:a.actor.transform.x});a.recovery.tick(1);}
@@ -87,7 +88,8 @@ export class SceneController {
   setActorVariable(actor,name,value){const spec=this.document.actorBehaviors?.find(s=>s.actor===actor);validateBehaviorVariable(spec?.graph,name,value);if(!this.actorBehaviors)return;this.actorBehaviors.setVariable(actor,name,value);this.record({type:'actor-variable',actor,name,value});}
   dispatchActor(actor,event,payload={}){return this.dispatch(event,{...payload,actor});}
   setVariable(name,value){validateBehaviorVariable(this.document.behaviorGraph,name,value);if(!this.graph)return;if(!this.replaying)this.record({type:'variable',name,value});this.graph.setVariable(name,value);this.graph.tick(0);}
-  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble||!ensembleEvents.includes(type))throw new Error('Unknown ensemble event.');this.ensemble.advance(this.time,new Set(this.actors.filter(a=>a.preview||this.graph?.hasActivity(a.actor.id)||a.behavior.mode!=='animated'||a.runtime.inputs.action!=='campfire').map(a=>a.actor.id)));this.ensemble.trigger(type,payload);if(!this.replaying)this.record({type:'ensemble',event:type,payload});}
+  ensembleCast(posing){return new Set(this.actors.filter(a=>a.preview||a.behavior.mode!=='animated'||(a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire')||(posing&&this.graph?.hasActivity(a.actor.id)&&!this.ensemble?.claims(a.actor.id))).map(a=>a.actor.id));}
+  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble||!ensembleEvents.includes(type))throw new Error('Unknown ensemble event.');this.ensemble.advance(this.time,this.ensembleCast(false));this.ensemble.bindCampfire?.(this);this.ensemble.trigger(type,payload);if(!this.replaying)this.record({type:'ensemble',event:type,payload});}
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(event){if(!this.replaying)for(const fn of this.listeners)fn({...event,time:this.time});}
   respond(a,state,duration=.2,strength=1){
@@ -187,10 +189,12 @@ export class SceneController {
     this.gamePerformance?.tick(STEP,this.reducedMotion);
     if(this.objects&&!this.reducedMotion&&this.animationPlaying){this.objects.tick(STEP,this.frame());this.propGames?.tick(STEP,this.frame());}
     if(this.fluid&&!this.reducedMotion&&this.animationPlaying)this.fluid.tick(STEP);
-    if(this.graph&&this.ensemble){this.ensemble.advance(this.time,new Set(this.actors.filter(a=>a.preview||this.graph?.hasActivity(a.actor.id)||a.behavior.mode!=='animated'||a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire').map(a=>a.actor.id)));if(this.ensemble.drainEvents)for(const {event,...payload} of this.ensemble.drainEvents())this.graph.dispatch(event,payload);}
-    this.graph?.tick(this.reducedMotion||!this.animationPlaying?0:STEP);
+    if(this.graph&&this.ensemble){this.ensemble.advance(this.time,this.ensembleCast(false));this.ensemble.bindCampfire?.(this);if(this.ensemble.drainEvents)for(const {event,...payload} of this.ensemble.drainEvents())this.graph.dispatch(event,payload);}
+    {const restoreVolunteer=this.ensemble?.focusVolunteer?.(this)??(()=>{});try{this.graph?.tick(this.reducedMotion||!this.animationPlaying?0:STEP);}finally{restoreVolunteer();}}
+    this.ensemble?.beforeActors?.(this);
     tickActorBehaviors(this,this.reducedMotion||!this.animationPlaying?0:STEP,new Set(this.actors.filter(a=>a.sleeping||a.preview||a.behavior.mode!=='animated').map(a=>a.actor.id)));
     this.kernel?.tick(this.reducedMotion||!this.animationPlaying?0:STEP);
+    this.ensemble?.afterKernel?.(this);
     this.pointers?.step(STEP);
     for (const a of this.actors) {
       if(a.sleeping)continue;
@@ -245,7 +249,7 @@ export class SceneController {
       const clip=preview?.clip||action?.clip||pack.states[runtime.layers[0].state]?.clip,definition=pack.clips[clip],elapsed=preview?.time??action?.clipTime??runtime.layers[0].time,clipTime=preview||action?elapsed:definition?.loop?elapsed%definition.duration:Math.min(elapsed,definition?.duration??elapsed);
       return { id: actor.id, clip, clipTime, ...(action?{activity:action.activity,...(action.shapeBlend?{shapeBlend:action.shapeBlend}:{})}:{}), pose, inputs, world, response:response.state, physics:behavior.mode==='animated'?null:physics?.diagnostics||null, recovery:recovery?{phase:recovery.phase,blocked:recovery.blocked,target:{x:recovery.to.x,y:recovery.to.y}}:null,state: recovery?.phase==='walking'||recovery?.phase==='returning'?'walk':preview?.clip || action?.activity || runtime.layers[0].state, spring: { ...spring } };
     }) };
-    let evaluated=this.ensemble?this.ensemble.apply(frame,new Set(this.actors.filter(a=>a.preview||this.graph?.hasActivity(a.actor.id)||a.behavior.mode!=='animated'||a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire').map(a=>a.actor.id))):frame;
+    let evaluated=this.ensemble?this.ensemble.apply(frame,this.ensembleCast(true)):frame;
     if(this.fluid)evaluated=this.fluid.apply(evaluated,{disabledActors:new Set(this.actors.filter(a=>a.preview).map(a=>a.actor.id))});
     if(this.graph){evaluated.behavior=this.graph.snapshot();evaluated.emitterOverrides={...this.graph.emitterOverrides,...evaluated.emitterOverrides};}
     evaluated=applyMotionLayers(this.document,evaluated,{disabledActors:new Set(this.actors.filter(a=>a.sleeping||a.preview).map(a=>a.actor.id))});
@@ -253,6 +257,7 @@ export class SceneController {
     if(this.propGames)evaluated=this.propGames.apply(evaluated,{disabledActors:new Set(this.actors.filter(a=>a.preview).map(a=>a.actor.id))});
     evaluated=this.gamePerformance?.apply(evaluated)||evaluated;
     if(this.kernel){evaluated=this.kernel.apply(evaluated);if(this.kernel.probing)return evaluated;}
+    if(this.ensemble?.place)evaluated=this.ensemble.place(evaluated,this.kernel?.locomotion?.state.offsets);
     if(this.objects&&(this.kernel||this.document.contacts?.some(c=>['object','prop'].includes(c.target.type))))evaluated=this.objects.apply(evaluated);
     const constrained=applyContacts(this.document,this.pointers?.apply(evaluated)||evaluated,{activations:this.kernel?.contactActivations()}),bound=this.graph?.bindFrame(constrained,{disabledActors:new Set(this.actors.filter(a=>a.sleeping||a.preview).map(a=>a.actor.id))})||constrained;
     for(let i=0;i<bound.actors.length;i++){const a=this.actors[i];if(a.sleeping&&a.sleepFrame)bound.actors[i]={...a.sleepFrame,sleeping:true};}

@@ -43,11 +43,14 @@ export function removeSceneEntity(document,kind,id){
   if(next.contacts)next.contacts=next.contacts.filter(c=>c.actor!==id&&!(c.target.type==='joint'&&c.target.actor===id));
   if(next.emitters)next.emitters=next.emitters.filter(e=>e.actor!==id);
   if(next.ensemble&&(next.ensemble.sky===id||next.ensemble.members.includes(id))){delete next.ensemble;if(next.actorBehaviors)next.actorBehaviors=next.actorBehaviors.filter(s=>![...(s.sensors||[]),...(s.outputs||[])].some(b=>b.source.startsWith('campfire.')));}
+  if(Array.isArray(next.locomotion))next.locomotion=next.locomotion.filter(entry=>entry.actor!==id);
+  if(Array.isArray(next.gaze))next.gaze=next.gaze.filter(entry=>entry.actor!==id);
+  if(next.behaviorGraph?.roles)for(const role of Object.values(next.behaviorGraph.roles)){if(Array.isArray(role.candidates))role.candidates=role.candidates.filter(actor=>actor!==id);if(role.initial===id)role.initial=null;}
  }
  for(const graph of [next.behaviorGraph,...(next.actorBehaviors||[]).map(s=>s.graph)].filter(Boolean)){
   if(kind==='actor'&&graph.activities)for(const [key,activity]of Object.entries(graph.activities))if(activity.actor===id)delete graph.activities[key];
   const keep=action=>!(action.type==='object'&&(kind==='actor'&&(action.command.actor===id||action.command.from===id)||kind==='object'&&action.command.object===id))&&!(action.type==='perform'&&!graph.activities?.[action.activity])&&!(action.actor&&action.actor!=='$actor'&&!next.actors.some(a=>a.id===action.actor))&&!(action.type==='emitter'&&!next.emitters?.some(e=>e.id===action.emitter))&&!(action.type==='ensemble'&&!next.ensemble)&&!(action.type==='input'&&action.actor==='$actor'&&!next.actors.some(a=>validBehaviorInput(next,a.id,action.input,action.value)));
-  for(const state of Object.values(graph.states))state.actions=state.actions.filter(keep);
+  for(const state of Object.values(graph.states))state.actions=state.actions.filter(keep).map(action=>action.type==='reserve'&&Array.isArray(action.pool)?{...action,pool:action.pool.filter(actor=>actor!==id)}:action);
   for(const handler of graph.handlers||[])handler.actions=handler.actions.filter(keep);
   for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=(activity[key]||[]).filter(keep);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=variant.onSuccess.filter(keep);}
  }

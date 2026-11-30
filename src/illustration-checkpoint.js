@@ -4,7 +4,7 @@
 const clone=value=>structuredClone(value),fields=(object,excluded=[])=>clone(Object.fromEntries(Object.entries(object).filter(([key])=>!excluded.includes(key)))),restore=(object,state,excluded=[])=>{for(const key of Object.keys(object))if(!excluded.includes(key)&&!Object.hasOwn(state,key))delete object[key];Object.assign(object,clone(state));};
 const runtimeFixed=['definition','listeners','layers','frame'];
 const behaviorFixed=['document','graph','bindings','apply','handlers','outgoing','activities','host'];
-const ensembleFixed=['document','config'];
+const ensembleFixed=['document','config','activityStage','onPerform','onShare','onCancel','onSyncClip'];
 const fluidFixed=['document','config','boundary','vessel','contents','pack','root','winding','home','waves','surface'];
 const pointerFixed=['document','dispatch','lastFrame'];
 function runtimeState(runtime){return {...fields(runtime,runtimeFixed),layers:runtime.layers.map(l=>({state:l.state,time:l.time,weight:l.weight,transition:clone(l.transition)}))};}
