@@ -209,6 +209,20 @@ test('an errand interrupted mid-relight is deterministic across controllers, 60 
  }
 });
 
+test('clicking the fire out, then the dark logs to relight, then out again is deterministic across controllers, 60 vs 40 Hz and cold vs cached seek',()=>{
+ const tend=c=>c.dispatch('tend-fire'),at=(f,t)=>Math.abs(f.time-t)<1e-9;
+ const run=(c,hz,until)=>{let f;tend(c);for(let n=1;n<=Math.round(until*hz);n++){f=c.step(1/hz);if(at(f,.5)){assert.equal(f.behavior.state,'cold');tend(c);}if(at(f,6.5)){assert.equal(f.behavior.state,'warm','relit by the click errand');tend(c);}}return c.frame();};
+ const view=(d,f)=>({state:f.behavior.state,roles:f.behavior.roles,fire:fireOf(d,f),actors:campers(d).map(id=>{const a=frameActor(f,id);return {id,activity:a.activity||'',x:(a.placement||{}).x,y:a.groundY,yaw:wrapAngle(a.pose['root.yaw'])};})});
+ const close=(a,b,label)=>{assert.equal(a.state,b.state,label);assert.deepEqual(a.roles,b.roles,label);assert.equal(a.fire.lit,b.fire.lit,label);assert.equal(a.fire.actor,b.fire.actor,label);for(const [i,x] of a.actors.entries()){const y=b.actors[i];assert.equal(x.activity,y.activity,`${label} ${x.id}`);for(const k of ['x','y','yaw'])assert.ok(x[k]===y[k]||Math.abs(x[k]-y[k])<1e-6,`${label} ${x.id}.${k}: ${x[k]} vs ${y[k]}`);}};
+ const d=createCampfire();
+ for(const until of [1.5,4,7]){
+  const [full,lite]=controllers(d),slow=new SceneController(d);
+  try{const a=view(d,run(full,60,until)),b=view(d,run(lite,60,until)),s=view(d,run(slow,40,until));close(a,b,`full vs lite at ${until} s`);close(a,s,`60 vs 40 Hz at ${until} s`);
+   if(until===1.5)assert.ok(a.roles.helper,'a helper is on the way');if(until===7)assert.equal(a.state,'cold','out again');
+   full.checkpoints.clear();close(a,view(d,full.seek(until)),`cold seek at ${until} s`);full.seek(1);close(a,view(d,full.seek(until)),`cached seek at ${until} s`);
+  }finally{full.dispose();lite.dispose();slow.dispose();}
+ }
+});
 test('a douse mid-relight routes actor.command.cancelled into the scene graph, the helper\'s actor graph and host listeners',()=>{
  const make=()=>{const d=fast();d.behaviorGraph.variables.cancelled=false;d.behaviorGraph.handlers.push({event:'actor.command.cancelled',match:{id:'relight'},actions:[{type:'set',variable:'cancelled',value:true}]});
   for(const s of d.actorBehaviors){s.graph.variables.stopped=false;s.graph.handlers.push({event:'actor.command.cancelled',match:{id:'relight'},actions:[{type:'set',variable:'stopped',value:true}]});}return d;};
