@@ -158,6 +158,8 @@ A scene may set `presentation: "live"` and a saved `behaviorGraph` with variable
 
 `posecraft/scene-export` exports `inspectSceneFeatures` and `createSceneExport`. Studio downloads HTML backed by the deployed runtime directory. `npm run compile:scene -- input.scene.json empty-output-directory` emits a self-hosted website with a selected runtime graph; serve it over HTTP(S). Illustration exports omit Planck, rigid-body recovery and the full SceneController. The shared renderer still includes common rendering capabilities; this is not physics baking or a minimum-per-shape compiler.
 
+`posecraft/scene-poster` exports `exportScenePoster`. It renders a scene's first frame, exactly as `mountIllustration` paints it, as a static themed SVG placeholder. The CLI is `tools/export-scene-poster.mjs`, and Studio has **Export poster**. See [scene posters](scene-posters.md).
+
 ## Bottle water and buoyancy
 
 A scene can declare `fluid` and the `bottle-fluid` capability. `posecraft/bottle-fluid` provides `BottleFluid`, area-conserving polygon helpers and types; `posecraft/bottle-browser` provides the shared grab/touch/phone adapter. Scene, worker and illustration controllers expose `fluidInput(command)` and frames expose `fluid`. Commands distinguish grab/move/release/cancel point sets, motion acceleration and gravity, wind, and an impulse nudge. See [bottle liquid scenes](fluids.md) for saved fields, controls and approximation limits.

@@ -122,6 +122,10 @@
       "types": "./src/illustration.d.ts",
       "default": "./src/illustration.js"
     },
+    "./scene-poster": {
+      "types": "./src/scene-poster.d.ts",
+      "default": "./src/scene-poster.js"
+    },
     "./bottle-fluid": {
       "types": "./src/bottle-fluid.d.ts",
       "default": "./src/bottle-fluid.js"
@@ -292,6 +296,8 @@
     "docs/contacts.md",
     "tools/build-export-runtimes.mjs",
     "tools/compile-scene.mjs",
+    "tools/export-scene-poster.mjs",
+    "docs/scene-posters.md",
     "docs/live-scenes.md",
     "docs/fluids.md",
     "docs/actions.md",
@@ -375,6 +381,9 @@
     "test:behaviors": "node test/behaviors-browser.mjs",
     "test:live-studio": "node test/live-studio-browser.mjs",
     "test:scene-export": "node test/scene-export-browser.mjs",
+    "test:scene-poster": "node test/scene-poster-browser.mjs",
+    "test:scene-poster-studio": "node test/scene-poster-studio-browser.mjs",
+    "export:poster": "node tools/export-scene-poster.mjs",
     "test:live-pointer": "node test/live-pointer-browser.mjs",
     "test:bottle-fluid": "node test/bottle-fluid-browser.mjs",
     "test:agent-tools": "node test/agent-tools-browser.mjs",

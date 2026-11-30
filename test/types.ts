@@ -98,6 +98,8 @@ import {ScenePointerInteraction} from "posecraft/pointer-interactions";
 import {mountScenePointers} from "posecraft/pointer-browser";
 import {inspectSceneFeatures,createSceneExport} from "posecraft/scene-export";
 import {IllustrationController} from "posecraft/illustration";
+import {exportScenePoster,renderScenePoster,resolvePosterTheme,scenePosterPrefix,mergeScenePosterThemes} from "posecraft/scene-poster";
+void (async()=>{const poster=await exportScenePoster(scene,{idPrefix:"wwz-home",label:"Wwwzard",theme:{input:"night",lightSelector:"[data-theme=light]",darkSelector:"[data-theme=dark]"}});const prefix:string=poster.idPrefix||scenePosterPrefix(scene);mergeScenePosterThemes("<svg/>","<svg/>",{idPrefix:prefix}).mode;const svg:string|null=poster.svg;if(poster.mode==="css"&&svg)resolvePosterTheme(svg,"dark");renderScenePoster(scene,{providers:{},theme:false}).variants.light.length;})();
 void BehaviorRuntime;void ScenePointerInteraction;void mountScenePointers;void IllustrationController;
 inspectSceneFeatures(scene);createSceneExport(scene,{runtimeBase:"https://example.com/runtime/"});
 player.dispatch("scene-event",{actor:"ona",x:10,y:20});player.setVariable("enabled",true);
