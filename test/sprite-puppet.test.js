@@ -251,6 +251,11 @@ test('packed atlas validation rejects out-of-bounds rects, bad layer cells and u
   badRect.atlas.rects[0]=[badRect.atlas.width,0,10,10,0,0];
   assert.throws(()=>validateSpritePuppet(badRect),/atlas rects/);
 
+  const overlap=structuredClone(example);
+  const used=overlap.atlas.rects.findIndex(r=>r&&r[2]>0&&r[3]>0),other=overlap.atlas.rects.findIndex((r,i)=>i>used&&r&&r[2]>0&&r[3]>0);
+  overlap.atlas.rects[other]=[...overlap.atlas.rects[used]];
+  assert.throws(()=>validateSpritePuppet(overlap),/atlas rects/,'two tiles may not sample the same atlas pixels');
+
   const badCell=structuredClone(example);
   const head=badCell.parts.find(p=>p.id==='head');
   head.layers[0].views[0].cells[1]=[0,badCell.atlas.height,10,10,0,0];

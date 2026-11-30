@@ -58,10 +58,22 @@ function choosePacking(items,gutter){
 export async function optimizeSpritePuppetForWebsite(doc,{maxDecodedBytes=WEBSITE_DECODED_BUDGET_BYTES,scale=0.625,quality=0.85,gutter=2}={}){
   validateSpritePuppet(doc);
   const current=spriteAtlasDimensions(doc.atlas);
-  if(current.decodedBytes<=maxDecodedBytes||scale>=1)return doc;
+  if(current.decodedBytes<=maxDecodedBytes)return doc;
   const srcImg=new Image();
   srcImg.src=doc.atlas.src;
   await srcImg.decode();
+  // Shrink until the packed atlas fits; packing overhead keeps bytes from scaling exactly with scale².
+  let s=Math.min(scale,0.95),bytes=current.decodedBytes;
+  for(let attempt=0;attempt<8&&s>0.05;attempt++){
+    const out=packAtlasAtScale(doc,srcImg,s,quality,gutter);
+    bytes=spriteAtlasDimensions(out.atlas).decodedBytes;
+    if(bytes<=maxDecodedBytes)return validateSpritePuppet(out);
+    s*=Math.min(0.9,Math.sqrt(maxDecodedBytes/bytes)*0.97);
+  }
+  throw new Error(`Sprite puppet atlas still decodes to ${(bytes/1048576).toFixed(2)} MiB at the smallest export scale; the website budget is ${(maxDecodedBytes/1048576).toFixed(2)} MiB.`);
+}
+
+function packAtlasAtScale(doc,srcImg,scale,quality,gutter){
   const out=structuredClone(doc);
   const items=[],tileEntries=[],layerRecords=[];
   const {tile}=doc.atlas;
@@ -121,8 +133,10 @@ export async function optimizeSpritePuppetForWebsite(doc,{maxDecodedBytes=WEBSIT
     const [px,py]=packed.positions[i];
     items[i].draw(ctx,px,py);
   }
-  const dataUrl=canvas.toDataURL('image/webp',quality);
-  if(!dataUrl.startsWith('data:image/webp;base64,'))return doc;
+  let dataUrl=canvas.toDataURL('image/webp',quality);
+  // Browsers without a WebP encoder fall back to PNG: larger transfer, same decoded budget.
+  if(!dataUrl.startsWith('data:image/webp;base64,'))dataUrl=canvas.toDataURL('image/png');
+  if(!dataUrl.startsWith('data:image/png;base64,')&&!dataUrl.startsWith('data:image/webp;base64,'))throw new Error('This browser could not encode the website sprite atlas.');
 
   out.atlas={
     tile,
@@ -145,5 +159,5 @@ export async function optimizeSpritePuppetForWebsite(doc,{maxDecodedBytes=WEBSIT
       return c.lw===c.tw&&c.lh===c.th?[px+c.dx,py,c.tw,c.th,c.left,c.top]:[px+c.dx,py,c.tw,c.th,c.left,c.top,c.lw,c.lh];
     })};
   }
-  return validateSpritePuppet(out);
+  return out;
 }

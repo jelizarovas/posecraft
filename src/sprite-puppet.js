@@ -36,6 +36,18 @@ function validAtlasRect(rect,atlasWidth,atlasHeight,tile,allowOutside=false){
   return allowOutside||(ox>=0&&oy>=0&&ox+lw<=tile+1e-6&&oy+lh<=tile+1e-6);
 }
 
+function atlasRectsOverlap(rects){
+  const boxes=rects.filter(r=>r&&r[2]>0&&r[3]>0).sort((a,b)=>a[0]-b[0]);
+  for(let i=0;i<boxes.length;i++){
+    const [ax,ay,aw,ah]=boxes[i];
+    for(let j=i+1;j<boxes.length&&boxes[j][0]<ax+aw;j++){
+      const [,by,,bh]=boxes[j];
+      if(by<ay+ah&&ay<by+bh)return true;
+    }
+  }
+  return false;
+}
+
 export function validateSpritePuppet(doc){
   const require=(condition,field)=>{if(!condition)throw TypeError('Invalid sprite puppet '+field);};
   require(doc?.format==='posecraft-sprite-puppet'&&doc.version===1,'format');
@@ -57,7 +69,7 @@ export function validateSpritePuppet(doc){
   const {width:atlasWidth,height:atlasHeight}=spriteAtlasDimensions(atlas);
   if(packed){
     require(Array.isArray(atlas.rects)&&atlas.rects.length===atlas.images.length&&
-      atlas.rects.every(rect=>validAtlasRect(rect,atlasWidth,atlasHeight,atlas.tile)),'atlas rects');
+      atlas.rects.every(rect=>validAtlasRect(rect,atlasWidth,atlasHeight,atlas.tile))&&!atlasRectsOverlap(atlas.rects),'atlas rects');
   }
   require(doc.interpolated===undefined||Array.isArray(doc.interpolated)&&doc.interpolated.every(name=>Object.hasOwn(channels,name)),'interpolated channels');
   const ids=new Set();

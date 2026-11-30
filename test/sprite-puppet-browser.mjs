@@ -203,6 +203,35 @@ try{
   const resumed=await embeddedPixels();assert.ok(resumed.every((p,i)=>p!==sleeping[i]));
   await page.evaluate(()=>document.querySelectorAll('iframe').forEach(f=>f.remove()));
   assert.equal(await page.getByRole('textbox').inputValue(),'still responsive');
+  const origin=new URL(process.env.POSECRAFT_PUPPET_URL||'http://127.0.0.1:5261/puppet.html').origin;
+  const probe=await browser.newPage();await probe.goto(origin+'/puppet.html');
+  const contracts=await probe.evaluate(async origin=>{
+    const at=path=>origin+path;
+    const {mountSpritePuppet,spriteAtlasCacheStats}=await import(at('/src/sprite-puppet-browser.js'));
+    const {spriteAtlasDimensions}=await import(at('/src/sprite-puppet.js'));
+    const {optimizeSpritePuppetForWebsite}=await import(at('/studio/puppet-export.js'));
+    const web=await (await fetch(at('/examples/characters/porch-zombie.web.puppet.json'))).json();
+    const studio=await (await fetch(at('/examples/characters/porch-zombie.puppet.json'))).json();
+    const host=()=>document.body.appendChild(document.createElement('div'));
+    // A failed decode rejects `ready` even when onError is supplied.
+    const missing={...web,atlas:{...web.atlas,src:at('/missing-atlas.webp')}};let told=0,rejected=false;
+    const broken=mountSpritePuppet(host(),missing,{onError:()=>told++});
+    await broken.ready.catch(()=>{rejected=true;});broken.dispose();
+    // A second document reusing the src with other declared dimensions is decoded and checked, not borrowed.
+    const first=mountSpritePuppet(host(),web);await first.ready;
+    const liar={...web,atlas:{...web.atlas,width:web.atlas.width+64}};let mismatch=false;
+    const second=mountSpritePuppet(host(),liar,{onError:()=>{}});
+    await second.ready.catch(e=>{mismatch=/dimensions/.test(e.message);});
+    second.dispose();first.dispose();
+    // Website export keeps shrinking until the decoded budget holds.
+    const budget=3*1024*1024,small=await optimizeSpritePuppetForWebsite(studio,{maxDecodedBytes:budget});
+    return {told,rejected,mismatch,cache:spriteAtlasCacheStats().entries,exported:spriteAtlasDimensions(small.atlas).decodedBytes,budget};
+  },origin);
+  await probe.close();
+  assert.equal(contracts.told,1);assert.ok(contracts.rejected,'ready must reject when the atlas fails to decode');
+  assert.ok(contracts.mismatch,'a reused src with different declared dimensions must fail its own check');
+  assert.equal(contracts.cache,0);
+  assert.ok(contracts.exported<=contracts.budget,`website export ${contracts.exported} B exceeds ${contracts.budget} B`);
   assert.deepEqual(errors,[]);
   console.log('PASS key editing, saved file, reopen, offline animated export and reduced motion.');
 }catch(error){

@@ -21,17 +21,20 @@ async function decodeAtlasImage(src,expected){
 }
 
 function acquireSpriteAtlas(src,expected){
-  let entry=atlasCache.get(src);
+  // Key by declared dimensions too, so a document that reuses a src with a different
+  // declared size decodes and checks it rather than borrowing a mismatched image.
+  const key=expected.width+'x'+expected.height+' '+src;
+  let entry=atlasCache.get(key);
   if(!entry){
     entry={src,refs:0,image:null,width:expected.width,height:expected.height,decodedBytes:expected.decodedBytes,promise:null};
     entry.promise=decodeAtlasImage(src,expected).then(image=>{
       entry.image=image;
       return image;
     },error=>{
-      if(atlasCache.get(src)===entry)atlasCache.delete(src);
+      if(atlasCache.get(key)===entry)atlasCache.delete(key);
       throw error;
     });
-    atlasCache.set(src,entry);
+    atlasCache.set(key,entry);
   }
   entry.refs++;
   let released=false;
@@ -41,7 +44,7 @@ function acquireSpriteAtlas(src,expected){
       if(released)return;
       released=true;
       entry.refs=Math.max(0,entry.refs-1);
-      if(entry.refs===0&&atlasCache.get(src)===entry)atlasCache.delete(src);
+      if(entry.refs===0&&atlasCache.get(key)===entry)atlasCache.delete(key);
     },
   };
 }
@@ -166,8 +169,11 @@ export function mountSpritePuppet(element,document,{autoplay=true,reducedMotion=
   },error=>{
     if(disposed)return;
     onError?.(error);
-    if(!onError)throw error;
+    throw error;
   });
+  // `ready` always rejects on a failed decode; with onError the host has been told, so
+  // a caller that never awaits `ready` does not see an unhandled rejection.
+  if(onError)ready.catch(()=>{});
 
   return {
     ready,
