@@ -105,3 +105,5 @@ export function validateKernelDocument(doc,check){
  const graphs=[...(record(g)?[[g,{roles},'behaviorGraph']]:[]),...(Array.isArray(doc.actorBehaviors)?doc.actorBehaviors:[]).map((s,i)=>[s?.graph,{roles,owner:s?.actor},'actorBehaviors.'+i+'.graph'])];
  for(const [graph,ctx,p] of graphs){if(!record(graph))continue;kernelGraphCheck(doc,graph,(ok,path,message)=>check(ok,path.replace(/^behaviorGraph/,p),message),ctx);for(const a of actionLists(graph).flat())if(record(a)&&(kernelConstruct(a)||!coreActions.includes(a.type))){const error=kernelActionError(doc,a,ctx);check(!error,p,error);}}
 }
+/** Throws every kernel-construct error; package hosts call it after the lite `assertDocument`. */
+export function assertKernelDocument(doc){const errors=[];validateKernelDocument(doc,(ok,path,message)=>{if(!ok)errors.push(path+': '+message);});if(errors.length)throw Error(errors.join('\n'));return doc;}

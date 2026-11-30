@@ -1,5 +1,5 @@
 import {CommandBehaviorRuntime} from './graph-extensions.js';
-import {validateKernelDocument} from './kernel-validation.js';
+import {assertKernelDocument} from './kernel-validation.js';
 import {roleRef} from './kernel-refs.js';
 const sceneGraph=c=>c.graph||c.behaviors,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 /** Route a derived outcome once into the scene graph, the owning actor graph and host listeners. */
@@ -9,7 +9,7 @@ export function routeGraphEvent(controller,event,payload,meta){controller.emit({
  * checkpoints and saves. Commands carry a runtime generation; completions of replaced
  * commands are dropped before a graph handles them. */
 export class BehaviorKernel {
- constructor(controller,{gazeFactory,locomotionFactory}={}){const d=controller.document,errors=[];validateKernelDocument(d,(ok,path,message)=>{if(!ok)errors.push(path+': '+message);});if(errors.length)throw Error(errors.join('\n'));this.controller=controller;this.document=d;
+ constructor(controller,{gazeFactory,locomotionFactory}={}){const d=assertKernelDocument(controller.document);this.controller=controller;this.document=d;
   for(const [needed,provider,name] of [[d.gaze?.length,gazeFactory,'gaze'],[d.locomotion?.length,locomotionFactory,'locomotion']])if(needed&&!provider)throw Error('Missing illustration provider: '+name+'.');
   this.Runtime=CommandBehaviorRuntime;this.gaze=d.gaze?.length?new gazeFactory(d):null;this.locomotion=d.locomotion?.length?new locomotionFactory(d):null;this.reset();}
  reset(){this.clock=0;this.serial=0;this.latest={};this.speech={};this.contacts=Object.fromEntries((this.document.contacts||[]).filter(c=>c.gate==='graph').map(c=>[c.id,{enabled:c.enabled,at:0,release:null,target:null,status:c.enabled?'pending':'off',id:null,gen:0}]));this.gaze?.reset();this.locomotion?.reset();}

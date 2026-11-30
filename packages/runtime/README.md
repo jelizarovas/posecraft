@@ -63,23 +63,53 @@ export function Wwwzard({ scene }) {
 }
 ```
 
-Pass `features` when the scene uses motion layers, contacts or actor behaviors (every Wwwzard scene does); add `mountRenderer` from `@posecraft/runtime/canvas` for Canvas scenes. Without a required provider, mounting reports a missing-provider error. Keep `scene` and `features` referentially stable, such as an imported JSON document or a memoized fetch result. Replacing it remounts playback. The adapter disposes playback on unmount and React Strict Mode cleanup. It is a client component in frameworks that distinguish server and client components.
+Pass `features` when the scene uses motion layers, contacts, actor behaviors, shared scene objects, prop games or bottle fluid (every Wwwzard scene uses `illustrationFeatures`); add `mountRenderer` from `@posecraft/runtime/canvas` for Canvas scenes. Without a required provider, mounting reports a missing-provider error. Keep `scene` and `features` referentially stable, such as an imported JSON document or a memoized fetch result. Replacing it remounts playback. The adapter disposes playback on unmount and React Strict Mode cleanup. It is a client component in frameworks that distinguish server and client components.
 
 ## Supported pre-alpha scope
 
-The built-in providers cover animated 2D actors, clips, path deformation, animated depth, action interruption, scene behaviors, pointer events, scrolling, lighting and emitters. The root entry bundles the SVG renderer so SVG-only sites do not pay for Canvas code; scenes with `renderer: 'canvas'` opt into `@posecraft/runtime/canvas` (`mountRenderer`, `mountCanvas`, `renderCanvas`, `evaluateDrawing`). `supportsIllustration(scene)` checks the provider requirements of an already valid document. Call `assertDocument` for JSON validation.
+The built-in providers cover animated 2D actors, clips, path deformation, animated depth, action interruption, scene behaviors, pointer events, scrolling, lighting and emitters. The root entry bundles the SVG renderer so SVG-only sites do not pay for Canvas code; scenes with `renderer: 'canvas'` opt into `@posecraft/runtime/canvas` (`mountRenderer`, `mountCanvas`, `renderCanvas`, `evaluateDrawing`). `supportsIllustration(scene, features)` checks the provider requirements of an already valid document. Call `assertDocument` for JSON validation.
 
-Scenes with contact constraints, procedural motion layers or actor-local behaviors opt into the features entry. It loads only when imported, keeping it out of websites with no such scene requirements.
+### Opt-in feature entries
+
+Optional capabilities ship as separate subpath entries so sites only download what their scenes use. Spread the needed frozen provider objects into `mountIllustration`, `createIllustrationController`, `supportsIllustration` or the React `features` prop:
+
+| Subpath | Frozen provider | Provides | Named exports |
+|---|---|---|---|
+| `@posecraft/runtime/features` | `illustrationFeatures` | `contactSolver`, `motionLayerSolver`, `actorBehaviorFactory` | `applyMotionLayers`, `ActorBehaviorRuntime` |
+| `@posecraft/runtime/objects` | `objectFeatures` | `objectFactory` | `SceneObjects`, `objectGrip`, `validateObjectCommand`, `objectEventPayload` |
+| `@posecraft/runtime/prop-games` | `propGameFeatures` | `objectFactory`, `gameFactory` (includes objects) | `PropGameRuntime`, `predictIntercept` |
+| `@posecraft/runtime/fluid` | `fluidFeatures` | `fluidFactory`, `mountBottleControls` | `BottleFluid`, `mountBottleControls`, `BottleMotionSignal`, `polygonArea`, `clipWaterPolygon`, `waterSurface` |
+| `@posecraft/runtime/canvas` | — | `mountRenderer` for `renderer: 'canvas'` | `mountRenderer`, `mountCanvas`, `renderCanvas`, `pickDrawing`, `drawingViewport`, `evaluateDrawing`, `CanvasCapabilityError` |
 
 ```js
 import { mountIllustration, supportsIllustration } from '@posecraft/runtime';
 import { illustrationFeatures } from '@posecraft/runtime/features';
+import { objectFeatures } from '@posecraft/runtime/objects';
 
-if (!supportsIllustration(scene, illustrationFeatures)) throw new Error('Unsupported scene');
-const player = mountIllustration(host, scene, { ...illustrationFeatures });
+const providers = { ...illustrationFeatures, ...objectFeatures };
+if (!supportsIllustration(scene, providers)) throw new Error('Unsupported scene');
+const player = mountIllustration(host, scene, providers);
 ```
 
-Game bindings, physical actor modes, ensembles, bottle fluid, shared scene objects and prop games are outside the built-in package scope. Unsupported scenes fail explicitly; they do not silently lose their behavior. Existing advanced integrations can supply `IllustrationProviders` through the mount/controller options.
+For autonomous prop-game scenes (such as catch), `propGameFeatures` already includes `objectFactory`:
+
+```js
+import { mountIllustration } from '@posecraft/runtime';
+import { propGameFeatures } from '@posecraft/runtime/prop-games';
+
+const player = mountIllustration(host, catchScene, { ...propGameFeatures });
+```
+
+For bottle-fluid scenes, `fluidFeatures` installs both the liquid simulation and pointer/keyboard/device-motion controls (`player.fluidInput`, `player.enableMotion`, `player.disableMotion`):
+
+```js
+import { mountIllustration } from '@posecraft/runtime';
+import { fluidFeatures } from '@posecraft/runtime/fluid';
+
+const player = mountIllustration(host, bottleScene, { ...fluidFeatures });
+```
+
+Game bindings, physical actor modes and ensembles are outside the built-in package scope. Unsupported scenes fail explicitly; they do not silently lose their behavior. Existing advanced integrations can supply `IllustrationProviders` through the mount/controller options.
 
 `createIllustrationController`, `IllustrationController`, `renderSVG` and `mountRenderer` support Studio previews and custom hosts. A custom host owns clock, visibility, reduced motion and disposal; prefer `mountIllustration` for website use.
 

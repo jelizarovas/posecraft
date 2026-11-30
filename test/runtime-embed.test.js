@@ -4,17 +4,69 @@ import {demoCatalog,createDemo} from '../examples/showcase.js';
 import {createRuntimeEmbed,sceneHostInputs} from '../src/scene-export.js';
 import {supportsIllustration} from '../packages/runtime/src/index.js';
 import {illustrationFeatures} from '../packages/runtime/src/features.js';
+import {objectFeatures} from '../packages/runtime/src/objects.js';
+import {propGameFeatures} from '../packages/runtime/src/prop-games.js';
+import {fluidFeatures} from '../packages/runtime/src/fluid.js';
+
+const entryProviders={
+ '@posecraft/runtime/features':illustrationFeatures,
+ '@posecraft/runtime/objects':objectFeatures,
+ '@posecraft/runtime/prop-games':propGameFeatures,
+ '@posecraft/runtime/fluid':fluidFeatures,
+};
+const allFeatures={...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures};
 
 test('the npm embed agrees with the package about every demo scene',()=>{
  for(const {id} of demoCatalog.filter(d=>d.kind==='scene')){
   const scene=createDemo(id),embed=createRuntimeEmbed(scene);
-  assert.equal(embed.supported,supportsIllustration(scene,illustrationFeatures),id);
+  assert.equal(embed.supported,supportsIllustration(scene,allFeatures),id);
   assert.equal(embed.supported,embed.reasons.length===0,id);
   if(embed.supported){
-   const needsFeatures=['contacts','motionLayers','actorBehaviors'].some(key=>scene[key]?.length);
+   const matched=Object.assign({},...embed.packageEntries.map(entry=>entryProviders[entry]||{}));
+   assert.equal(supportsIllustration(scene,matched),true,id);
+   for(const entry of embed.packageEntries.filter(name=>entryProviders[name])){
+    const without=Object.assign({},...embed.packageEntries.filter(name=>name!==entry).map(name=>entryProviders[name]||{}));
+    assert.equal(supportsIllustration(scene,without),false,`${id} should need ${entry}`);
+   }
+   const needsFeatures=['contacts','motionLayers','actorBehaviors'].some(key=>key==='actorBehaviors'?scene.presentation!=='sequence'&&scene[key]?.length:scene[key]?.length);
+   const needsPropGames=!!scene.objectGames?.length;
+   const needsObjects=!!scene.objects?.length&&!needsPropGames;
+   const needsFluid=!!scene.fluid;
    assert.equal(embed.packageEntries.includes('@posecraft/runtime/features'),needsFeatures,id);
    assert.equal(embed.code.includes('...illustrationFeatures'),needsFeatures,id);
+   assert.equal(embed.packageEntries.includes('@posecraft/runtime/objects'),needsObjects,id);
+   assert.equal(embed.code.includes('...objectFeatures'),needsObjects,id);
+   assert.equal(embed.packageEntries.includes('@posecraft/runtime/prop-games'),needsPropGames,id);
+   assert.equal(embed.code.includes('...propGameFeatures'),needsPropGames,id);
+   assert.equal(embed.packageEntries.includes('@posecraft/runtime/fluid'),needsFluid,id);
+   assert.equal(embed.code.includes('...fluidFeatures'),needsFluid,id);
   }
+ }
+});
+
+test('objects, prop-games and fluid showcase scenes generate opt-in runtime embeds while physics, game and ensemble stay unsupported',()=>{
+ const handoff=createRuntimeEmbed(createDemo('a-little-handoff'));
+ assert.equal(handoff.supported,true);
+ assert.deepEqual(handoff.packageEntries,['@posecraft/runtime','@posecraft/runtime/features','@posecraft/runtime/objects']);
+ assert.match(handoff.code,/import \{ objectFeatures \} from '@posecraft\/runtime\/objects';/);
+ assert.match(handoff.code,/\.\.\.objectFeatures/);
+
+ const catchEmbed=createRuntimeEmbed(createDemo('game-of-catch'));
+ assert.equal(catchEmbed.supported,true);
+ assert.deepEqual(catchEmbed.packageEntries,['@posecraft/runtime','@posecraft/runtime/prop-games']);
+ assert.match(catchEmbed.code,/import \{ propGameFeatures \} from '@posecraft\/runtime\/prop-games';/);
+ assert.match(catchEmbed.code,/\.\.\.propGameFeatures/);
+
+ const bottle=createRuntimeEmbed(createDemo('ship-in-a-bottle'));
+ assert.equal(bottle.supported,true);
+ assert.deepEqual(bottle.packageEntries,['@posecraft/runtime','@posecraft/runtime/fluid']);
+ assert.match(bottle.code,/import \{ fluidFeatures \} from '@posecraft\/runtime\/fluid';/);
+ assert.match(bottle.code,/\.\.\.fluidFeatures/);
+
+ for(const id of ['corner-shop','campfire-night','shake-and-settle','drop-lab','zero-gravity']){
+  const unsupported=createRuntimeEmbed(createDemo(id));
+  assert.equal(unsupported.supported,false,id);
+  assert.ok(unsupported.reasons.length>0,id);
  }
 });
 

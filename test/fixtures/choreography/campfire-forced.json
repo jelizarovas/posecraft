@@ -1,0 +1,4526 @@
+{
+ "capturedFrom": "CampfireEnsemble baseline (src/ensemble.js) at refresh/demo-pages 9c60068",
+ "tick": 0.05,
+ "note": "Reference envelopes for migration review; not exact-match oracles. Times are scene seconds.",
+ "scenarios": {
+  "share": {
+   "events": [
+    {
+     "t": 0,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3.1,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 4.4,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.25,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.8,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 0,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 3.1,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 4.4,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 5.25,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 7.65,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 8.8,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 11.8,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 15.4,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 8.8,
+     "from": "camper-1",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 11.8,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 5.3,
+     "maxDistance": 104.76,
+     "path": [
+      [
+       5.5,
+       573.3,
+       342.4
+      ],
+      [
+       6.5,
+       632.9,
+       288.7
+      ],
+      [
+       7.5,
+       575.5,
+       242
+      ],
+      [
+       8.5,
+       574,
+       241.6
+      ],
+      [
+       9.5,
+       574,
+       241.6
+      ],
+      [
+       10.5,
+       574,
+       241.6
+      ],
+      [
+       11.5,
+       574,
+       241.6
+      ],
+      [
+       12.5,
+       610.8,
+       263.6
+      ],
+      [
+       13.5,
+       604.6,
+       324.7
+      ]
+     ],
+     "to": 14.2
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "preparing gift"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3.1,
+     "camper-1",
+     "offering marshmallow"
+    ],
+    [
+     4.4,
+     "camper-3",
+     "noticing offer"
+    ],
+    [
+     5.25,
+     "camper-3",
+     "walking to friend"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     6,
+     "camper-2",
+     "fire"
+    ],
+    [
+     7.65,
+     "camper-3",
+     "reaching for gift"
+    ],
+    [
+     8.1,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     8.45,
+     "camper-2",
+     "pointing at meteor"
+    ],
+    [
+     8.8,
+     "camper-1",
+     "waiting for friend"
+    ],
+    [
+     8.8,
+     "camper-3",
+     "eating shared marshmallow"
+    ],
+    [
+     9.1,
+     "camper-0",
+     "eating"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.9,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     11.8,
+     "camper-3",
+     "returning to seat"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "eating"
+    ],
+    [
+     13.55,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     15.4,
+     "camper-1",
+     "replacing"
+    ],
+    [
+     15.4,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     16.1,
+     "camper-0",
+     "fire"
+    ],
+    [
+     18.55,
+     "camper-2",
+     "fire"
+    ],
+    [
+     19.35,
+     "camper-1",
+     "fire"
+    ],
+    [
+     19.35,
+     "camper-3",
+     "fire"
+    ]
+   ],
+   "shares": [
+    {
+     "start": 0,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 0
+      },
+      {
+       "phase": "offer",
+       "t": 3.1
+      },
+      {
+       "phase": "notice",
+       "t": 4.4
+      },
+      {
+       "phase": "approach",
+       "t": 5.25
+      },
+      {
+       "phase": "handoff",
+       "t": 7.65
+      },
+      {
+       "phase": "eat",
+       "t": 8.8
+      },
+      {
+       "phase": "return",
+       "t": 11.8
+      }
+     ],
+     "foodJump": 0,
+     "foodJumpWindow": 0,
+     "end": 15.4
+    }
+   ],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "share-missed": {
+   "events": [
+    {
+     "t": 0,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3.1,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "share-failed",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "offer went unnoticed"
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 9.75,
+     "type": "toss",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "into the fire"
+    }
+   ],
+   "share": [
+    {
+     "t": 0,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 3.1,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 8.5,
+     "phase": "disappointed",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 9.75,
+     "phase": "toss",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 10.15,
+     "phase": "toss",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": false
+    },
+    {
+     "t": 11.55,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": false
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 10.15,
+     "from": "camper-1",
+     "to": null,
+     "phase": "toss",
+     "contact": 160.023,
+     "contactAfter": 160.023,
+     "contactBefore": 158.79,
+     "reported": null,
+     "foodVisible": {
+      "camper-1": 1,
+      "camper-3": 1
+     }
+    }
+   ],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "preparing gift"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3.1,
+     "camper-1",
+     "offering marshmallow"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     5.7,
+     "camper-3",
+     "eating"
+    ],
+    [
+     6,
+     "camper-2",
+     "fire"
+    ],
+    [
+     7.7,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     8.1,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     8.45,
+     "camper-2",
+     "pointing at meteor"
+    ],
+    [
+     8.5,
+     "camper-1",
+     "disappointed"
+    ],
+    [
+     9.1,
+     "camper-0",
+     "eating"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     9.75,
+     "camper-1",
+     "tossing missed gift"
+    ],
+    [
+     9.9,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     11.55,
+     "camper-1",
+     "waiting for friend"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "eating"
+    ],
+    [
+     12.55,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     12.7,
+     "camper-3",
+     "fire"
+    ],
+    [
+     13.55,
+     "camper-2",
+     "replacing"
+    ]
+   ],
+   "shares": [
+    {
+     "start": 0,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 0
+      },
+      {
+       "phase": "offer",
+       "t": 3.1
+      },
+      {
+       "phase": "disappointed",
+       "t": 8.5
+      },
+      {
+       "phase": "toss",
+       "t": 9.75
+      },
+      {
+       "phase": "return",
+       "t": 11.55
+      }
+     ],
+     "foodJump": 0,
+     "foodJumpWindow": 0
+    }
+   ],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "share-help": {
+   "events": [
+    {
+     "t": 0,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3.1,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 5.9,
+     "type": "help",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ],
+     "detail": "calling attention to the offer"
+    },
+    {
+     "t": 6.5,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 7.35,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 10.9,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "contact 0.138px"
+    }
+   ],
+   "share": [
+    {
+     "t": 0,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 3.1,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 6.5,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 7.35,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 9.75,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 10.9,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 13.9,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 17.5,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 10.9,
+     "from": "camper-1",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 13.9,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 7.4,
+     "maxDistance": 104.86,
+     "path": [
+      [
+       7.5,
+       569.3,
+       344.3
+      ],
+      [
+       8.5,
+       632.8,
+       296.8
+      ],
+      [
+       9.5,
+       578.8,
+       243.1
+      ],
+      [
+       10.5,
+       574,
+       241.6
+      ],
+      [
+       11.5,
+       574,
+       241.6
+      ],
+      [
+       12.5,
+       574,
+       241.6
+      ],
+      [
+       13.5,
+       574,
+       241.6
+      ],
+      [
+       14.5,
+       602.9,
+       256.9
+      ],
+      [
+       15.5,
+       613,
+       320.6
+      ]
+     ],
+     "to": 16.3
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "preparing gift"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3.1,
+     "camper-1",
+     "offering marshmallow"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     5.7,
+     "camper-3",
+     "eating"
+    ],
+    [
+     5.9,
+     "camper-0",
+     "calling to friend"
+    ],
+    [
+     6,
+     "camper-2",
+     "fire"
+    ],
+    [
+     6.5,
+     "camper-3",
+     "noticing offer"
+    ],
+    [
+     7,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     7.35,
+     "camper-3",
+     "walking to friend"
+    ],
+    [
+     8.1,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     8.45,
+     "camper-2",
+     "pointing at meteor"
+    ],
+    [
+     9.1,
+     "camper-0",
+     "eating"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.75,
+     "camper-3",
+     "reaching for gift"
+    ],
+    [
+     9.9,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     10.9,
+     "camper-1",
+     "waiting for friend"
+    ],
+    [
+     10.9,
+     "camper-3",
+     "eating shared marshmallow"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "eating"
+    ],
+    [
+     13.55,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     13.9,
+     "camper-3",
+     "returning to seat"
+    ],
+    [
+     16.1,
+     "camper-0",
+     "fire"
+    ],
+    [
+     17.5,
+     "camper-1",
+     "replacing"
+    ],
+    [
+     17.5,
+     "camper-3",
+     "replacing"
+    ]
+   ],
+   "shares": [
+    {
+     "start": 0,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 0
+      },
+      {
+       "phase": "offer",
+       "t": 3.1
+      },
+      {
+       "phase": "notice",
+       "t": 6.5
+      },
+      {
+       "phase": "approach",
+       "t": 7.35
+      },
+      {
+       "phase": "handoff",
+       "t": 9.75
+      },
+      {
+       "phase": "eat",
+       "t": 10.9
+      },
+      {
+       "phase": "return",
+       "t": 13.9
+      }
+     ],
+     "foodJump": 0,
+     "foodJumpWindow": 0,
+     "end": 17.5
+    }
+   ],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "share-close": {
+   "events": [
+    {
+     "t": 0,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3.1,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 4.4,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 6.4,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "contact 0.127px"
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 0,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 3.1,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 4.4,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 5.25,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 6.4,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 9.4,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 10.65,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 6.4,
+     "from": "camper-1",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.494,
+     "contactAfter": 0,
+     "contactBefore": 0.494,
+     "reported": 0.127,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 9.4,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 77.15,
+     "contactAfter": 77.15,
+     "contactBefore": 77.15,
+     "reported": 0.127,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "preparing gift"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3.1,
+     "camper-1",
+     "offering marshmallow"
+    ],
+    [
+     4.4,
+     "camper-3",
+     "noticing offer"
+    ],
+    [
+     5.25,
+     "camper-3",
+     "reaching for gift"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     6,
+     "camper-2",
+     "fire"
+    ],
+    [
+     6.4,
+     "camper-1",
+     "waiting for friend"
+    ],
+    [
+     6.4,
+     "camper-3",
+     "eating shared marshmallow"
+    ],
+    [
+     8.1,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     8.45,
+     "camper-2",
+     "pointing at meteor"
+    ],
+    [
+     9.1,
+     "camper-0",
+     "eating"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.4,
+     "camper-3",
+     "returning to seat"
+    ],
+    [
+     9.9,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     10.65,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     10.65,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     12.55,
+     "camper-1",
+     "replacing"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "eating"
+    ],
+    [
+     12.55,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     13.55,
+     "camper-2",
+     "replacing"
+    ]
+   ],
+   "shares": [
+    {
+     "start": 0,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 0
+      },
+      {
+       "phase": "offer",
+       "t": 3.1
+      },
+      {
+       "phase": "notice",
+       "t": 4.4
+      },
+      {
+       "phase": "handoff",
+       "t": 5.25
+      },
+      {
+       "phase": "eat",
+       "t": 6.4
+      },
+      {
+       "phase": "return",
+       "t": 9.4
+      }
+     ],
+     "foodJump": 0,
+     "foodJumpWindow": 0,
+     "end": 10.65
+    }
+   ],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "share-interrupted": {
+   "events": [
+    {
+     "t": 0,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3.1,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 4.4,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.25,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 5.75,
+     "type": "share-cancelled",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 11.7,
+     "type": "stars",
+     "actors": [
+      "camper-1"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 0,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 3.1,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 4.4,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 5.25,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 5.75,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 5.3,
+     "maxDistance": 21.98,
+     "path": [
+      [
+       5.5,
+       573.3,
+       342.4
+      ]
+     ],
+     "to": 5.7
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "preparing gift"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3.1,
+     "camper-1",
+     "offering marshmallow"
+    ],
+    [
+     4.4,
+     "camper-3",
+     "noticing offer"
+    ],
+    [
+     5.25,
+     "camper-3",
+     "walking to friend"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     5.7,
+     "camper-3",
+     ""
+    ],
+    [
+     5.75,
+     "camper-1",
+     "replacing"
+    ],
+    [
+     6,
+     "camper-2",
+     "fire"
+    ],
+    [
+     8.1,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     8.45,
+     "camper-2",
+     "pointing at meteor"
+    ],
+    [
+     9.1,
+     "camper-0",
+     "eating"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     9.9,
+     "camper-2",
+     "watching meteor"
+    ]
+   ],
+   "shares": [
+    {
+     "start": 0,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 0
+      },
+      {
+       "phase": "offer",
+       "t": 3.1
+      },
+      {
+       "phase": "notice",
+       "t": 4.4
+      },
+      {
+       "phase": "approach",
+       "t": 5.25
+      }
+     ],
+     "foodJump": 0,
+     "foodJumpWindow": 0,
+     "end": 5.75
+    }
+   ],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    },
+    {
+     "t": 5.7,
+     "step": 1
+    }
+   ]
+  },
+  "meteor": {
+   "events": [
+    {
+     "t": 0,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 0.45,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 1.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0.45,
+     "camper-0",
+     "pointing at meteor"
+    ],
+    [
+     1.2,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     1.2,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     1.2,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     1.95,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     4.5,
+     "camper-0",
+     "fire"
+    ],
+    [
+     4.5,
+     "camper-1",
+     "fire"
+    ],
+    [
+     4.5,
+     "camper-2",
+     "conversation"
+    ],
+    [
+     4.5,
+     "camper-3",
+     "conversation"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "meteor-unobserved": {
+   "events": [
+    {
+     "t": 0,
+     "type": "meteor",
+     "actors": []
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-0",
+     ""
+    ],
+    [
+     0,
+     "camper-1",
+     ""
+    ],
+    [
+     0,
+     "camper-2",
+     ""
+    ],
+    [
+     0,
+     "camper-3",
+     ""
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "burn": {
+   "events": [
+    {
+     "t": 0,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 0,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-0",
+     "startled by burning food"
+    ],
+    [
+     0.9,
+     "camper-0",
+     "burning"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     3,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     3,
+     "camper-2",
+     "conversation"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "doze": {
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 4,
+     "type": "doze",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 12,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 12.3,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 13.4,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3,
+     "camper-0",
+     "conversation"
+    ],
+    [
+     3,
+     "camper-2",
+     "conversation"
+    ],
+    [
+     4,
+     "camper-0",
+     "dozing"
+    ],
+    [
+     5.7,
+     "camper-3",
+     "eating"
+    ],
+    [
+     7.7,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     8.45,
+     "camper-1",
+     "pointing at meteor"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     9.9,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     12.55,
+     "camper-1",
+     "fire"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     12.55,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     12.7,
+     "camper-3",
+     "fire"
+    ],
+    [
+     13.45,
+     "camper-1",
+     "preparing"
+    ],
+    [
+     15.5,
+     "camper-0",
+     "eating"
+    ],
+    [
+     15.8,
+     "camper-2",
+     "eating"
+    ],
+    [
+     16.9,
+     "camper-1",
+     "eating"
+    ],
+    [
+     17.5,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     17.8,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     18.9,
+     "camper-1",
+     "replacing"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 4,
+     "step": 0
+    }
+   ]
+  },
+  "conversation": {
+   "events": [
+    {
+     "t": 0,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 7.95,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 7.95,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 17.2,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     0,
+     "camper-3",
+     "conversation"
+    ],
+    [
+     5.65,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     6,
+     "camper-2",
+     "fire"
+    ],
+    [
+     8,
+     "camper-3",
+     "startled by burning food"
+    ],
+    [
+     8.1,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     8.45,
+     "camper-1",
+     "pointing at meteor"
+    ],
+    [
+     8.8,
+     "camper-3",
+     "burning"
+    ],
+    [
+     9.1,
+     "camper-0",
+     "eating"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     9.9,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     12.55,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "eating"
+    ],
+    [
+     12.55,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     12.95,
+     "camper-3",
+     "eating"
+    ],
+    [
+     13.55,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     14.95,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     16.1,
+     "camper-0",
+     "fire"
+    ],
+    [
+     17.2,
+     "camper-1",
+     "fire"
+    ],
+    [
+     17.25,
+     "camper-1",
+     "preparing"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "fire-out": {
+   "events": [
+    {
+     "t": 0,
+     "type": "fire-off",
+     "actors": [],
+     "detail": "the fire is cold"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 10.45,
+     "type": "fire-approach",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 13.65,
+     "type": "fire-restart",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 14.9,
+     "type": "fire-lit",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 18.25,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 19.05,
+     "type": "fire-returned",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 21.25,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 22.95,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 27,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 27,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    },
+    {
+     "t": 0,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "cold"
+    },
+    {
+     "t": 10.45,
+     "lit": false,
+     "phase": "approach",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 13.65,
+     "lit": false,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 14.9,
+     "lit": true,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 16.05,
+     "lit": true,
+     "phase": "return",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 19.05,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 10.5,
+     "maxDistance": 68.89,
+     "path": [
+      [
+       10.5,
+       567,
+       346
+      ],
+      [
+       11.5,
+       562.9,
+       341.9
+      ],
+      [
+       12.5,
+       534.1,
+       334.2
+      ],
+      [
+       13.5,
+       500.8,
+       329.9
+      ],
+      [
+       14.5,
+       500,
+       330
+      ],
+      [
+       15.5,
+       500,
+       330
+      ],
+      [
+       16.5,
+       507.5,
+       330.5
+      ],
+      [
+       17.5,
+       549.8,
+       337.3
+      ],
+      [
+       18.5,
+       566,
+       344.6
+      ]
+     ],
+     "to": 19.05
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0.05,
+     "camper-0",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-1",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-2",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-3",
+     "shivering by the cold fire"
+    ],
+    [
+     10.45,
+     "camper-3",
+     "walking to restart fire"
+    ],
+    [
+     13.65,
+     "camper-3",
+     "relighting the fire"
+    ],
+    [
+     15.8,
+     "camper-0",
+     "fire"
+    ],
+    [
+     15.8,
+     "camper-1",
+     "fire"
+    ],
+    [
+     15.8,
+     "camper-2",
+     "fire"
+    ],
+    [
+     16.05,
+     "camper-3",
+     "returning to the warm seat"
+    ],
+    [
+     18.25,
+     "camper-0",
+     "conversation"
+    ],
+    [
+     18.25,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     19.05,
+     "camper-3",
+     "fire"
+    ],
+    [
+     21.3,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     23,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     24.75,
+     "camper-3",
+     "eating"
+    ],
+    [
+     26.45,
+     "camper-2",
+     "eating"
+    ],
+    [
+     26.75,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     27.05,
+     "camper-0",
+     "startled by burning food"
+    ],
+    [
+     27.9,
+     "camper-0",
+     "burning"
+    ],
+    [
+     28.45,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     30,
+     "camper-0",
+     "preparing"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "fire-out-fast-recovery": {
+   "events": [
+    {
+     "t": 0,
+     "type": "fire-off",
+     "actors": [],
+     "detail": "the fire is cold"
+    },
+    {
+     "t": 1.05,
+     "type": "fire-approach",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 4.25,
+     "type": "fire-restart",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 5.45,
+     "type": "fire-lit",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 9.65,
+     "type": "fire-returned",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 12,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 12.3,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 13.5,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    },
+    {
+     "t": 0,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "cold"
+    },
+    {
+     "t": 1,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "recover"
+    },
+    {
+     "t": 1.05,
+     "lit": false,
+     "phase": "approach",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 4.25,
+     "lit": false,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 5.45,
+     "lit": true,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 6.65,
+     "lit": true,
+     "phase": "return",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 9.65,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 1.1,
+     "maxDistance": 68.89,
+     "path": [
+      [
+       1.5,
+       566.4,
+       344.6
+      ],
+      [
+       2.5,
+       555.8,
+       338.7
+      ],
+      [
+       3.5,
+       516.9,
+       332.2
+      ],
+      [
+       4.5,
+       500,
+       330
+      ],
+      [
+       5.5,
+       500,
+       330
+      ],
+      [
+       6.5,
+       500,
+       330
+      ],
+      [
+       7.5,
+       523.5,
+       331.6
+      ],
+      [
+       8.5,
+       560.5,
+       339.3
+      ],
+      [
+       9.5,
+       566.9,
+       345.8
+      ]
+     ],
+     "to": 9.65
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0.05,
+     "camper-0",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-1",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-2",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-3",
+     "shivering by the cold fire"
+    ],
+    [
+     1.05,
+     "camper-3",
+     "walking to restart fire"
+    ],
+    [
+     4.25,
+     "camper-3",
+     "relighting the fire"
+    ],
+    [
+     6.35,
+     "camper-0",
+     "conversation"
+    ],
+    [
+     6.35,
+     "camper-1",
+     "fire"
+    ],
+    [
+     6.35,
+     "camper-2",
+     "conversation"
+    ],
+    [
+     6.65,
+     "camper-3",
+     "returning to the warm seat"
+    ],
+    [
+     8.45,
+     "camper-1",
+     "pointing at meteor"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.15,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     9.65,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     9.9,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     12.55,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     12.55,
+     "camper-1",
+     "fire"
+    ],
+    [
+     12.55,
+     "camper-2",
+     "fire"
+    ],
+    [
+     12.55,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     13.55,
+     "camper-2",
+     "preparing"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "fire-relighter-retired": {
+   "events": [
+    {
+     "t": 0,
+     "type": "fire-off",
+     "actors": [],
+     "detail": "the fire is cold"
+    },
+    {
+     "t": 1.05,
+     "type": "fire-approach",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 1.6,
+     "type": "fire-recovery-cancelled",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 1.6,
+     "type": "fire-approach",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 4.85,
+     "type": "fire-restart",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 6.05,
+     "type": "fire-lit",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 10.25,
+     "type": "fire-returned",
+     "actors": [
+      "camper-2"
+     ]
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    },
+    {
+     "t": 0,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "cold"
+    },
+    {
+     "t": 1,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "recover"
+    },
+    {
+     "t": 1.05,
+     "lit": false,
+     "phase": "approach",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 1.6,
+     "lit": false,
+     "phase": "approach",
+     "actor": "camper-2",
+     "state": "recover"
+    },
+    {
+     "t": 4.85,
+     "lit": false,
+     "phase": "relight",
+     "actor": "camper-2",
+     "state": "recover"
+    },
+    {
+     "t": 6.05,
+     "lit": true,
+     "phase": "relight",
+     "actor": "camper-2",
+     "state": "warm"
+    },
+    {
+     "t": 7.25,
+     "lit": true,
+     "phase": "return",
+     "actor": "camper-2",
+     "state": "warm"
+    },
+    {
+     "t": 10.25,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 1.1,
+     "maxDistance": 2.09,
+     "path": [
+      [
+       1.5,
+       566.4,
+       344.6
+      ]
+     ],
+     "to": 1.55
+    },
+    {
+     "actor": "camper-2",
+     "from": 1.65,
+     "maxDistance": 66.11,
+     "path": [
+      [
+       2,
+       235.4,
+       341.1
+      ],
+      [
+       3,
+       244.2,
+       335.3
+      ],
+      [
+       4,
+       281.4,
+       330.5
+      ],
+      [
+       5,
+       300,
+       330
+      ],
+      [
+       6,
+       300,
+       330
+      ],
+      [
+       7,
+       300,
+       330
+      ],
+      [
+       8,
+       281.4,
+       331.8
+      ],
+      [
+       9,
+       242.8,
+       336.7
+      ],
+      [
+       10,
+       235.2,
+       341.4
+      ]
+     ],
+     "to": 10.25
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0.05,
+     "camper-0",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-1",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-2",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-3",
+     "shivering by the cold fire"
+    ],
+    [
+     1.05,
+     "camper-3",
+     "walking to restart fire"
+    ],
+    [
+     1.55,
+     "camper-3",
+     ""
+    ],
+    [
+     1.6,
+     "camper-2",
+     "walking to restart fire"
+    ],
+    [
+     4.85,
+     "camper-2",
+     "relighting the fire"
+    ],
+    [
+     6.95,
+     "camper-0",
+     "conversation"
+    ],
+    [
+     6.95,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     7.25,
+     "camper-2",
+     "returning to the warm seat"
+    ],
+    [
+     8.45,
+     "camper-1",
+     "pointing at meteor"
+    ],
+    [
+     9.15,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     9.9,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     10.25,
+     "camper-2",
+     "watching meteor"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    },
+    {
+     "t": 1.55,
+     "step": 1
+    }
+   ]
+  },
+  "fire-out-twice": {
+   "events": [
+    {
+     "t": 0,
+     "type": "fire-off",
+     "actors": [],
+     "detail": "the fire is cold"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 10.45,
+     "type": "fire-approach",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 13.65,
+     "type": "fire-restart",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 14.9,
+     "type": "fire-lit",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 18.25,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 19.05,
+     "type": "fire-returned",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 21.1,
+     "type": "fire-off",
+     "actors": [],
+     "detail": "the fire is cold"
+    },
+    {
+     "t": 33.45,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 33.55,
+     "type": "fire-approach",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 36.75,
+     "type": "fire-restart",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 37.95,
+     "type": "fire-lit",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 37.95,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 42.2,
+     "type": "fire-returned",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 42.35,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 43.85,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 45.1,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 49.3,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 49.75,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 50.45,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    },
+    {
+     "t": 0,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "cold"
+    },
+    {
+     "t": 10.45,
+     "lit": false,
+     "phase": "approach",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 13.65,
+     "lit": false,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 14.9,
+     "lit": true,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 16.05,
+     "lit": true,
+     "phase": "return",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 19.05,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    },
+    {
+     "t": 21.1,
+     "lit": false,
+     "phase": "cold",
+     "actor": null,
+     "state": "cold"
+    },
+    {
+     "t": 33.55,
+     "lit": false,
+     "phase": "approach",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 36.75,
+     "lit": false,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "recover"
+    },
+    {
+     "t": 37.95,
+     "lit": true,
+     "phase": "relight",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 39.2,
+     "lit": true,
+     "phase": "return",
+     "actor": "camper-3",
+     "state": "warm"
+    },
+    {
+     "t": 42.2,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 10.5,
+     "maxDistance": 68.89,
+     "path": [
+      [
+       10.5,
+       567,
+       346
+      ],
+      [
+       11.5,
+       562.9,
+       341.9
+      ],
+      [
+       12.5,
+       534.1,
+       334.2
+      ],
+      [
+       13.5,
+       500.8,
+       329.9
+      ],
+      [
+       14.5,
+       500,
+       330
+      ],
+      [
+       15.5,
+       500,
+       330
+      ],
+      [
+       16.5,
+       507.5,
+       330.5
+      ],
+      [
+       17.5,
+       549.8,
+       337.3
+      ],
+      [
+       18.5,
+       566,
+       344.6
+      ]
+     ],
+     "to": 19.05
+    },
+    {
+     "actor": "camper-3",
+     "from": 33.6,
+     "maxDistance": 68.89,
+     "path": [
+      [
+       34,
+       566.4,
+       344.4
+      ],
+      [
+       35,
+       555.8,
+       338
+      ],
+      [
+       36,
+       516.9,
+       332
+      ],
+      [
+       37,
+       500,
+       330
+      ],
+      [
+       38,
+       500,
+       330
+      ],
+      [
+       39,
+       500,
+       330
+      ],
+      [
+       40,
+       521.2,
+       331.4
+      ],
+      [
+       41,
+       559.5,
+       338.5
+      ],
+      [
+       42,
+       566.9,
+       345.5
+      ]
+     ],
+     "to": 42.2
+    }
+   ],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0.05,
+     "camper-0",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-1",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-2",
+     "shivering by the cold fire"
+    ],
+    [
+     0.05,
+     "camper-3",
+     "shivering by the cold fire"
+    ],
+    [
+     10.45,
+     "camper-3",
+     "walking to restart fire"
+    ],
+    [
+     13.65,
+     "camper-3",
+     "relighting the fire"
+    ],
+    [
+     15.8,
+     "camper-0",
+     "fire"
+    ],
+    [
+     15.8,
+     "camper-1",
+     "fire"
+    ],
+    [
+     15.8,
+     "camper-2",
+     "fire"
+    ],
+    [
+     16.05,
+     "camper-3",
+     "returning to the warm seat"
+    ],
+    [
+     18.25,
+     "camper-0",
+     "conversation"
+    ],
+    [
+     18.25,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     19.05,
+     "camper-3",
+     "fire"
+    ],
+    [
+     21.15,
+     "camper-0",
+     "shivering by the cold fire"
+    ],
+    [
+     21.15,
+     "camper-1",
+     "shivering by the cold fire"
+    ],
+    [
+     21.15,
+     "camper-2",
+     "shivering by the cold fire"
+    ],
+    [
+     21.15,
+     "camper-3",
+     "shivering by the cold fire"
+    ],
+    [
+     33.55,
+     "camper-3",
+     "walking to restart fire"
+    ],
+    [
+     36.75,
+     "camper-3",
+     "relighting the fire"
+    ],
+    [
+     38.85,
+     "camper-0",
+     "preparing"
+    ],
+    [
+     38.85,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     38.85,
+     "camper-2",
+     "conversation"
+    ],
+    [
+     39.2,
+     "camper-3",
+     "returning to the warm seat"
+    ],
+    [
+     41.45,
+     "camper-0",
+     "eating"
+    ],
+    [
+     42.2,
+     "camper-3",
+     "fire"
+    ],
+    [
+     42.4,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     43.45,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     43.85,
+     "camper-1",
+     "fire"
+    ],
+    [
+     43.85,
+     "camper-2",
+     "fire"
+    ],
+    [
+     43.9,
+     "camper-2",
+     "preparing"
+    ],
+    [
+     45.15,
+     "camper-1",
+     "preparing"
+    ],
+    [
+     45.85,
+     "camper-3",
+     "eating"
+    ],
+    [
+     47.35,
+     "camper-2",
+     "eating"
+    ],
+    [
+     47.85,
+     "camper-3",
+     "replacing"
+    ],
+    [
+     48.45,
+     "camper-0",
+     "fire"
+    ],
+    [
+     48.6,
+     "camper-1",
+     "eating"
+    ],
+    [
+     49.35,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     49.8,
+     "camper-0",
+     "pointing at meteor"
+    ],
+    [
+     50.5,
+     "camper-1",
+     "watching meteor"
+    ],
+    [
+     50.5,
+     "camper-2",
+     "watching meteor"
+    ],
+    [
+     50.5,
+     "camper-3",
+     "watching meteor"
+    ],
+    [
+     51.25,
+     "camper-0",
+     "watching meteor"
+    ],
+    [
+     53.85,
+     "camper-0",
+     "fire"
+    ],
+    [
+     53.85,
+     "camper-1",
+     "replacing"
+    ],
+    [
+     53.85,
+     "camper-2",
+     "replacing"
+    ],
+    [
+     53.85,
+     "camper-3",
+     "fire"
+    ],
+    [
+     54.35,
+     "camper-2",
+     "fire"
+    ],
+    [
+     55.6,
+     "camper-1",
+     "fire"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    },
+    {
+     "t": 21.1,
+     "step": 1
+    }
+   ]
+  },
+  "food-throw": {
+   "events": [
+    {
+     "t": 0,
+     "type": "food-throw",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 0,
+     "type": "angry",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "food taken away"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-0",
+     "angry about the stolen marshmallow"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3,
+     "camper-0",
+     "replacing"
+    ],
+    [
+     3,
+     "camper-1",
+     "conversation"
+    ],
+    [
+     3,
+     "camper-2",
+     "conversation"
+    ],
+    [
+     5.7,
+     "camper-3",
+     "eating"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  },
+  "face-shoo": {
+   "events": [
+    {
+     "t": 0,
+     "type": "shoo",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "too close to the face"
+    },
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    }
+   ],
+   "share": [],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [],
+   "displacements": [],
+   "activities": [
+    [
+     0,
+     "camper-0",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "fire"
+    ],
+    [
+     0,
+     "camper-2",
+     "stars"
+    ],
+    [
+     0,
+     "camper-3",
+     "fire"
+    ],
+    [
+     0,
+     "camper-1",
+     "shooing an intrusive hand"
+    ],
+    [
+     1.6,
+     "camper-1",
+     "fire"
+    ],
+    [
+     2.25,
+     "camper-3",
+     "preparing"
+    ],
+    [
+     3,
+     "camper-0",
+     "conversation"
+    ],
+    [
+     3,
+     "camper-2",
+     "conversation"
+    ]
+   ],
+   "shares": [],
+   "inputs": [
+    {
+     "t": 0,
+     "step": 0
+    }
+   ]
+  }
+ }
+}

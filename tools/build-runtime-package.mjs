@@ -8,11 +8,40 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const packageRoot=path.join(root,'packages/runtime');
 export async function buildRuntimePackage(){
   const dist=path.join(packageRoot,'dist');
-  const entries=['index','react','animation','features','canvas','kernel','locomotion','state'];
-  const result=await build({configFile:false,root,logLevel:'error',plugins:[liteKernelChecks(root)],build:{
+  const entries=['index','react','animation','features','canvas','objects','prop-games','fluid','kernel','locomotion','state'];
+  // Keep opt-in provider classes out of index.js's shared schema-validation chunks so sites
+  // that do not import @posecraft/runtime/{objects,prop-games} pay nothing for them.
+  const splitSources=new Set(['src/scene-objects.js','src/prop-games.js'].map(file=>path.resolve(root,file)));
+  const providerImporters=new Set(['src/objects.js','src/prop-games.js'].map(file=>path.resolve(packageRoot,file)));
+  const animationCoreFiles=new Set(['index','rotation-interpolation'].map(name=>path.resolve(root,`src/${name}.js`)));
+  const sharedCoreFiles=new Set(['skinned-mesh','hair-shell','scene-depth','joint-matrix','spatial','scene-graph','scene-objects','scene-attachments','contacts','action-variations','pose-bindings','behaviors','actor-behaviors','motion-layers','kernel-refs','kernel-checks-lite'].map(name=>path.resolve(root,`src/${name}.js`)));
+  const providerSuffix='?runtime-provider';
+  const splitProviders={
+    name:'posecraft-split-provider-modules',
+    enforce:'pre',
+    resolveId(source,importer){
+      if(!importer||!source.startsWith('.'))return null;
+      const cleanImporter=path.resolve(importer.split('?')[0]);
+      if(!providerImporters.has(cleanImporter))return null;
+      const resolved=path.resolve(path.dirname(cleanImporter),source);
+      return splitSources.has(resolved)?resolved+providerSuffix:null;
+    },
+    async load(id){
+      return id.endsWith(providerSuffix)?fs.readFile(id.slice(0,-providerSuffix.length),'utf8'):null;
+    },
+  };
+  const result=await build({configFile:false,root,logLevel:'error',plugins:[liteKernelChecks(root),splitProviders],build:{
     outDir:dist,emptyOutDir:true,copyPublicDir:false,target:'es2022',minify:true,
     lib:{entry:Object.fromEntries(entries.map(name=>[name,path.join(packageRoot,`src/${name}.js`)])),formats:['es']},
-    rollupOptions:{external:['react'],output:{entryFileNames:'[name].js',chunkFileNames:'chunks/[name]-[hash].js',minify:{compress:true,mangle:true,codegen:{removeWhitespace:true}},comments:{annotation:true,legal:true}}},
+    // moduleSideEffects:false relies on the runtime sources having no side-effect-only imports or top-level registrations.
+    rollupOptions:{external:['react'],treeshake:{moduleSideEffects:false},output:{
+      entryFileNames:'[name].js',chunkFileNames:'chunks/[name]-[hash].js',
+      minify:{compress:true,mangle:true,codegen:{removeWhitespace:true}},comments:{annotation:true,legal:true},
+      codeSplitting:{groups:[
+        {name:'animation-core',priority:20,test:id=>animationCoreFiles.has(path.resolve(id))},
+        {name:'shared-core',priority:10,test:id=>sharedCoreFiles.has(path.resolve(id))},
+      ]},
+    }},
   }});
   const output=(Array.isArray(result)?result:[result]).flatMap(item=>item.output);
   const modules=output.filter(item=>item.type==='chunk').flatMap(item=>Object.keys(item.modules));
@@ -36,7 +65,8 @@ export async function buildRuntimePackage(){
   }
   await copyType('index.d.ts');
   await fs.copyFile(path.join(root,'LICENSE'),path.join(packageRoot,'LICENSE'));
-  const report={format:'posecraft-runtime-package',version:1,modules:modules.map(id=>path.relative(root,id).replaceAll('\\','/')),files:output.map(item=>({file:item.fileName,bytes:Buffer.byteLength(item.type==='chunk'?item.code:item.source),imports:item.imports||[]})),declarations:copied.size};
+  const relativeModule=id=>path.relative(root,id).replaceAll('\\','/');
+  const report={format:'posecraft-runtime-package',version:1,modules:modules.map(relativeModule),files:output.map(item=>({file:item.fileName,bytes:Buffer.byteLength(item.type==='chunk'?item.code:item.source),imports:item.imports||[],...(item.type==='chunk'?{modules:Object.keys(item.modules).map(relativeModule)}:{})})),declarations:copied.size};
   await fs.mkdir(path.join(root,'test-results'),{recursive:true});
   await fs.writeFile(path.join(root,'test-results/runtime-package-build.json'),JSON.stringify(report,null,2)+'\n');
   return report;

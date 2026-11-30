@@ -7,3 +7,5 @@ export function validTarget(document:SceneDocument,target:unknown,context:{roles
 export function kernelActionError(document:SceneDocument,action:unknown,context:{roles?:BehaviorGraph['roles'];owner?:string;reserves?:Set<string>}):string;
 export function validateKernelScene(document:SceneDocument,check:(valid:boolean,path:string,message:string)=>void):void;
 export function kernelNeeded(document:SceneDocument):boolean;
+export function validateKernelDocument(document:SceneDocument,check:(valid:boolean,path:string,message:string)=>void):void;
+export function assertKernelDocument<T extends SceneDocument>(document:T):T;

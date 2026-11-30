@@ -17,6 +17,9 @@
     "./kernel": {"types": "./dist/kernel.d.ts", "import": "./dist/kernel.js", "default": "./dist/kernel.js"},
     "./locomotion": {"types": "./dist/locomotion.d.ts", "import": "./dist/locomotion.js", "default": "./dist/locomotion.js"},
     "./state": {"types": "./dist/state.d.ts", "import": "./dist/state.js", "default": "./dist/state.js"},
+    "./objects": {"types": "./dist/objects.d.ts", "import": "./dist/objects.js", "default": "./dist/objects.js"},
+    "./prop-games": {"types": "./dist/prop-games.d.ts", "import": "./dist/prop-games.js", "default": "./dist/prop-games.js"},
+    "./fluid": {"types": "./dist/fluid.d.ts", "import": "./dist/fluid.js", "default": "./dist/fluid.js"},
     "./package.json": "./package.json"
   },
   "peerDependencies": {"react": ">=18"},
