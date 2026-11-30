@@ -15,7 +15,9 @@ export class GazeRuntime {
   return [turn?clamp(wrapAngle(Math.atan2(dy,dx)*deg-rotation-(e.forward||0)),-turn,turn):0,e.maxYaw?clamp(Math.asin(dx/d)*deg,-e.maxYaw,e.maxYaw):0,e.maxPitch?clamp(Math.asin(dy/d)*deg,-e.maxPitch,e.maxPitch):0].map(v=>v*weight);}
  tick(dt,time,frame,reduced,disabled){const events=[];
   for(const [actor,s] of Object.entries(this.state)){if(disabled.has(actor))continue;
-   if(s.target&&s.until!==null&&time+1e-9>=s.until){events.push({type:'actor.look.completed',actor,id:s.id,gen:s.gen});s.target=null;}
+   if(s.target&&s.until!==null&&(reduced||time+1e-9>=s.until)){events.push({type:'actor.look.completed',actor,id:s.id,gen:s.gen});
+    // Reduced motion completes a timed look at once but holds it, so the look is still seen until the next command.
+    if(reduced)s.until=null;else s.target=null;}
    let goal=[0,0,0];if(s.target){const g=this.goal(actor,frame(),s.target,s.weight);if(g)goal=g;else{events.push({type:'actor.command.failed',actor,id:s.id,gen:s.gen,reason:'lost-target'});s.target=null;}}
    const omega=this.entries.get(actor).omega??8,decay=Math.exp(-omega*dt);
    for(let i=0;i<3;i++){if(reduced){s.x[i]=goal[i];s.v[i]=0;continue;}const e=s.x[i]-goal[i],tmp=(s.v[i]+omega*e)*dt;s.v[i]=(s.v[i]-omega*tmp)*decay;s.x[i]=goal[i]+(e+tmp)*decay;}

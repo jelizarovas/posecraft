@@ -10,9 +10,9 @@ const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5230').replace(/\/$/,''
 await fs.mkdir('test-results',{recursive:true});
 const settled=page=>page.waitForFunction(()=>document.querySelector('#cancel').disabled,null,{timeout:30000});
 try{
- const page=await browser.newPage({viewport:{width:1280,height:960}}),errors=[],shop=shopPage(page),{record,log,index,keeperX,light,settledTime}=shop;page.on('pageerror',error=>errors.push(error.message));
+ const page=await browser.newPage({viewport:{width:1280,height:960}}),errors=[],shop=shopPage(page),{record,log,index,keeperX,light,settledTime,waitReady,waitLight,waitWalking,savedOpened,hasPortableShopAnchor}=shop;page.on('pageerror',error=>errors.push(error.message));
  await page.goto(base+'/game-demo.html');await page.waitForURL('**/demos.html#corner-shop');
- await page.waitForFunction(()=>window.gameDemo?.player?.controller?.frame()?.actors?.length);
+ await waitReady();
  assert.equal(await page.locator('[data-demo="corner-shop"]').getAttribute('aria-pressed'),'true');
  await settled(page);await record();const homeX=await keeperX();
 
@@ -27,21 +27,21 @@ try{
  await page.waitForFunction(()=>document.querySelector('#quest').textContent==='The shop is open.');
  q=await log();const ack=index(q,(e,i)=>i>dialogue&&e.kind==='dialogue-closed','acknowledgement'),lit=index(q,e=>e.kind==='light-on','light turns on'),friendStarts=index(q,(e,i)=>i>ack&&e.kind==='friend-starts','friend starts reacting'),friendDone=index(q,(e,i)=>i>ack&&e.kind==='action'&&e.actor==='friend','friend reaction completes'),open=index(q,e=>e.kind==='quest'&&e.quest==='The shop is open.','quest open');
  assert.ok(lit>ack&&q[lit].t>=q[ack].t,'the light comes on only after the acknowledgement');assert.ok(q[lit].t<=q[friendStarts].t,'the light is on before Rusty starts reacting');assert.ok(friendStarts<friendDone&&q[friendDone].t<=q[open].t,'Rusty reacts, then the quest reads open');assert.ok(q.every(e=>e.quest!=='The shop is open.'||e.light),'the shop never reads open with the light off');
- await page.waitForFunction(()=>gameDemo.player.controller.frame().objects.find(o=>o.id==='shop-light').enabled);
+ await waitLight(true);
  const questX=await keeperX();
 
  // Save and restore keeps the quest, the light and where Ona stands; interrupted dialogue stays closed.
  await page.locator('#save-game').click();await page.waitForFunction(()=>document.querySelector('#demo-status').textContent.startsWith('Game saved'));
- const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.corner-shop.game-state.v1')));assert.equal(saved.quest.opened,true);
- await page.reload();await page.waitForFunction(()=>window.gameDemo?.player);await page.locator('#restore-game').click();await page.waitForFunction(()=>document.querySelector('#demo-status').textContent.startsWith('Game restored'));
+ assert.equal(await savedOpened(),true);
+ await page.reload();await waitReady();await page.locator('#restore-game').click();await page.waitForFunction(()=>document.querySelector('#demo-status').textContent.startsWith('Game restored'));
  assert.equal(await page.locator('#quest').textContent(),'The shop is open.');assert.equal(await page.locator('#continue').isHidden(),true);
  assert.equal(await light(),true);
  assert.ok(Math.abs(await keeperX()-questX)<2,'restored Ona stands where she was saved');
  await page.screenshot({path:'test-results/game-demo-complete.png'});
- await page.locator('#shop-lamp').click();await page.waitForFunction(()=>!gameDemo.player.controller.frame().objects.find(o=>o.id==='shop-light').enabled);
+ await page.locator('#shop-lamp').click();await waitLight(false);
 
  // Cancel stops the sequence: no later arrival, Ona stops moving, nothing waits for dialogue.
- await settled(page);await record();await page.locator('#explore').click();await page.waitForFunction(()=>gameDemo.player.controller.frame().actors.find(a=>a.id==='shopkeeper').state==='walk',null,{timeout:10000});await page.locator('#cancel').click();
+ await settled(page);await record();await page.locator('#explore').click();await waitWalking();await page.locator('#cancel').click();
  assert.equal(await page.locator('#cancel').isDisabled(),true);assert.equal(await page.locator('#continue').isHidden(),true);
  const cancelledAt=(await log()).length;await page.waitForTimeout(400);const stopX=await keeperX();await page.waitForTimeout(800);
  assert.ok(Math.abs(await keeperX()-stopX)<1,'Ona stops when the sequence is cancelled');assert.ok(!(await log()).slice(cancelledAt).some(e=>e.kind==='arrived'&&e.actor==='shopkeeper'),'cancelled walk never reports arrival');
@@ -58,10 +58,10 @@ try{
  await page.locator('#demo-reset').click();assert.equal(await page.locator('#continue').isHidden(),true);
  assert.match(await page.locator('#quest').textContent(),/needs a little help/);
  const downloadPromise=page.waitForEvent('download');await page.locator('#download-demo').click();const download=await downloadPromise;
- const data=assertDocument(JSON.parse(await fs.readFile(await download.path(),'utf8')));assert.equal(data.game.anchors['shop.sign'].prop,'shop');
+ const data=assertDocument(JSON.parse(await fs.readFile(await download.path(),'utf8')));assert.equal(hasPortableShopAnchor(data),true);
  assert.match(await page.locator('#edit-demo').getAttribute('href'),/demo=corner-shop/);
  await shop.stop();await page.locator('[data-demo="light-and-shade"]').click();assert.equal(await page.evaluate(()=>!!window.gameDemo),false);
- await page.locator('[data-demo="corner-shop"]').click();await page.waitForFunction(()=>window.gameDemo?.player?.controller?.frame()?.actors?.length);
+ await page.locator('[data-demo="corner-shop"]').click();await waitReady();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:'test-results/game-demo-mobile.png'});
  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,gallery:true,questOrder:true,hostDialogue:true,saveRestore:true,cancellation:true,pause:true,reducedMotion:true,portableBindings:true,mobile:true}));
 }finally{await browser.close();}

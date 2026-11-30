@@ -1,7 +1,8 @@
 // Corner-shop page adapter: the single place that knows how the demo exposes
-// game events and state. Completion events are normalised so the suite accepts
-// both the baseline form (actor.command.completed + command) and the behavior-
-// graph contract form (actor.arrived / actor.action.completed / actor.look.completed,
+// game events, frame state, local saves and downloaded scene bindings.
+// Completion events are normalised so the suite accepts both the baseline form
+// (actor.command.completed + command) and the behavior-graph contract form
+// (actor.arrived / actor.action.completed / actor.look.completed,
 // actor.command.cancelled), see docs/plans/2026-11-30-demo-refresh-execution.md item 7.
 export function shopPage(page){
  /** Starts (or restarts) recording; every entry carries scene time and host-visible state. */
@@ -23,7 +24,15 @@ export function shopPage(page){
  const keeperX=()=>page.evaluate(()=>gameDemo.player.controller.frame().actors.find(a=>a.id==='shopkeeper').pose['root.x']||0);
  const light=()=>page.evaluate(()=>gameDemo.player.controller.frame().objects.find(o=>o.id==='shop-light').enabled);
  const sceneTime=()=>page.evaluate(()=>gameDemo.player.controller.frame().time);
+ const waitReady=()=>page.waitForFunction(()=>window.gameDemo?.player?.controller?.frame()?.actors?.length);
+ const waitLight=expected=>page.waitForFunction(want=>gameDemo.player.controller.frame().objects.find(o=>o.id==='shop-light').enabled===want,expected);
+ const waitWalking=()=>page.waitForFunction(()=>gameDemo.player.controller.frame().actors.find(a=>a.id==='shopkeeper').state==='walk',null,{timeout:10000});
+ const savedOpened=()=>page.evaluate(()=>{
+  const v2=JSON.parse(localStorage.getItem('posecraft.corner-shop.game-state.v2')||'null');
+  return !!v2?.scene?.behavior?.variables?.opened;
+ });
+ const hasPortableShopAnchor=data=>data.game===undefined&&data.anchors?.shop_sign?.prop==='shop-sign'&&data.anchors?.shop_front?.prop==='shop';
  /** Waits until two reads of scene time 150 ms apart agree (no frame in flight from the worker). */
  const settledTime=async()=>{let a=await sceneTime();for(let i=0;i<20;i++){await page.waitForTimeout(150);const b=await sceneTime();if(b===a)return b;a=b;}throw Error('scene time never settled');};
- return {record,log,stop,index,keeperX,light,sceneTime,settledTime};
+ return {record,log,stop,index,keeperX,light,sceneTime,settledTime,waitReady,waitLight,waitWalking,savedOpened,hasPortableShopAnchor};
 }

@@ -8,14 +8,19 @@ import {illustrationFeatures} from '../packages/runtime/src/features.js';
 import {objectFeatures} from '../packages/runtime/src/objects.js';
 import {propGameFeatures} from '../packages/runtime/src/prop-games.js';
 import {fluidFeatures} from '../packages/runtime/src/fluid.js';
+import {kernelFeatures} from '../packages/runtime/src/kernel.js';
+import {locomotionFeatures} from '../packages/runtime/src/locomotion.js';
+import {kernelNeeded} from '../src/kernel-refs.js';
 
 const entryProviders={
  '@posecraft/runtime/features':illustrationFeatures,
  '@posecraft/runtime/objects':objectFeatures,
  '@posecraft/runtime/prop-games':propGameFeatures,
  '@posecraft/runtime/fluid':fluidFeatures,
+ '@posecraft/runtime/kernel':kernelFeatures,
+ '@posecraft/runtime/locomotion':locomotionFeatures,
 };
-const allFeatures={...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures};
+const allFeatures={...illustrationFeatures,...objectFeatures,...propGameFeatures,...fluidFeatures,...kernelFeatures,...locomotionFeatures};
 
 test('the npm embed agrees with the package about every demo scene',()=>{
  for(const {id} of demoCatalog.filter(d=>d.kind==='scene')){
@@ -33,6 +38,8 @@ test('the npm embed agrees with the package about every demo scene',()=>{
    const needsPropGames=!!scene.objectGames?.length;
    const needsObjects=!!scene.objects?.length&&!needsPropGames;
    const needsFluid=!!scene.fluid;
+   const needsKernel=kernelNeeded(scene);
+   const needsLocomotion=!!scene.locomotion?.length;
    assert.equal(embed.packageEntries.includes('@posecraft/runtime/features'),needsFeatures,id);
    assert.equal(embed.code.includes('...illustrationFeatures'),needsFeatures,id);
    assert.equal(embed.packageEntries.includes('@posecraft/runtime/objects'),needsObjects,id);
@@ -41,6 +48,10 @@ test('the npm embed agrees with the package about every demo scene',()=>{
    assert.equal(embed.code.includes('...propGameFeatures'),needsPropGames,id);
    assert.equal(embed.packageEntries.includes('@posecraft/runtime/fluid'),needsFluid,id);
    assert.equal(embed.code.includes('...fluidFeatures'),needsFluid,id);
+   assert.equal(embed.packageEntries.includes('@posecraft/runtime/kernel'),needsKernel,id);
+   assert.equal(embed.code.includes('...kernelFeatures'),needsKernel,id);
+   assert.equal(embed.packageEntries.includes('@posecraft/runtime/locomotion'),needsLocomotion,id);
+   assert.equal(embed.code.includes('...locomotionFeatures'),needsLocomotion,id);
   }
  }
 });
@@ -64,7 +75,15 @@ test('objects, prop-games and fluid showcase scenes generate opt-in runtime embe
  assert.match(bottle.code,/import \{ fluidFeatures \} from '@posecraft\/runtime\/fluid';/);
  assert.match(bottle.code,/\.\.\.fluidFeatures/);
 
- for(const id of ['corner-shop','campfire-night','shake-and-settle','drop-lab','zero-gravity']){
+ const shop=createRuntimeEmbed(createDemo('corner-shop'));
+ assert.equal(shop.supported,true);
+ assert.deepEqual(shop.packageEntries,['@posecraft/runtime','@posecraft/runtime/objects','@posecraft/runtime/kernel','@posecraft/runtime/locomotion']);
+ assert.match(shop.code,/import \{ objectFeatures \} from '@posecraft\/runtime\/objects';/);
+ assert.match(shop.code,/import \{ kernelFeatures, assertKernelDocument \} from '@posecraft\/runtime\/kernel';/);
+ assert.match(shop.code,/import \{ locomotionFeatures \} from '@posecraft\/runtime\/locomotion';/);
+ assert.match(shop.code,/assertKernelDocument\(scene\);/);
+
+ for(const id of ['campfire-night','shake-and-settle','drop-lab','zero-gravity']){
   const unsupported=createRuntimeEmbed(createDemo(id));
   assert.equal(unsupported.supported,false,id);
   assert.ok(unsupported.reasons.length>0,id);

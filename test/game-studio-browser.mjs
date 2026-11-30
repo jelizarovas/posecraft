@@ -5,6 +5,13 @@ import {createGameExample} from '../examples/game-scene.js';
 import {assertDocument} from '../src/schema.js';
 import {describeGameScene} from '../src/game-bindings.js';
 
+function legacyGameFixture(){
+ const s=createGameExample();delete s.behaviorGraph;delete s.anchors;delete s.gaze;delete s.locomotion;delete s.interactions;
+ s.requiredFeatures=['appearance-variants','expressions','rigid-body-physics','response-states','game-bindings','scene-objects'];
+ s.game={anchors:{'shop.front':{type:'prop',prop:'shop',offsetX:-185,offsetY:160},'shop.sign':{type:'prop',prop:'shop',offsetY:-118},home:{type:'point',x:175,y:440},friend:{type:'joint',actor:'friend',joint:'root'}},actors:{shopkeeper:{actions:{inspect:'think',notice:'nod'},reactions:{success:{action:'celebrate',emotion:'happy'},encourage:{action:'wave',emotion:'happy'},surprise:{action:'notice',emotion:'surprised'}},gaze:{joint:'head',maxAngle:20},speech:true},friend:{reactions:{success:{action:'wag',emotion:'happy'},encourage:{action:'tilt',emotion:'curious'},surprise:{action:'bark',emotion:'surprised'}}}}};
+ return s;
+}
+
 const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5196').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
@@ -13,7 +20,7 @@ const change=async(id,value)=>{await page.locator('#game-'+id).fill(String(value
 const open=async()=>{await page.locator('#scene-workspace').click();await page.locator('#scene-game').click();};
 const choose=(id,value)=>page.locator('#game-'+id).selectOption(value);
 try{
- await page.goto(base+'/');await page.locator('#art svg').waitFor();await page.locator('#file').setInputFiles({name:'game.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createGameExample()))});await open();
+ await page.goto(base+'/');await page.locator('#art svg').waitFor();await page.locator('#file').setInputFiles({name:'game.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacyGameFixture()))});await open();
  assert.equal(await page.locator('#game-actor').inputValue(),'shopkeeper');
  await choose('alias','notice');await change('alias-name','observe');assert.equal((await saved()).game.actors.shopkeeper.reactions.surprise.action,'observe');
  await page.locator('#undo').click();assert.equal((await saved()).game.actors.shopkeeper.actions.observe,undefined);assert.equal((await saved()).game.actors.shopkeeper.reactions.surprise.action,'notice');await page.locator('#redo').click();await choose('alias','observe');
@@ -33,8 +40,8 @@ try{
  const download=page.waitForEvent('download');await page.locator('#save').click();const file=await download;const bytes=await fs.readFile(await file.path());assert.deepEqual(JSON.parse(bytes).game,expected.game);
  await page.reload();await open();await page.locator('#game-tab-anchors').click();await choose('anchor','door.handle');assert.equal(await page.locator('#game-anchor-node').inputValue(),'door');assert.equal(await page.locator('#game-anchor-offsetY').inputValue(),'10');
  // Reopen the saved file after replacing the current document, not just the draft.
- await page.locator('#file').setInputFiles({name:'original.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createGameExample()))});await page.locator('#file').setInputFiles({name:'saved-game.json',mimeType:'application/json',buffer:bytes});assert.deepEqual((await saved()).game,expected.game);await open();await page.locator('#game-tab-actors').click();await choose('actor','friend');assert.equal(await page.locator('#game-locomotion').inputValue(),'float');assert.equal(await page.locator('#game-speed').inputValue(),'65');
+ await page.locator('#file').setInputFiles({name:'original.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacyGameFixture()))});await page.locator('#file').setInputFiles({name:'saved-game.json',mimeType:'application/json',buffer:bytes});assert.deepEqual((await saved()).game,expected.game);await open();await page.locator('#game-tab-actors').click();await choose('actor','friend');assert.equal(await page.locator('#game-locomotion').inputValue(),'float');assert.equal(await page.locator('#game-speed').inputValue(),'65');
  await page.screenshot({path:'test-results/game-studio-desktop.png'});await page.setViewportSize({width:390,height:844});await page.locator('#inspector-panel').click();await page.locator('#game-locomotion').scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:'test-results/game-studio-mobile.png'});
- await page.setViewportSize({width:1366,height:900});const unbound=createGameExample();delete unbound.game;unbound.requiredFeatures=unbound.requiredFeatures.filter(f=>f!=='game-bindings');await page.locator('#file').setInputFiles({name:'unbound.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(unbound))});await open();await page.locator('#game-tab-anchors').click();await page.locator('#game-anchor-add').click();assert.ok((await saved()).requiredFeatures.includes('game-bindings'));assert.equal(Object.keys((await saved()).game.anchors).length,1);await page.locator('#undo').click();assert.equal((await saved()).game,undefined);assert.ok(!(await saved()).requiredFeatures.includes('game-bindings'));
+ await page.setViewportSize({width:1366,height:900});const unbound=legacyGameFixture();delete unbound.game;unbound.requiredFeatures=unbound.requiredFeatures.filter(f=>f!=='game-bindings');await page.locator('#file').setInputFiles({name:'unbound.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(unbound))});await open();await page.locator('#game-tab-anchors').click();await page.locator('#game-anchor-add').click();assert.ok((await saved()).requiredFeatures.includes('game-bindings'));assert.equal(Object.keys((await saved()).game.anchors).length,1);await page.locator('#undo').click();assert.equal((await saved()).game,undefined);assert.ok(!(await saved()).requiredFeatures.includes('game-bindings'));
  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,aliasesAndReactions:true,referencePreservingRename:true,gazeSpeech:true,planarAndFloat:true,allAnchorTypes:true,undo:true,invalidAtomic:true,saveReopen:true,newBindings:true,mobileFit:true}));
 }finally{await browser.close();}

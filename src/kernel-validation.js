@@ -2,7 +2,7 @@
 // Runtime modules never import this file, so opt-in entries stay separate.
 const id=/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/,eventName=/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/;
 import {roleRef,contactPacks,kernelNeeded,kernelConstruct} from './kernel-refs.js';
-export const kernelActions=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','contact','say'];
+export const kernelActions=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say'];
 import {validateObjectCommand} from './scene-objects.js';
 import {validBehaviorInput} from './behaviors.js';
 import {actorChoices,refValid,validTarget} from './kernel-targets.js';
@@ -21,7 +21,7 @@ export function validateRoles(doc,g,check){
  check(doc.requiredFeatures?.includes('graph-roles'),'requiredFeatures','Declare graph-roles.');
 }
 const plain=v=>typeof v==='string'&&v.length>0&&v.length<=280&&!/[<>\u0000-\u001f\u007f]/.test(v);
-const kernelFeature={role:'graph-roles',reserve:'graph-roles',release:'graph-roles',broadcast:'graph-broadcast',lookAt:'graph-gaze',moveTo:'graph-locomotion',cancelMotion:'graph-locomotion',contact:'graph-contacts',say:'graph-commands'};
+const kernelFeature={role:'graph-roles',reserve:'graph-roles',release:'graph-roles',broadcast:'graph-broadcast',lookAt:'graph-gaze',moveTo:'graph-locomotion',cancelMotion:'graph-locomotion',cancelActivity:'graph-commands',contact:'graph-contacts',say:'graph-commands'};
 function kernelTypeError(doc,a,ctx){
  const roles=ctx.roles||{},scene=!ctx.owner,gazed=v=>doc.gaze?.some(e=>e.actor===v),walks=v=>doc.locomotion?.some(e=>e.actor===v),scopes=new Set((doc.actorBehaviors||[]).map(s=>s.actor));
  if(!doc.requiredFeatures?.includes(kernelFeature[a.type]))return 'Declare '+kernelFeature[a.type]+'.';
@@ -34,6 +34,7 @@ function kernelTypeError(doc,a,ctx){
   case 'lookAt':return ok(keys(a,['type','id','actor','target','duration','weight'])&&optId&&refValid(doc,a.actor,ctx,gazed)&&validTarget(doc,a.target,ctx,['point','actor','joint','prop','object','anchor','clear'])&&(a.duration===undefined||fin(a.duration,.05,180))&&(a.weight===undefined||fin(a.weight,0,1)));
   case 'moveTo':return ok(keys(a,['type','id','actor','target','stopDistance','speed','timeout'])&&optId&&refValid(doc,a.actor,ctx,walks)&&validTarget(doc,a.target,ctx,['point','home','anchor','actor','prop','object'])&&(a.stopDistance===undefined||fin(a.stopDistance,0,500))&&(a.speed===undefined||fin(a.speed,1,1000))&&(a.timeout===undefined||fin(a.timeout,.1,600)));
   case 'cancelMotion':return ok(keys(a,['type','actor'])&&refValid(doc,a.actor,ctx,walks));
+  case 'cancelActivity':return ok(keys(a,['type','actor'])&&refValid(doc,a.actor,ctx));
   case 'contact':{const c=doc.contacts?.find(c=>c.id===a.contact);return ok(keys(a,['type','id','contact','enabled','target'])&&optId&&c?.gate==='graph'&&typeof a.enabled==='boolean'&&(a.target===undefined||validTarget(doc,a.target,ctx,['point','joint','prop','object','anchor'])));}
   case 'say':return ok(keys(a,['type','id','actor','text','awaitAck'])&&typeof a.id==='string'&&id.test(a.id)&&refValid(doc,a.actor,ctx)&&plain(a.text)&&(a.awaitAck===undefined||typeof a.awaitAck==='boolean'));
  }

@@ -62,8 +62,12 @@ export class CommandBehaviorRuntime extends BehaviorRuntime {
   for(const [i,actor] of list.entries()){if(i)stagger+=sample(a.stagger,()=>this.random());this.deliveries.push({due:micro(this.time+sample(a.delay,()=>this.random())+stagger),serial:++this.serial,actor,event:a.event,...(a.id?{id:a.id}:{})});}
   this.deliveries.sort((x,y)=>x.due-y.due||x.serial-y.serial);}
  // The ordinary bounded tick, plus filters, role conditions, activity completions and broadcast deliveries.
- tick(dt){if(!Number.isFinite(dt)||dt<0)throw Error('Behavior elapsed time must be finite and nonnegative.');this.time+=dt;for(const a of this.activities.advance(this.time))if(a.payload.id)this.route('actor.action.completed',{actor:a.recipe.actor,id:a.payload.id});let transitions=0,events=0;
-  while(transitions<8&&events<16){const pending=this.queue.shift();if(pending){events++;for(const h of this.handlers.get(pending.event)||[])if(this.matches(h.match,pending.payload))this.runActions(h.actions,pending.payload);}const choices=this.outgoing.get(this.state).filter(edge=>this.when(edge.when,pending?.payload||this.payload)&&(pending?edge.event===pending.event&&this.matches(edge.match,pending.payload):edge.after&&this.time+1e-9>=this.deadlines.get(edge.id)));
+ tick(dt){if(!Number.isFinite(dt)||dt<0)throw Error('Behavior elapsed time must be finite and nonnegative.');this.time+=dt;
+  // Reduced motion has no running clock: active performs finish at once, and timed edges count as due on
+  // ticks that handled an event, so the graph settles forward after input but never churns on its own.
+  const reduced=!!this.host.reduced?.();if(reduced)for(const a of this.activities.actions.values())if(a.active)a.startedAt=this.time-(a.end-a.start)/a.speed-1e-6;
+  for(const a of this.activities.advance(this.time)){if(a.payload.id)this.route('actor.action.completed',{actor:a.recipe.actor,id:a.payload.id});this.activities.actions.delete(a.recipe.actor);}let transitions=0,events=0,handled=false;
+  while(transitions<8&&events<16){const pending=this.queue.shift();if(pending){events++;handled=true;for(const h of this.handlers.get(pending.event)||[])if(this.matches(h.match,pending.payload))this.runActions(h.actions,pending.payload);}const choices=this.outgoing.get(this.state).filter(edge=>this.when(edge.when,pending?.payload||this.payload)&&(pending?edge.event===pending.event&&this.matches(edge.match,pending.payload):edge.after&&(reduced&&handled||this.time+1e-9>=this.deadlines.get(edge.id))));
    if(!choices.length){if(pending)continue;break;}
    let edge=choices[0];if(choices.length>1){let threshold=this.random()*choices.reduce((sum,e)=>sum+e.weight,0);for(const candidate of choices){threshold-=candidate.weight;if(threshold<0){edge=candidate;break;}}}
    this.transitions++;transitions++;this.enter(edge.to,pending?.payload||this.payload);

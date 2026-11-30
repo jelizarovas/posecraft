@@ -127,6 +127,12 @@ Semantic saves (`snapshot()`) add role holders, reservations, pending broadcast 
 
 `test/graph-kernel.test.js` covers validation, every failure branch, both controllers, stepped/cold/cached seek at two cadences, checkpoint continuation, `frame()` purity and save round trips.
 
+### Activities and reduced motion in kernel scenes
+
+In scenes that use the kernel, a finished `perform` releases its actor: the activity entry is removed after `actor.action.completed` is routed, so the actor's own state machine resumes. `{type:'cancelActivity', actor}` (capability `graph-commands`) stops a running perform and emits `actor.command.cancelled`.
+
+Reduced motion has no running clock. Active performs finish at once, timed `lookAt` commands complete immediately and keep their pose until the next look or clear, and `after` edges count as due on ticks that handled an event. The graph therefore settles forward after each input (a click, an arrival, an acknowledgement) and then waits, instead of stalling or cycling through ambient timers every frame. Scenes need no host-set "reduced motion" variable.
+
 ## Campfire cooking
 
 New campfire scenes save four cooking graphs. Each graph controls its camper's heating rate, ready threshold, burn threshold, attention check and cold waiting. The default ready threshold is 0.72 and the burn threshold is 1.03. `food-ready` starts the existing preparation/eating animation. `burn` targets the graph owner and starts the existing startled response. A cold or disabled flame stops heat integration. Replacing food sends `cooking-reset` to that member's graph.
