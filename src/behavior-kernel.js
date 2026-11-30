@@ -21,6 +21,8 @@ export class BehaviorKernel {
   // Numeric and boolean actor inputs; anything else (or an undeclared input) reads as missing.
   input(actor,name){const a=c.actors.find(a=>a.actor.id===actor),v=a?.pack.inputs?.[name]?a.runtime.inputs[name]:undefined;return typeof v==='number'||typeof v==='boolean'?v:undefined;},
   // An actor graph performs a scene activity recipe; the scene graph owns, plays and completes it.
+  // The pose on screen (without gaze or contacts), for activity transitions that start from rest.
+  displayed:actor=>this.probe().actors.find(f=>f.id===actor)?.pose,
   perform(activity,payload){const g=sceneGraph(c);return !!g?.activities&&g.activities.start(activity,g.time,payload);},
   scopes:()=>c.actorBehaviors?.scopes.map(s=>s.spec.actor)||[],
   starting:()=>this.starting,

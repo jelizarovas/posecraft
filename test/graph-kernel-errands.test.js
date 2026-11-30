@@ -28,7 +28,7 @@ test('reserve honours pool order for first and last picks and filters on inputs 
 test('actors without the condition signal never match a reservation',()=>{
  const d=pick({variable:'cooking',op:'eq',value:false},'reverse');d.actorBehaviors=d.actorBehaviors.filter(s=>s.actor!=='a');
  for(const c of both(d)){const events=listen(c);c.dispatch('pick');assert.equal(helper(c),'c','a has no actor graph, b is cooking');c.dispatch('free');c.setInput('c','busy',true);c.dispose();}
- const e=pick({input:'missing',op:'eq',value:true});assert.match(errors(e),/Invalid reserve action/);const f=pick([1,2,3,4,5].map(()=>({input:'busy',op:'eq',value:true})));assert.match(errors(f),/Invalid reserve action/);
+ const e=pick({input:'missing',op:'eq',value:true});assert.equal(errors(e),'','an undeclared input is valid and never matches');for(const c of both(e)){c.dispatch('pick');assert.equal(helper(c),null);c.dispose();}const f=pick([1,2,3,4,5].map(()=>({input:'busy',op:'eq',value:true})));assert.match(errors(f),/Invalid reserve action/);
  const g=pick({input:'level',op:'eq',value:true});assert.match(errors(g),/Invalid reserve action/,'type mismatch');const h=pick(undefined,'sideways');assert.match(errors(h),/Invalid reserve action/);
  assert.equal(errors(pick([{input:'busy',op:'eq',value:false}],'reverse')),'');
 });

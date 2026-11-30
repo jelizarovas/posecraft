@@ -96,11 +96,13 @@ function carryKeys(add,time,sign,length,take){const c=carryPose(sign,length);
  for(const [name,side,hand,bend] of [['hold',sign,c.hold,-sign],['take',-sign,take||c.take,sign]]){const pose=armPose({x:side*27,y:0},hand,bend);add(name+'-upper.rotation',time,pose.upper);add(name+'-elbow.rotation',time,pose.lower);add(name+'-hand.rotation',time,pose.hand);add(name+'-upper.z',time,0);}
  add('skewer.opacity',time,1);add('skewer.x',time,c.base.x);add('skewer.y',time,c.base.y);add('skewer.rotation',time,c.rotation);add('skewer.bend',time,0);add('skewer.z',time,0);
  add('food.x',time,c.food.x);add('food.y',time,c.food.y);add('food.z',time,0);add('food.rotation',time,0);add('food.bend',time,0);add('food.opacity',time,1);add('snack-flame.opacity',time,0);return c;}
-const hearthStandOff=72,fireGround={x:400,y:352};
+// Helpers stop this far from the fire centre (ground plane): front campers kneel at the fire's front corner,
+// clear of the back row; back campers, already within reach, only lean in a step.
+const hearthStandOff=88,fireGround={x:400,y:352};
 // Relight at the hearth: turn so the fire is beside the free hand, kneel a little (feet stay planted), reach in,
 // blow on the embers and straighten back into the carry posture the walk arrives and leaves in.
 function relightClip(x,groundY,sign,length){
- const dx=fireGround.x-x,dy=fireGround.y-groundY,d=Math.hypot(dx,dy),hearth={x:fireGround.x-dx/d*hearthStandOff,y:fireGround.y-dy/d*hearthStandOff},facing=Math.atan2(dx,dy)*180/Math.PI;
+ const dx=fireGround.x-x,dy=fireGround.y-groundY,d=Math.hypot(dx,dy),hearth=d>hearthStandOff?{x:fireGround.x-dx/d*hearthStandOff,y:fireGround.y-dy/d*hearthStandOff}:{x,y:groundY},facing=Math.atan2(dx,dy)*180/Math.PI;
  // Keep the fire clearly to one side of the body: at most 41 degrees from facing the camera or from facing away.
  const away=Math.abs(facing)>90,turned=Math.sign(facing||1)*(away?Math.max(139,Math.abs(facing)):Math.min(41,Math.abs(facing))),toward=Math.sign((fireGround.x-hearth.x)/Math.cos(turned*Math.PI/180))||1;
  const tracks={},add=(key,t,value,easing='linear')=>{const n=Object.is(value,-0)?0:value;(tracks[key]??=[]).push([t,n,easing]);},duration=2.6,carry=carryPose(sign,length);
@@ -236,7 +238,7 @@ function withCampfireCooking(scene){
 // relight, lights the fire and sends them back. Dousing again mid-errand cancels the walk and the reservation.
 function campfireDirection(members){
  const activities={};
- for(const id of members)for(const kind of ['serve','burn','relight'])activities[kind+'-'+id]={actor:id,variants:[{id:'once',clip:kind,weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onFailure:[],onSuccess:[]};
+ for(const id of members)for(const kind of ['serve','burn','relight'])activities[kind+'-'+id]={actor:id,...(kind==='relight'?{transition:{duration:.45}}:{}),variants:[{id:'once',clip:kind,weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onFailure:[],onSuccess:[]};
  const helper='$role.helper',home=id=>({type:'moveTo',id,actor:helper,target:{type:'home'},timeout:8}),douse=from=>({id:'douse-'+from,from,to:['approach','relight','light'].includes(from)?'abort':'cold',event:'extinguish-fire',weight:1}),on=(id,from,to,event,match)=>({id,from,to,event,weight:1,...(match?{match}:{})});
  const handlers=[{event:'ignite-fire',actions:[{type:'ensemble',event:'fire-on'}]},{event:'food-throw',actions:[{type:'ensemble',event:'food-throw',actor:'$actor'}]},{event:'face-shoo',actions:[{type:'ensemble',event:'face-shoo',actor:'$actor'}]},
   {event:'fire-lit',actions:[home('go-home')]},{event:'fire-blocked',actions:[home('go-home')]},{event:'actor.arrived',match:{id:'go-home'},actions:[{type:'release',id:'relight'}]},

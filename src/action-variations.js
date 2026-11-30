@@ -24,14 +24,15 @@ export function validateActivities(document,check,validateEffects){
 }
 /** One bounded, seeded clip performance per actor; completed poses stay available. */
 export class ActionVariations {
- constructor(document,{random,variables,effects}){this.document=document;this.recipes=document.behaviorGraph.activities||{};this.random=random;this.variables=variables;this.effects=effects;this.actions=new Map();this.packs=new Map();for(const actor of document.actors){const pack=document.packs[actor.pack];if(this.packs.has(pack))continue;const defaults=poseDefaults(pack),ranges=Object.keys(defaults).map(key=>[key,channelRange(pack,key)]);this.packs.set(pack,{defaults,ranges});}}
+ constructor(document,{random,variables,effects,displayed}){this.document=document;this.displayed=displayed;this.recipes=document.behaviorGraph.activities||{};this.random=random;this.variables=variables;this.effects=effects;this.actions=new Map();this.packs=new Map();for(const actor of document.actors){const pack=document.packs[actor.pack];if(this.packs.has(pack))continue;const defaults=poseDefaults(pack),ranges=Object.keys(defaults).map(key=>[key,channelRange(pack,key)]);this.packs.set(pack,{defaults,ranges});}}
  start(activity,time,payload={}){const recipe=Object.hasOwn(this.recipes,activity)?this.recipes[activity]:null;if(!recipe)return false;const previous=this.actions.get(recipe.actor);if(previous?.active&&(previous.activity===activity||!recipe.transition?.interrupt))return false;
   // Snapshot what is on screen before choosing a replacement. An interrupted
   // transition may itself be halfway through a shape blend.
   if(previous?.active)previous.elapsed=Math.min(previous.end-previous.start,Math.max(0,(time-previous.startedAt)*previous.speed));
   if(previous?.transition)previous.transition.elapsed=clamp(time-previous.transition.startedAt,0,previous.transition.duration);
-  const displayed=previous?this.pose(recipe.actor):null,fromPaths={};
-  if(displayed)for(const part of previous.pack.parts.filter(part=>part.spatial?.morph)){const morph=part.spatial.morph,target=morphPath(part,displayed.shapeBlend?.to[morph.channel]??displayed.pose[morph.channel],displayed.shapeBlend?.to??displayed.pose);fromPaths[part.id]=displayed.shapeBlend?.fromPaths[part.id]?blendMorphPaths(displayed.shapeBlend.fromPaths[part.id],target,displayed.shapeBlend.weight):target;}
+  // Without an earlier activity, an authored transition starts from the pose on screen when the host can supply it.
+  const displayed=previous?this.pose(recipe.actor):recipe.transition?.duration>0&&this.displayed?(p=>p&&{pose:p})(this.displayed(recipe.actor)):null,fromPaths={};
+  if(displayed&&previous)for(const part of previous.pack.parts.filter(part=>part.spatial?.morph)){const morph=part.spatial.morph,target=morphPath(part,displayed.shapeBlend?.to[morph.channel]??displayed.pose[morph.channel],displayed.shapeBlend?.to??displayed.pose);fromPaths[part.id]=displayed.shapeBlend?.fromPaths[part.id]?blendMorphPaths(displayed.shapeBlend.fromPaths[part.id],target,displayed.shapeBlend.weight):target;}
   const vars=this.variables(),eligible=v=>!v.when||vars[v.when.variable]===v.when.value,weighted=list=>list.filter(eligible).map(variant=>({variant,weight:Math.max(0,variant.weight+(variant.weightInfluences||[]).reduce((sum,m)=>sum+vars[m.variable]*m.weight,0))})).filter(v=>v.weight>0),normal=weighted(recipe.variants),failed=recipe.failureVariants&&weighted(recipe.failureVariants);
   if(!normal.length&&!failed?.length)return false;
   const chance=clamp(recipe.success.base+recipe.success.modifiers.reduce((sum,m)=>sum+vars[m.variable]*m.weight,0),0,1),success=this.random()<chance,list=!success&&recipe.failureVariants?.length?failed:normal;if(!list.length)return false;

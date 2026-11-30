@@ -145,6 +145,8 @@ try{
  assert.equal(pipLoco.clearance,14);
  assert.equal(pipLoco.timeout,12);
  assert.deepEqual(pipLoco.avoid,{x:400,y:310,radius:42});
+ await page.locator('#loco-space').selectOption('placement');await page.locator('#loco-posture').selectOption({index:1});const posture=await page.locator('#loco-posture').inputValue();
+ {const e=(await saved()).locomotion.find(e=>e.actor==='pip');assert.equal(e.space,'placement');assert.equal(e.posture,posture);if(await page.locator('#loco-turn').count()){await change('#loco-turn',240);assert.equal((await saved()).locomotion.find(e=>e.actor==='pip').turn,240);await change('#loco-turn','');}await page.locator('#loco-space').selectOption('pose');await page.locator('#loco-posture').selectOption('');const back=(await saved()).locomotion.find(e=>e.actor==='pip');assert.equal(back.space,undefined);assert.equal(back.posture,undefined);assert.equal(back.turn,undefined);}
  await page.locator('#loco-mode').selectOption('arc');
  assert.equal(await page.locator('#loco-avoid-enabled').isDisabled(),true);
  await page.locator('#loco-mode').selectOption('planar');
@@ -223,7 +225,9 @@ try{
  await page.locator('[data-reserve-pool="0"][value="pip"]').check();
  await page.locator('[data-reserve-pool="0"][value="fern"]').check();
  await page.locator('#action-reserve-order-0').selectOption('document');
- await page.locator('#action-reserve-where-var-0').selectOption('ready');
+ await page.locator('#action-reserve-order-0').selectOption('reverse');assert.equal((await saved()).behaviorGraph.handlers.at(-1).actions[0].order,'reverse');await page.locator('#action-reserve-order-0').selectOption('document');
+ await page.locator('#action-reserve-where-add-0').click();await page.locator('#action-reserve-where-src-0-0').selectOption('variable:ready');await page.locator('#action-reserve-where-val-0-0').selectOption('true');
+ await page.locator('#action-reserve-where-add-0').click();assert.equal((await saved()).behaviorGraph.handlers.at(-1).actions[0].where.length,2,'a second condition makes a list');await page.locator('#action-reserve-where-remove-0-1').click();
  await change('#action-reserve-ok-0','duo.ok');
  await change('#action-reserve-fail-0','duo.fail');
  assert.deepEqual((await saved()).behaviorGraph.handlers.at(-1).actions[0],{type:'reserve',id:'duo',roles:['leader','helper'],pool:['pip','fern'],where:{variable:'ready',op:'eq',value:true},order:'document',onSuccess:'duo.ok',onFailure:'duo.fail'});

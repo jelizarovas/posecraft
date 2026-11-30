@@ -30,7 +30,8 @@ function kernelTypeError(doc,a,ctx){
   case 'role':return ok(scene&&keys(a,['type','role','actor'])&&record(roles[a.role])&&(a.actor===null||refValid(doc,a.actor,ctx,v=>!roles[a.role].candidates||roles[a.role].candidates.includes(v))));
   case 'reserve':{const where=a.where===undefined?[]:Array.isArray(a.where)?a.where:[a.where];return ok(scene&&keys(a,['type','id','roles','pool','where','order','onSuccess','onFailure'])&&typeof a.id==='string'&&id.test(a.id)&&Array.isArray(a.roles)&&a.roles.length>=1&&a.roles.length<=4&&new Set(a.roles).size===a.roles.length&&a.roles.every(r=>record(roles[r]))&&(a.pool===undefined||Array.isArray(a.pool)&&a.pool.length<=24&&new Set(a.pool).size===a.pool.length&&a.pool.every(v=>doc.actors.some(x=>x.id===v)))&&(!Array.isArray(a.where)||a.where.length>=1&&a.where.length<=4)&&where.every(w=>validWhere(doc,w))&&(a.order===undefined||['random','document','reverse'].includes(a.order))&&[a.onSuccess,a.onFailure].every(e=>e===undefined||typeof e==='string'&&eventName.test(e)));}
   case 'release':return ok(scene&&keys(a,['type','id'])&&(a.id===undefined||ctx.reserves?.has(a.id)));
-  case 'broadcast':{const refs=v=>Array.isArray(v)&&v.length>=1&&v.length<=24&&v.every(r=>refValid(doc,r,ctx,x=>scopes.has(x)));return ok(keys(a,['type','id','event','target','exclude','delay','stagger','assignRole'])&&optId&&scopes.size>0&&typeof a.event==='string'&&eventName.test(a.event)&&(['all','others','one'].includes(a.target)||refs(a.target))&&(a.exclude===undefined||refs(a.exclude))&&(a.delay===undefined||range(a.delay,60))&&(a.stagger===undefined||range(a.stagger,60))&&(a.assignRole===undefined||scene&&a.target==='one'&&record(roles[a.assignRole])));}
+  // Recipients without an actor graph are skipped at run time (no recipient fails the broadcast).
+  case 'broadcast':{const refs=v=>Array.isArray(v)&&v.length>=1&&v.length<=24&&v.every(r=>refValid(doc,r,ctx));return ok(keys(a,['type','id','event','target','exclude','delay','stagger','assignRole'])&&optId&&typeof a.event==='string'&&eventName.test(a.event)&&(['all','others','one'].includes(a.target)||refs(a.target))&&(a.exclude===undefined||refs(a.exclude))&&(a.delay===undefined||range(a.delay,60))&&(a.stagger===undefined||range(a.stagger,60))&&(a.assignRole===undefined||scene&&a.target==='one'&&record(roles[a.assignRole])));}
   case 'lookAt':return ok(keys(a,['type','id','actor','target','duration','weight'])&&optId&&refValid(doc,a.actor,ctx,gazed)&&validTarget(doc,a.target,ctx,['point','actor','joint','prop','object','anchor','clear'])&&(a.duration===undefined||fin(a.duration,.05,180))&&(a.weight===undefined||fin(a.weight,0,1)));
   case 'moveTo':return ok(keys(a,['type','id','actor','target','stopDistance','speed','timeout'])&&optId&&refValid(doc,a.actor,ctx,walks)&&validTarget(doc,a.target,ctx,['point','home','anchor','actor','prop','object'])&&(a.stopDistance===undefined||fin(a.stopDistance,0,500))&&(a.speed===undefined||fin(a.speed,1,1000))&&(a.timeout===undefined||fin(a.timeout,.1,600)));
   case 'cancelMotion':return ok(keys(a,['type','actor'])&&refValid(doc,a.actor,ctx,walks));
@@ -40,11 +41,11 @@ function kernelTypeError(doc,a,ctx){
  }
  return 'Unknown behavior action.';
 }
-/** One reservation condition: an actor-graph variable or a numeric/boolean actor input. Some actor must
- * declare it with the value's type and none may declare it with another; actors without it never match. */
+/** One reservation condition: an actor-graph variable or a numeric/boolean actor input. No actor may
+ * declare it with another type; actors without it (or without a graph) never match. */
 export function validWhere(doc,w){if(!record(w)||!ops.includes(w.op)||!(typeof w.value==='boolean'||Number.isFinite(w.value))||!(['eq','neq'].includes(w.op)||typeof w.value==='number'))return false;
- if(keys(w,['variable','op','value'])&&typeof w.variable==='string'){const typed=(doc.actorBehaviors||[]).filter(s=>record(s?.graph?.variables)&&Object.hasOwn(s.graph.variables,w.variable));return typed.length>0&&typed.every(s=>typeof s.graph.variables[w.variable]===typeof w.value);}
- if(keys(w,['input','op','value'])&&typeof w.input==='string'){const specs=doc.actors.map(x=>packOf(doc,x.id)?.inputs?.[w.input]).filter(record);return specs.length>0&&specs.every(v=>v.type===typeof w.value);}
+ if(keys(w,['variable','op','value'])&&typeof w.variable==='string'){const typed=(doc.actorBehaviors||[]).filter(s=>record(s?.graph?.variables)&&Object.hasOwn(s.graph.variables,w.variable));return id.test(w.variable)&&typed.every(s=>typeof s.graph.variables[w.variable]===typeof w.value);}
+ if(keys(w,['input','op','value'])&&typeof w.input==='string'){const specs=doc.actors.map(x=>packOf(doc,x.id)?.inputs?.[w.input]).filter(record);return id.test(w.input)&&specs.every(v=>v.type===typeof w.value);}
  return false;}
 /** Scene-level gaze rigs, locomotion profiles, anchors and switchable contacts. */
 export function validateKernelScene(doc,check){

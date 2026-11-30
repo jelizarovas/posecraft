@@ -8,7 +8,8 @@ const set=(path,value)=>({op:'set',path,value});
 const options=(values,current)=>values.map(v=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(v)}</option>`).join('');
 export function createActorBehaviorTools({getDocument,commit,getController,play,notify}){
  let actorId='',page='signals';
- const apply=commands=>{try{const next=structuredClone(getDocument());for(const c of commands){if(c.op==='delete')delete next[c.path[0]];else next[c.path[0]]=c.value;}syncKernelFeatures(next);assertDocument(next);const all=[...commands.filter(c=>c.path[0]!=='requiredFeatures'),next.requiredFeatures===undefined?{op:'delete',path:['requiredFeatures']}:set(['requiredFeatures'],next.requiredFeatures)];const changed=all.filter(c=>JSON.stringify(getDocument()[c.path[0]])!==JSON.stringify(next[c.path[0]]));if(changed.length)commit(changed);return true;}catch(e){notify(e.message);return false;}};
+ // Commands may address nested paths (a pack's inputs); preview and compare them where they point.
+ const at=(o,path)=>path.reduce((v,k)=>v?.[k],o),apply=commands=>{try{const next=structuredClone(getDocument());for(const c of commands){const parent=at(next,c.path.slice(0,-1)),key=c.path.at(-1);if(c.op==='delete')delete parent[key];else parent[key]=c.value;}syncKernelFeatures(next);assertDocument(next);const all=[...commands.filter(c=>c.path[0]!=='requiredFeatures'),next.requiredFeatures===undefined?{op:'delete',path:['requiredFeatures']}:set(['requiredFeatures'],next.requiredFeatures)];const changed=all.filter(c=>JSON.stringify(at(getDocument(),c.path))!==JSON.stringify(at(next,c.path)));if(changed.length)commit(changed);return true;}catch(e){notify(e.message);return false;}};
  const selected=()=>getDocument().actorBehaviors?.find(s=>s.actor===actorId);
  const graphTools=createBehaviorTools({
   getDocument:()=>({...getDocument(),actors:getDocument().actors.filter(a=>a.id===actorId),poseBindings:undefined,behaviorGraph:selected()?.graph}),

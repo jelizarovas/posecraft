@@ -61,10 +61,11 @@ export class LocomotionRuntime {
   * yaw before the posture eases out, so the actor never spins faster than its turn rate. */
  ease(actor,dt,reduced){const e=this.entries.get(actor);if(!e.posture&&!e.turn)return;const state=this.state.away||={},w=this.state.walks[actor],o=this.state.offsets[actor],away=!!w||!!o&&Math.hypot(o.x,o.y)>1e-6;let s=state[actor];if(!s&&!away)return;s??=state[actor]={weight:0,yaw:null,rest:null};
   const step=reduced?360:(e.turn??0)*dt,steer=goal=>{s.yaw=wrapAngle(s.yaw+clamp(wrapAngle(goal-s.yaw),-step,step));};
-  if(e.turn&&w?.heading!==undefined){if(s.yaw===null)s.yaw=w.heading;steer(w.heading);}
+  // Standing away from home, the actor finishes turning toward its last walking heading.
+  if(e.turn&&w?.heading!==undefined)s.goal=w.heading;if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
   const turning=!away&&e.turn&&s.yaw!==null&&s.rest!==null&&Math.abs(wrapAngle(s.rest-s.yaw))>.5;if(turning)steer(s.rest);
   s.weight=reduced?away?1:0:clamp(s.weight+(away||turning?1:-1)*dt/POSTURE_BLEND,0,1);
-  if(!away&&!turning&&s.weight<=0)delete state[actor];}
+  if(!away)delete s.goal;if(!away&&!turning&&s.weight<=0)delete state[actor];}
  // Posture and facing apply only while no scene activity poses the actor; an activity is a full override.
  apply(frame,disabled,performing=new Set()){const{offsets,walks}=this.state,away=this.state.away||{};if(!Object.keys(offsets).length&&!Object.keys(away).length)return frame;return {...frame,actors:frame.actors.map(f=>{const o=offsets[f.id],s=away[f.id];if(!o&&!s||disabled.has(f.id)||f.physics||f.recovery||f.sleeping)return f;
    const a=this.document.actors.find(a=>a.id===f.id),pack=this.document.packs[a.pack],e=this.entries.get(f.id),root=rootJoint(pack),t=f.placement||a.transform,w=walks[f.id],clip=w&&pack.clips[e.clip??'walk'],skip=key=>key===root+'.x'||key===root+'.y',mix=(pose,key,v,k)=>{pose[key]=/\.(rotation|yaw)$/.test(key)?mixAngle(pose[key]??v,v,k):key.endsWith('.z')?k<.5?pose[key]??v:v:(pose[key]??v)+(v-(pose[key]??v))*k;};let pose={...f.pose};

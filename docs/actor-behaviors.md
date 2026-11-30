@@ -27,7 +27,9 @@ The actor's pack must declare the `engaged` and `patience` inputs used above. Se
 
 Built-in signals are `time`, `input.<name>` and `scene.<variable>`. Only numeric and boolean actor inputs are exposed. Scene variables and time are read-only. Campfire members also expose `campfire.heating`, `campfire.distracted`, `campfire.busy`, and writable `campfire.heat`. `actorBehaviorSources(scene, actorId)` lists the supported signals for an inspector.
 
-Effects can set local variables, change the owning actor's inputs, send events, control emitters and issue shared object commands. `$actor` resolves to the graph owner. Action recipes currently stay in the scene graph; scoped `activities` are explicitly rejected. Where multiple scopes control one emitter, later scopes in document order take precedence.
+Effects can set local variables, change the owning actor's inputs, send events, control emitters and issue shared object commands. `$actor` resolves to the graph owner. Action recipes stay in the scene graph (scoped `activities` are rejected), but in kernel scenes an actor graph may `perform` a scene recipe whose `actor` is its owner (see below). Where multiple scopes control one emitter, later scopes in document order take precedence.
+
+Controllers make actor signals current (sensors read, outputs written) before the scene graph ticks, on ordinary ticks and on dispatches, so a scene-graph decision sees the same values the actor graphs will read.
 
 Controllers expose `setActorVariable(actor, name, value)` and `dispatchActor(actor, event, payload)`. These operations enter the replay history. A scoped event evaluates immediately without advancing its clock. Broadcast `dispatch(event)` reaches the scene graph and every actor graph; supplying an actor targets that actor's scope. Live snapshots are available in `frame.actorBehaviors`. Previewing an actor, directing a scene-level activity, reduced motion and paused animation stop its automatic scope clock.
 
@@ -65,7 +67,12 @@ behaviorGraph: {
 
 At most 16 roles. A `$role.<name>` string is accepted wherever an actor is: action `actor`, `target.actor`, object-command `actor`/`from`, contact endpoints and broadcast lists. Role conditions compare the holder with an actor ID, `null`, `$actor` or another `$role.*`. Only the scene graph writes roles; an actor graph reads its membership through a `role.<name>` boolean sensor.
 
-`reserve` (1–4 roles) evaluates candidates from one snapshot: optional `pool`, the role's `candidates`, `where` against each candidate's actor-graph variable, and it excludes previewed, sleeping, physical and already reserved actors. It picks distinct actors in document order, randomly by default (`order: 'document'` takes the first), and commits every role or none. It dispatches `onSuccess` (default `reservation.succeeded`, payload `{id, actor}`) or `onFailure` (default `reservation.failed`, `{id}`) into the scene graph. Reserving again with the same `id` replaces that reservation only if the new pick succeeds. If a requested role is held by a different reservation, the request fails with `{id, reason: 'role-held'}` and the other reservation is left intact. `release` with an `id` releases one reservation; without it, all. A reset clears everything. An action whose role is unbound takes the failure branch: `actor.command.failed` with `reason: 'unbound-role'`.
+`reserve` (1–4 roles) evaluates candidates from one snapshot: optional `pool`, the role's `candidates`, `where`, and it excludes previewed, sleeping, physical and already reserved actors. Candidates follow `pool` order when given, else document order; `order: 'random'` (default) picks with the graph RNG, `'document'` takes the first and `'reverse'` the last. It commits every role or none. `where` is one condition or a list of up to four, each `{variable, op, value}` (the candidate's actor-graph variable) or `{input, op, value}` (its numeric or boolean actor input). Every condition must hold; a candidate without that graph or input never matches.
+
+```js
+{ type: 'reserve', id: 'relight', roles: ['helper'], pool: ['camper-0', 'camper-1', 'camper-2', 'camper-3'], order: 'reverse',
+  where: [{ input: 'busy', op: 'eq', value: false }, { variable: 'cooking', op: 'eq', value: false }] }
+``` It dispatches `onSuccess` (default `reservation.succeeded`, payload `{id, actor}`) or `onFailure` (default `reservation.failed`, `{id}`) into the scene graph. Reserving again with the same `id` replaces that reservation only if the new pick succeeds. If a requested role is held by a different reservation, the request fails with `{id, reason: 'role-held'}` and the other reservation is left intact. `release` with an `id` releases one reservation; without it, all. A reset clears everything. An action whose role is unbound takes the failure branch: `actor.command.failed` with `reason: 'unbound-role'`.
 
 ### Broadcasts
 
@@ -103,7 +110,12 @@ locomotion: [{ actor: 'ona', mode: 'planar', speed: 120, clip: 'walk', clearance
 { type: 'cancelMotion', actor: 'ona' }
 ```
 
-Modes: `ground-x` (horizontal, keeps the actor's height), `planar` (straight, or one corner around `avoid`) and `arc` (around `avoid` at a safe radius). Routes are checked against prop colliders, static shared objects and `avoid`; a blocked route fails at command time, or mid-walk when a static object appears. Targets are `point`, `home`, `anchor`, `actor`, `prop` and `object`. Actor targets are rechecked at arrival (up to three re-plans). The root moves by a plain offset; the authored `clip` (default `walk`) blends in with speed. Locomotion needs no Planck and no `scene.game`. Reduced motion arrives immediately. Facing and turn clips are not automatic yet.
+Modes: `ground-x` (horizontal, keeps the actor's height), `planar` (straight, or one corner around `avoid`) and `arc` (around `avoid` at a safe radius). Routes are checked against prop colliders, static shared objects and `avoid`; a blocked route fails at command time, or mid-walk when a static object appears. Targets are `point`, `home`, `anchor`, `actor`, `prop` and `object`; `stopDistance` stops short along the line from the start. Actor targets are rechecked at arrival (up to three re-plans). By default (`space: 'pose'`) the root moves by a plain offset. With `space: 'placement'` the frame `placement` and `groundY` move instead, and positions (targets, `home`, `avoid`) are ground points: the actor's feet (`groundY`, else its root). The authored `clip` (default `walk`) blends in with speed. Optional `posture` names a clip whose first frame eases in (0.35 s) while the actor walks or stands away from home and eases out once it is back; `turn` (degrees per second, spatial rigs) steers the root yaw toward the walking heading, keeps turning toward it while the actor stands away, and turns back to the authored yaw at home before the posture eases out. Posture and facing yield to a playing activity, which is a full pose override. Previewed, sleeping, physical and recovering actors are not moved. Locomotion needs no Planck and no `scene.game`. Reduced motion arrives immediately.
+
+```js
+locomotion: [{ actor: 'camper-3', mode: 'arc', space: 'placement', speed: 70, clip: 'stroll', posture: 'carry', turn: 300,
+  clearance: 4, avoid: { x: 400, y: 352, radius: 56 }, timeout: 8 }]
+```
 
 ### Switchable contacts
 
@@ -123,7 +135,11 @@ A `graph` gate is switched by the `contact` action; its window, period and fades
 
 `@posecraft/runtime/kernel` exports `kernelFeatures` (`kernelFactory`, `gazeFactory`); `@posecraft/runtime/locomotion` exports `locomotionFeatures`; `@posecraft/runtime/state` exports `stateFeatures` for `controller.snapshot()`/`restore()` on the package controller. `supportsIllustration` and `createRuntimeEmbed` require and import them for scenes that need them. In the repository `validateDocument` checks every kernel construct. Size-budgeted package and website builds use lite core checks (a kernel construct needs a declared `graph-*` capability, which makes the controller require the kernel); the kernel provider then runs `validateKernelDocument` before playback.
 
-Semantic saves (`snapshot()`) add role holders, reservations, pending broadcast deliveries and a `kernel` record (gaze springs, walks and offsets, contact activations, pending speech). Older saves without these fields restore with initial roles and an idle kernel.
+Semantic saves (`snapshot()`) add role holders, reservations, pending broadcast deliveries and a `kernel` record (gaze springs, walks, offsets and eased posture/facing, contact activations, pending speech). Older saves without these fields restore with initial roles and an idle kernel.
+
+The lightweight `IllustrationController` (`src/illustration.js`) imports no kernel, locomotion or ensemble code; hosts pass `kernelFactory`, `gazeFactory`, `locomotionFactory` and the other providers (`illustrationProviders` in `src/illustration-entry.js`, or the package feature entries).
+
+Ensemble providers receive a plain occupancy snapshot each tick (`advance(time, retired, occupancy)`, built by `sceneOccupancy`): per actor the active scene activity with its clip and clip time, the reservation and roles it holds, and whether it walks or stands away from home. Frames never advance an ensemble.
 
 `test/graph-kernel.test.js` covers validation, every failure branch, both controllers, stepped/cold/cached seek at two cadences, checkpoint continuation, `frame()` purity and save round trips.
 
@@ -131,7 +147,15 @@ Semantic saves (`snapshot()`) add role holders, reservations, pending broadcast 
 
 In scenes that use the kernel, a finished `perform` releases its actor: the activity entry is removed after `actor.action.completed` is routed, so the actor's own state machine resumes. `{type:'cancelActivity', actor}` (capability `graph-commands`) stops a running perform and emits `actor.command.cancelled`.
 
-Reduced motion has no running clock. Active performs finish at once, timed `lookAt` commands complete immediately and keep their pose until the next look or clear, and `after` edges count as due on ticks that handled an event. The graph therefore settles forward after each input (a click, an arrival, an acknowledgement) and then waits, instead of stalling or cycling through ambient timers every frame. Scenes need no host-set "reduced motion" variable.
+An actor graph may `perform` a scene recipe that animates its own actor (`graph-commands`). The scene graph plays it; with an `id`, `actor.action.completed` (or `actor.command.failed`, `unavailable`) returns to that actor graph and to the scene graph. A recipe with `transition: {duration}` blends from the previous activity, or, when none is playing, from the pose on screen (locomotion posture and facing included).
+
+```js
+// actor graph of camper-0                                    // scene graph
+serving: { actions: [{ type: 'perform', activity: 'serve-camper-0', id: 'serve' }] }   activities: { 'serve-camper-0': { actor: 'camper-0', ... } }
+{ id: 'served', from: 'serving', to: 'roasting', event: 'actor.action.completed', match: { id: 'serve' }, weight: 1 }
+```
+
+Reduced motion has no running clock. Active performs finish at once, timed `lookAt` commands complete immediately and keep their pose until the next look or clear, and `after` edges count as due on ticks that handled an event, each at most once per tick (so a retry loop settles instead of spinning). A dispatch settles forward across scopes in up to four extra zero-time rounds (broadcast deliveries, actor-graph performs and their completions). The graph therefore settles forward after each input (a click, an arrival, an acknowledgement) and then waits, instead of stalling or cycling through ambient timers every frame. Scenes need no host-set "reduced motion" variable.
 
 ## Campfire cooking
 
@@ -139,6 +163,8 @@ New campfire scenes save four cooking graphs. Each graph controls its camper's h
 
 Old scenes without actor graphs retain their previous cooking behavior. `convertCampfireCooking(document)` returns a revised clone, preserving existing actor graphs and artwork. Studio can commit that result as one undoable edit; it must not replace a user's saved draft silently.
 
-The saved graphs now own cooking decisions. Heat, distraction and busyness arrive through ordinary actor inputs (`input.heating`, `input.distracted`, `input.busy`); the numeric heat is still written back for the pose. Serving and burning play authored `serve` and `burn` clips. On a new campfire the scene graph also reserves a helper (reverse document order, skipping anyone cooking or reacting), walks them around the fire with `moveTo`, relights, and sends them home. Conversation, dozing, meteors and sharing still run through the ensemble. Older campfire files without a `helper` role keep the previous relight path.
+The saved graphs now own cooking decisions. Each cooking graph reads the campfire signals (`campfire.heating`, `campfire.distracted`, `campfire.busy`; busy also covers any reaction) and publishes them as the camper's ordinary inputs (`input.heating`, `input.distracted`, `input.busy`); the numeric heat is still written back for the pose. When the scene graph has `serve-<id>` and `burn-<id>` recipes, the graph performs them and resets the snack on their completion; the ensemble only reads their progress (no clock of its own) and, when a share or a stolen snack takes a camper's cycle over, sends `cooking-interrupted` so the scene graph cancels that activity. Older scenes without those recipes keep the ensemble's own serving cycle.
+
+On a new campfire the scene graph handles a cold fire: after the authored delay it reserves the last free camper in pool order (`order: 'reverse'`, not `busy`, not `cooking`), walks them (placement space, carry posture, turning at 300°/s) to a point 88 units short of the fire on their own side, broadcasts `start-relight` so their graph performs the `relight-<id>` recipe, lights the fire (`fire-on` with the helper) and sends them home, releasing the reservation on arrival. Dousing again mid-errand cancels the walk, sends the helper home and releases the reservation. If the helper leaves the ensemble (`helper-retired`) the activity and walk are cancelled and another camper is reserved. A flame that is disabled or has no rate or opacity sends `fire-blocked`: the helper goes home and the graph waits in `blocked` until the flame is enabled again; an authored-off flame never sends anyone. Conversation, dozing, meteors and sharing still run through the ensemble. `convertCampfireCooking` also adds the pack inputs, and Studio's conversion commits them with the graphs in one undoable edit; older campfire files without a `helper` role keep the previous relight path.
 
 `test/actor-behaviors.test.js` verifies independent actors, scoped events, bounded signals, modified cooking thresholds, cold heat, explicit migration, preview pause and cached full/illustration replay.
