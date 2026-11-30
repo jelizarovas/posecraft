@@ -170,6 +170,8 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
   const names=g?Object.keys(g.states):[];
 
   function actions(container,items,mutate,allowPerform=true){
+   // A character graph performs the scene recipes that animate its own character.
+   const recipes=owned?Object.keys(sd.behaviorGraph?.activities||{}).filter(k=>sd.behaviorGraph.activities[k].actor===owned&&sd.requiredFeatures?.includes('graph-commands')):Object.keys(g.activities||{});
    const roles=sd.behaviorGraph?.roles||{};
    const roleNames=Object.keys(roles);
    const hasGaze=(sd.gaze?.length||0)>0&&(!owned||sd.gaze.some(e=>e.actor===owned));
@@ -209,7 +211,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
    }[type]||type);
    const types=[
     'event',
-    ...(allowPerform&&!owned&&Object.keys(g.activities||{}).length?['perform']:[]),
+    ...(allowPerform&&recipes.length?['perform']:[]),
     ...(Object.values(g.variables).some(v=>typeof v==='number')?['add']:[]),
     ...(Object.keys(g.variables).length?['set']:[]),
     ...(d.actors.some(a=>Object.keys(d.packs[a.pack].inputs).length)?['input']:[]),
@@ -264,7 +266,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
       :a.type==='object'
        ?objectFields(a,i)
        :a.type==='perform'
-        ?input('action-id-'+i,'Command ID (optional)',a.id||'','text','placeholder="Optional ID"')+select('action-activity-'+i,'Recipe',Object.keys(g.activities||{}),a.activity)
+        ?input('action-id-'+i,'Command ID (optional)',a.id||'','text','placeholder="Optional ID"')+select('action-activity-'+i,'Recipe',recipes,a.activity)
         :['set','add'].includes(a.type)
          ?select('action-variable-'+i,a.type==='add'?'Stat':'Variable',Object.keys(g.variables).filter(k=>a.type!=='add'||typeof g.variables[k]==='number'),a.variable)+input('action-value-'+i,a.type==='add'?'Change (+ or −)':'Value',a.value,a.type==='add'?'number':'text','step="any"')
          :a.type==='input'
@@ -280,7 +282,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
 
    const defaultAction=type=>{
     if(type==='object')return {type,command:objectDefault('enable',sd.objects[0].id)};
-    if(type==='perform')return {type,activity:Object.keys(g.activities)[0]};
+    if(type==='perform')return {type,activity:recipes[0]};
     if(type==='add')return {type,variable:Object.keys(g.variables).find(k=>typeof g.variables[k]==='number'),value:1};
     if(type==='set'){const variable=Object.keys(g.variables)[0];return {type,variable,value:g.variables[variable]};}
     if(type==='input'){const actor=d.actors.find(a=>Object.keys(d.packs[a.pack].inputs||{}).length),inp=Object.keys(d.packs[actor.pack].inputs)[0];return {type,actor:actor.id,input:inp,value:d.packs[actor.pack].inputs[inp].default};}
