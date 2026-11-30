@@ -24,9 +24,13 @@ test('feature inspection uses active motion, not unused physics profiles or poin
  const camp=createCampfire();assert.equal(inspectSceneFeatures(camp).runtime,'illustration');assert.ok(inspectSceneFeatures(camp).features.includes('ensemble'));
 });
 test('game bindings select the full player even with all animated actors and survive export',()=>{
- const scene=createGameExample(),inspection=inspectSceneFeatures(scene);
+ const scene=structuredClone(ona);scene.requiredFeatures=[...new Set([...scene.requiredFeatures,'game-bindings'])];
+ scene.game={anchors:{home:{type:'point',x:175,y:440}},actors:{ona:{actions:{inspect:'think'},gaze:{joint:'head',maxAngle:20},speech:true}}};
+ const inspection=inspectSceneFeatures(scene);
  assert.equal(inspection.runtime,'physics');assert.ok(inspection.features.includes('game-bindings'));assert.ok(!inspection.features.includes('physics'));assert.ok(inspection.reasons.includes('Game commands require the full player.'));
  const exported=createSceneExport(scene,{local:true});assert.equal(exported.manifest.runtimeURL,'./runtime/physics.js');assert.deepEqual(JSON.parse(exported.html.match(/<script id="posecraft-scene" type="application\/json">([\s\S]*?)<\/script>/)[1]).game,scene.game);
+ const shop=createGameExample(),shopInspection=inspectSceneFeatures(shop);
+ assert.equal(shopInspection.runtime,'illustration');assert.equal(shop.game,undefined);assert.ok(shopInspection.features.includes('graph-kernel'));assert.ok(shopInspection.features.includes('graph-locomotion'));
 });
 test('HTML escapes document and label content, validates runtime URL and preserves source',()=>{
  const d=structuredClone(ona);d.name='</script><img src=x onerror=alert(1)>';const before=JSON.stringify(d),result=createSceneExport(d,{runtimeBase:'https://example.org/posecraft/runtime',label:d.name});assert.equal(JSON.stringify(d),before);assert.ok(result.html.includes('\\u003c/script>'));assert.ok(!result.html.includes('<img src=x'));assert.equal(result.manifest.runtimeURL,'https://example.org/posecraft/runtime/illustration.js');
