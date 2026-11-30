@@ -12,6 +12,9 @@ import {createWwwzardProjectsScene} from './wwwzard-projects.js';
 import {createWwwzardContactScene} from './wwwzard-contact.js';
 import {mountSiteNav} from '../studio/site-nav.js';
 import './embed-demo.css';
+// One source for the install step: the runtime package's own version.
+import {version as runtimeVersion} from '../packages/runtime/package.json';
+for(const element of document.querySelectorAll('[data-runtime-version]'))element.textContent=runtimeVersion;
 
 mountSiteNav(document.getElementById('embed-header'), 'embed');
 
