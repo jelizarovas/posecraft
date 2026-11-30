@@ -104,7 +104,8 @@ function rebuild(){
  drawProps();drawLibrary();drawHierarchy();drawInspector();drawTimeline();drawDemo();mount();updateTime();last=null;
 }
 function drawLibrary(){
- $('library').innerHTML=Object.entries(library).map(([id,d])=>{const c=new SceneController(d),label=id==='wwwzard'?'Original wwwzard':d.name,preview=renderSVG(d,c.frame());return `<button data-add="${id}" class="asset-card" title="Add ${label}" aria-label="Add ${label}"><span class="asset-thumb">${preview}</span><span>${label}</span></button>`;}).join('');
+ // The original SVG wwwzard stays for upgrading old documents and the archived page, not for new scenes.
+ $('library').innerHTML=Object.entries(library).filter(([id])=>id!=='wwwzard').map(([id,d])=>{const c=new SceneController(d),label=d.name,preview=renderSVG(d,c.frame());return `<button data-add="${id}" class="asset-card" title="Add ${label}" aria-label="Add ${label}"><span class="asset-thumb">${preview}</span><span>${label}</span></button>`;}).join('');
  $('library').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addActor(b.dataset.add));
 }
 function drawHierarchy(){
