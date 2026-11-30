@@ -291,9 +291,9 @@ function socialCamper(scope,i,members){
   {event:'stars-done',when:focus(4),actions:rest},
   // The noticer points for a moment and keeps tracking the streak; followers turn when the news reaches them.
   // The watch is held by a named timer (not a timed look), so it stays on screen while reduced motion stops the clock.
-  {event:'meteor-notice',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('pointing'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor'}),{type:'timer',id:'point-down',event:'point-down',after:{min:1.5,max:1.5}},{type:'timer',id:'meteor-done',event:'meteor-done',after:{min:3.4,max:3.4}}]},
+  {event:'meteor-notice',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('pointing'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor',weight:.7}),{type:'timer',id:'point-down',event:'point-down',after:{min:1.5,max:1.5}},{type:'timer',id:'meteor-done',event:'meteor-done',after:{min:3.4,max:3.4}}]},
   {event:'point-down',when:focus(3),actions:[social('watching')]},
-  {event:'meteor-follow',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('watching'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor'}),{type:'timer',id:'meteor-done',event:'meteor-done',after:{min:2.6,max:2.6}}]},
+  {event:'meteor-follow',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('watching'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor',weight:.7}),{type:'timer',id:'meteor-done',event:'meteor-done',after:{min:2.6,max:2.6}}]},
   {event:'meteor-done',when:focus(3),actions:rest},
   {event:'actor.command.failed',match:{id:'meteor'},when:focus(3),actions:rest},
   {event:'glance',actions:[{type:'timer',id:'glance',event:'glance',after:{min:6,max:13}}]},
