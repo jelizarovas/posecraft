@@ -179,8 +179,8 @@ export function withCampfireSharing(scene){
  g.states.warm.actions.push({type:'timer',id:'share-clock',event:'share-beat',after:{min:30,max:50},keep:true});
  Object.assign(g.states,{
   'share-pick':{actions:[{type:'reserve',id:'share',roles:['giver'],pool:[...members],where:free,order:'random',onSuccess:'share-giver',onFailure:'share-none'}]},
-  // A share starts: the next unprompted one comes 45-90 s later.
-  'share-prep':{actions:[set('sharing',1),{type:'broadcast',event:'share-give',target:[role('giver')]},{type:'timer',id:'share-clock',event:'share-beat',after:{min:45,max:90}}]},
+  // A share starts: the next unprompted one comes 65-100 s later.
+  'share-prep':{actions:[set('sharing',1),{type:'broadcast',event:'share-give',target:[role('giver')]},{type:'timer',id:'share-clock',event:'share-beat',after:{min:65,max:100}}]},
   // The giver holds its snack ready: from here the snack is the shared object in the giver's take hand.
   'share-carry':{actions:[object({type:'enable',enabled:true}),object({type:'attach',actor:role('giver'),joint:'take-hand',maxDistance:2000})]},
   'share-offer':{actions:[{type:'broadcast',event:'share-offered',target:[role('receiver')],where:{variable:'shareAttend',op:'gte',value:1},delay:{min:.7,max:1.4}},{type:'timer',id:'give-up',event:'share-ignored',after:{min:6,max:6}},{type:'timer',id:'help-check',event:'share-help-check',after:{min:2.4,max:2.4}}]},
@@ -221,7 +221,7 @@ export function withCampfireSharing(scene){
   // Host requests and the share clock choose how the offer is received: noticed only by an attentive receiver
   // (1), always (2), and whether a friend may (2), must (1) or never (0) call out. Ignored while a share runs.
   // A clock beat that does not start a share (the fire is out, a conversation holds the scene, nobody is free)
-  // tries again in 8-14 s; a share that starts sets the long interval (share-prep).
+  // tries again in 8-14 s; a share that starts sets the long interval (share-prep), so offers stay rare: one to three in five minutes.
   ...[['share-beat',1,2],['share',2,0],['share-missed',0,0],['share-help',0,1]].map(([event,attend,help])=>({event,when:idle,actions:[set('shareAttend',attend),set('shareHelp',help),...(event==='share-beat'?[{type:'timer',id:'share-clock',event:'share-beat',after:{min:8,max:14}}]:[])]})),
   // The receiver is the giver's neighbour on the same side of the fire. When that neighbour is busy, the other
   // pair gets one chance (a random free giver there, then its neighbour) before the share is given up.
