@@ -69,20 +69,24 @@ function meteorChat(){let wait=null;return beat('chat+meteor',{setup:c=>{if(wait
 // roles, scene-graph state, the snack object and the share-reach contact), so one checkout's sheet compares with another's.
 const shareOf=(c,f)=>{const s=f.ensemble?.share;if(s?.phase)return {phase:s.phase,giver:s.giver,receiver:s.receiver,owner:s.owner,contact:s.contact};const r=c.graph?.roles||{};if(!r.giver&&!/^share/.test(f.behavior?.state||''))return null;const snack=f.objects?.find(o=>o.id==='snack'),reach=f.contacts?.find(v=>v.id==='share-reach');return {phase:(f.behavior?.state||'').replace(/^share-/,''),giver:r.giver,receiver:r.receiver,owner:snack?.enabled&&snack.owner?.actor||'',contact:reach?.active?reach.error:null};};
 const shareNote=(c,f)=>{const s=shareOf(c,f);if(!s)return 'no share';const act=id=>{const a=f.actors.find(v=>v.id===id);return (a?.activity||a?.state||'').replace(/-camper-\d$/,'');};return `${s.phase} · ${s.giver?.slice(-1)}→${s.receiver?.slice(-1)} · owner ${s.owner?.slice(-1)||'-'}${s.contact!=null?' · gap '+(+s.contact).toFixed(1):''} · g:${act(s.giver)} r:${act(s.receiver)}`;};
-function share(kind,{every=.4,count=32,interrupt,reduced=false}={}){
- const d=createCampfire(),c=new SceneController(d,{reducedMotion:reduced}),frames=[],push=(f,tag)=>frames.push({time:f.time,caption:`${kind}${tag?' '+tag:''} ${f.time.toFixed(2)} s · ${shareNote(c,f)}`,svg:renderSVG(d,f)});
+function share(kind,{every=.4,count=32,interrupt,reduced=false,startWhen,seed}={}){
+ const d=createCampfire();if(seed!==undefined&&d.behaviorGraph.roles.giver)d.behaviorGraph.seed=seed;const c=new SceneController(d,{reducedMotion:reduced}),frames=[],push=(f,tag)=>frames.push({time:f.time,caption:`${kind}${tag?' '+tag:''} ${f.time.toFixed(2)} s · ${shareNote(c,f)}`,svg:renderSVG(d,f)});
  c.step(1/60);c.triggerEnsemble(kind);const start=c.time;let cut=null,seen=false;
  if(reduced){push(c.frame(),'input');for(let i=0;i<count-1;i++){const f=c.step(1/60);push(f,'tick');if(i===2&&interrupt){interrupt(c);push(c.frame(),'interrupt');}}c.dispose();return frames.slice(0,count);}
- for(let t=0;t<40&&frames.length<count;t+=1/60){const f=c.step(1/60),s=shareOf(c,f);seen||=!!s;
+ let from=startWhen?null:start;for(let t=0;t<40&&frames.length<count;t+=1/60){const f=c.step(1/60),s=shareOf(c,f);seen||=!!s;if(from===null){if(s&&startWhen(s))from=f.time;else continue;}
   if(interrupt&&cut===null&&s&&interrupt.when(s,f,c)){interrupt.run(c);cut=c.time;}
-  const k=(f.time-start)/every;if(Math.abs(k-Math.round(k))<1/(120*every))push(f,cut!==null?`(cut +${(f.time-cut).toFixed(1)})`:'');
-  if(seen&&!s&&f.time-start>2)break;}
+  const k=(f.time-from)/every;if(Math.abs(k-Math.round(k))<1/(120*every))push(f,cut!==null?`(cut +${(f.time-cut).toFixed(1)})`:'');
+  if(seen&&!s&&f.time-start>2&&(cut===null||f.time-cut>3))break;}
  c.dispose();return frames;
 }
 const shareSheets={share:()=>share('share'),'share-missed':()=>share('share-missed'),'share-help':()=>share('share-help'),
  // Mid-share interruptions: a meteor while the snack is offered, and dousing the fire while the giver walks.
  'share-meteor':()=>share('share',{every:.25,interrupt:{when:s=>/offer|take|handoff/.test(s.phase),run:c=>c.triggerEnsemble('meteor')}}),
- 'share-douse':()=>share('share',{every:.25,interrupt:{when:(s,f)=>/walk|approach|offer/.test(s.phase),run:c=>c.dispatch('extinguish-fire')}}),
+ 'share-douse':()=>share('share',{every:.25,seed:1,interrupt:{when:(s,f)=>/carry|approach|offer/.test(s.phase)&&f.time>3.6,run:c=>c.dispatch('extinguish-fire')}}),
+ // The give-up and the lob, finely sampled from the moment the offer is given up (legacy: disappointed).
+ 'share-toss':()=>share('share-missed',{every:.15,count:24,startWhen:s=>/fail|disappointed|toss/.test(s.phase)}),
+ // The other pairings (graph seeds that pick them): a front-row giver walking the gift over, and the right-hand pair both ways.
+ 'share-front-giver':()=>share('share',{seed:1}),'share-right':()=>share('share',{seed:3}),'share-right-back':()=>share('share',{seed:16}),
  'share-reduced':()=>share('share',{reduced:true,count:8}),'share-missed-reduced':()=>share('share-missed',{reduced:true,count:8})};
 // `--view x,y,w,h` crops every frame to a scene region (for close review of the hearth), `--only a,b` picks sheets.
 const view=arg('view',null),only=arg('only',null)?.split(','),crop=svg=>view?svg.replace(/viewBox="[^"]*"/,`viewBox="${view.split(',').join(' ')}"`):svg;

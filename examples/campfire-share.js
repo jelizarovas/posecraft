@@ -91,15 +91,15 @@ export function shareClips(c,fire){
    return {yaw,hold:h.hold,stick:h.stick,take:mix(mouth,h.rest,ramp(t,.3,1.2)),food:h.food,pitch:-6*Math.sin(Math.PI*ramp(t,1.6,2.2)),roll:Math.sin(t*3)*1.2,face:{chew,cheeks:.3}};}),
   'share-release':bake(c,3.4,t=>({...after(t),face:{smile:true}})),
   // Disappointment, then an underhand lob into the fire from the take side (below the chin), then reload.
-  'share-toss':bake(c,4.85,t=>{
-   if(t>=2.45)return {...after(t-1.45),face:{smile:t>3.2}};
+  'share-toss':bake(c,5,t=>{
+   if(t>=2.6)return {...after(t-1.6),face:{smile:t>3.4}};
    const yaw=c.front?st.yaw:turnYaw(st.yaw,c.yaw0,ramp(t,.9,1.3)),fs=Math.sign((fire.x-st.x)/Math.cos(yaw*rad))||1,release={x:fs*34,y:12},low={x:-c.sign*26,y:32};
-   const take=t<1?mix(meet,low,ramp(t,.1,1)):t<1.35?mix(low,throwFrom,ramp(t,1,1.35)):t<1.55?mix(throwFrom,release,ramp(t,1.35,1.55)):mix(release,rest,ramp(t,1.55,2.2));
-   const marks=ramp(t,.2,.5)*(1-ramp(t,2.2,2.45)),common={yaw,...parked,take,rootY:2*ramp(t,0,.6)*(1-ramp(t,1.9,2.4)),pitch:-10*ramp(t,.1,.7)*(1-ramp(t,1.2,1.5)),toast:.35,face:{worried:t<2.3,smile:false,disappointed:marks}};
+   const take=t<1?mix(meet,low,ramp(t,.1,1)):t<1.35?mix(low,throwFrom,ramp(t,1,1.35)):t<1.55?mix(throwFrom,release,ramp(t,1.35,1.55)):mix(release,rest,ramp(t,1.55,2.3));
+   const marks=ramp(t,.2,.5)*(1-ramp(t,2.3,2.6)),common={yaw,...parked,take,rootY:3*ramp(t,0,.6)*(1-ramp(t,1.9,2.4)),lean:-c.dir*3*ramp(t,.1,.7)*(1-ramp(t,1.1,1.4)),pitch:-14*ramp(t,.1,.7)*(1-ramp(t,1.2,1.5)),toast:.35,face:{worried:t<2.4,smile:false,disappointed:marks}};
    if(t<1.55)return {...common,food:take};
    // Flight in scene space from the release point to the flames, drawn by the food part and gone as it lands.
-   const ry=c.front?st.yaw:c.yaw0,from={x:st.x+c.scale*Math.cos(ry*rad)*release.x,y:st.y+c.scale*release.y},u=Math.min(1,(t-1.55)/.85),q={x:lerp(from.x,fire.x,u),y:lerp(from.y,flame,u)-46*Math.sin(Math.PI*u)},local=L(q,ry);
-   return {...common,food:{...local,rotation:170*u,opacity:t<2.42?1:0},flame:.9*ramp(t,2.1,2.3)};})
+   const ry=c.front?st.yaw:c.yaw0,from={x:st.x+c.scale*Math.cos(ry*rad)*release.x,y:st.y+c.scale*release.y},u=Math.min(1,(t-1.55)/1),q={x:lerp(from.x,fire.x,u),y:lerp(from.y,flame,u)-72*Math.sin(Math.PI*u)},local=L(q,ry);
+   return {...common,food:{...local,rotation:170*u,opacity:t<2.56?1:0},flame:.9*ramp(t,2.3,2.48)};})
  };
  return clips;
 }
@@ -113,18 +113,20 @@ const object=command=>({type:'object',command:{object:'snack',...command}});
 /** Camper side of a share: states in the camper's own graph (giver and receiver paths), two handlers that
  * decide whether it notices an offer, and the meteor glance while it shares. */
 function shareCamper(scope,c){
- const g=scope.graph,front=c.front,P=c.partner.id,side=c.dir<0?'left':'right',head={type:'joint',actor:P,joint:'head'},perform=(clip,id)=>({type:'perform',activity:clip+'-'+c.id,id});
+ const g=scope.graph,front=c.front,P=c.partner.id,side=c.dir<0?'left':'right',head={type:'joint',actor:P,joint:'head'},
+  // A back-row camper only half-turns its head to its partner, so its face stays toward the fire light.
+  partnerLook=(extra={})=>look(head,{...(front?{}:{weight:.55}),...extra}),perform=(clip,id)=>({type:'perform',activity:clip+'-'+c.id,id});
  const walk={type:'moveTo',id:'share-walk',actor:'$actor',target:{type:'actor',actor:P,standOff:SHARE_STAND,side},face:'keep',timeout:8},home={type:'moveTo',id:'share-home',actor:'$actor',target:{type:'home'},face:'keep',timeout:8};
  const engage=[set('focus',5),set('distracted',true),{type:'cancelTimer',id:'wake'},social('none')],rest=[set('focus',0),set('distracted',false),set('sharing',0),social('none'),look(flames)];
  Object.assign(g.variables,{sharing:0,shareAttend:0});g.variableBounds={...g.variableBounds,focus:{min:0,max:5}};
  scope.sensors=[...(scope.sensors||[]).filter(b=>b.variable!=='shareAttend'),{variable:'shareAttend',source:'scene.shareAttend'}];
  const done=front?'share-homeward':'share-rest';
  Object.assign(g.states,{
-  'share-giving':{actions:[...engage,set('sharing',1),look(head),perform('share-give','give')]},
+  'share-giving':{actions:[...engage,set('sharing',1),partnerLook(),perform('share-give','give')]},
   ...(front?{'share-carrying':{actions:[set('heat',0),walk]}}:{}),
   'share-offering':{actions:[...(front?[]:[set('heat',0)]),perform('share-offer','offer')]},
   'share-holding':{actions:[perform('share-wait','wait')]},
-  'share-noticing':{actions:[...engage,set('sharing',2),look(head,{duration:.6,id:'share-notice'}),front?walk:perform('share-take','take')]},
+  'share-noticing':{actions:[...engage,set('sharing',2),partnerLook({duration:.6,id:'share-notice'}),front?walk:perform('share-take','take')]},
   ...(front?{'share-taking':{actions:[perform('share-take','take')]}}:{}),
   // The open hand is at the snack: switch on this camper's contact, which the scene graph waits for.
   'share-reaching':{actions:[{type:'contact',contact:'share-reach-'+c.id,enabled:true}]},
@@ -154,7 +156,7 @@ function shareCamper(scope,c){
  g.handlers.push(
   // A meteor during a share: both look up for a moment, then back at each other; the share goes on.
   {event:'meteor-glance',when:{variable:'focus',op:'eq',value:5},actions:[look({type:'joint',actor:'night',joint:'meteor-0'},{id:'glance-up',duration:1.5,weight:.7})]},
-  {event:'actor.look.completed',match:{id:'glance-up'},when:{variable:'focus',op:'eq',value:5},actions:[look(head)]});
+  {event:'actor.look.completed',match:{id:'glance-up'},when:{variable:'focus',op:'eq',value:5},actions:[partnerLook()]});
 }
 /** Adds sharing to a campfire whose fire, cooking and social life already run on graphs. Clips, recipes,
  * contacts, the snack object and graph states are authored data; artwork is untouched. */
@@ -179,7 +181,7 @@ export function withCampfireSharing(scene){
   // Someone else calls out to the receiver, which wakes a dozer and makes the next offer impossible to miss.
   'share-call':{actions:[{type:'broadcast',id:'call',event:'share-call',target:'one',where:free,exclude:[role('giver'),role('receiver')],assignRole:'caller'},set('shareAttend',2),{type:'broadcast',event:'noise',target:[role('receiver')],delay:{min:.5,max:.5}},{type:'broadcast',event:'share-offered',target:[role('receiver')],delay:{min:1.1,max:1.1}}]},
   'share-wait':{actions:[]},
-  'share-noticed':{actions:[{type:'cancelTimer',id:'give-up'},{type:'lookAt',actor:role('receiver'),target:{type:'joint',actor:role('giver'),joint:'head'}},{type:'timer',id:'share-stuck',event:'share-ignored',after:{min:9,max:9}}]},
+  'share-noticed':{actions:[{type:'cancelTimer',id:'give-up'},{type:'lookAt',actor:role('receiver'),target:{type:'joint',actor:role('giver'),joint:'head'},weight:.7},{type:'timer',id:'share-stuck',event:'share-ignored',after:{min:9,max:9}}]},
   'share-reach':{actions:[]},
   // Both hands on the snack for a beat before the giver lets go: a named timer, so a reduced-motion still holds it.
   'share-hold':{actions:[{type:'timer',id:'let-go',event:'share-let-go',after:{min:.35,max:.35}}]},

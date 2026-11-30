@@ -30,7 +30,7 @@ try{
  await start('share-missed');const sad=await first(s=>s.phase==='toss',{to:15});assert.ok(sad,'the offer is given up');assert.ok(!sad.events.some(e=>e.type==='notice'&&e.time>=sad.time-10));const tosser=sad.giver;
  assert.ok(await peak(tosser,'camp-disappointed',sad.time,sad.time+1)>.8);await capture('disappointed');assert.equal(sad.owner,'','the shared object gives way to the thrown snack');
  await seek(sad.time+1.6);const before=await point(tosser,snack);await capture('toss');await seek(sad.time+1.92);assert.ok(distance(before,await point(tosser,snack))>5,'snack flies');
- await seek(sad.time+2.6);assert.equal(await opacity(tosser,snack),0,'it is gone into the flames');assert.equal(await opacity(tosser,toast),0);
+ await seek(sad.time+2.75);assert.equal(await opacity(tosser,snack),0,'it is gone into the flames');assert.equal(await opacity(tosser,toast),0);
  assert.ok(await find(s=>s.phase==='',{from:sad.time,to:sad.time+8,step:.4}),'the giver settles back');
 
  // A third camper calls out, then the receiver notices and takes the gift.
