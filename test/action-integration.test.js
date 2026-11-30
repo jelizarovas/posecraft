@@ -27,7 +27,7 @@ test('pause/reduced motion freeze action progress and preview wins over live act
 test('actor removal cleans recipes and all perform references without mutating source',()=>{
  const d=actionFixture();d.actors.push({...structuredClone(d.actors[0]),id:'observer'});const next=removeSceneEntity(d,'actor','character');assertDocument(next);assert.deepEqual(next.behaviorGraph.activities,{});assert.deepEqual(next.behaviorGraph.states.work.actions,[]);assert.deepEqual(next.behaviorGraph.handlers[0].actions,[]);assert.ok(d.behaviorGraph.activities.lift);
 });
-test('explicit activities take priority over ensemble poses in both runtimes, including head, cold fire, reactions and meteors',()=>{
+test('explicit activities take priority over ensemble poses in both runtimes, including head, cold fire, reactions and meteors; only the authored look adds to the head',()=>{
  const d=createCampfire();d.behaviorGraph.activities.greet={actor:'camper-0',variants:[{id:'wave',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]};d.behaviorGraph.handlers.push({event:'greet',actions:[{type:'perform',activity:'greet'}]});
  // The ensemble may claim campers for cold, reaction and meteor beats; none of them may overwrite a playing greeting.
  const beats=[['warm fire',()=>{}],['cold fire',c=>c.dispatch('extinguish-fire')],['face-shoo reaction',c=>c.triggerEnsemble('face-shoo',{actor:'camper-0'})],['food-throw reaction',c=>c.triggerEnsemble('food-throw',{actor:'camper-0'})],['meteor',c=>c.triggerEnsemble('meteor')]];
@@ -35,7 +35,9 @@ test('explicit activities take priority over ensemble poses in both runtimes, in
   try{c.step(.1);beat(c);c.dispatch('greet');
    for(let i=0;i<8;i++){c.step(.1);const frame=c.frame().actors.find(a=>a.id==='camper-0'),graph=c.graph||c.behaviors,expected=graph.actionPose('camper-0');
     assert.equal(frame.activity,'greet',name);assert.equal(frame.clip,'wave',name);
-    for(const key of ['rightArm.rotation','head.yaw','head.pitch','head.rotation','camp-smile.opacity','root.yaw'])if(expected.pose[key]!==undefined)assert.equal(frame.pose[key],expected.pose[key],`${name}: ${key} comes from the activity`);}
+    // Only the camper's own authored look (kernel gaze) adds to the head; no ensemble beat replaces any channel.
+    const look=c.kernel.gaze.state['camper-0']?.x||[0,0,0],added={'head.rotation':look[0],'head.yaw':look[1],'head.pitch':look[2]};
+    for(const key of ['rightArm.rotation','head.yaw','head.pitch','head.rotation','camp-smile.opacity','root.yaw'])if(expected.pose[key]!==undefined)assert.ok(Math.abs(frame.pose[key]-expected.pose[key]-(added[key]||0))<1e-9,`${name}: ${key} comes from the activity (${frame.pose[key]} vs ${expected.pose[key]}+${added[key]||0})`);}
   }finally{c.dispose();}
  }
 });

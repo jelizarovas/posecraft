@@ -1,6 +1,7 @@
 // Authored campfire fire recovery and cooking: interruption, disabled flames, reduced motion, perform
 // completions and the helper's path, facing and depth. Reads and drives the scene only through the adapters.
 import test from 'node:test';
+import {assertLocomotion} from '../src/locomotion-validation.js';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {SceneController} from '../src/scene.js';
@@ -32,7 +33,7 @@ test('a flame disabled mid-errand sends the helper home; a disabled flame keeps 
   const id=fireOf(d,f).actor;assert.ok(id);c.dispatch('disable-source');for(let t=0;t<6;t+=.1)f=c.step(.1);
   assert.equal(f.behavior.state,'blocked');assert.equal(helperOf(f),null);assert.ok(distance(groundNow(d,f,id),ground(d,id))<1e-6,'the helper is back on the seat, not stranded at the hearth');
   for(let t=0;t<20;t+=.1){f=c.step(.1);for(const v of campers(d))assert.ok(distance(groundNow(d,f,v),ground(d,v))<1e-6,'nobody walks to a dead hearth');}
-  c.dispatch('enable-source');f=c.step(.05);assert.equal(fireOf(d,f).lit,true);assert.equal(f.behavior.state,'warm');
+  c.dispatch('enable-source');f=c.step(.05);assert.equal(fireOf(d,f).lit,true);assert.equal(fireState(f),'warm');
  }finally{c.dispose();}
  const off=createCampfire();off.emitters.find(e=>e.id==='fire-flame').enabled=false;const {trace}=runWith(off,{until:30});assert.equal(trace.displacements.length,0,'an authored-off flame never sends a helper');assert.ok(trace.events.some(e=>e.type==='fire-restart-blocked'));
 });
@@ -85,7 +86,7 @@ import {BehaviorRuntime} from '../src/behaviors.js';
 import {ActorBehaviorRuntime} from '../src/actor-behaviors.js';
 import {CampfireEnsemble} from '../src/ensemble.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
-import {kernelProviders,jointPoint} from './helpers/choreography.js';
+import {kernelProviders,jointPoint,fireState} from './helpers/choreography.js';
 import {sampleClip,wrapAngle} from '../src/index.js';
 const controllers=d=>[new SceneController(d),new IllustrationController(d,{...kernelProviders,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,behaviorFactory:BehaviorRuntime,pointerFactory:ScenePointerInteraction})];
 const graphOf=c=>c.graph||c.behaviors;
@@ -226,9 +227,9 @@ import {assertKernelDocument} from '../src/kernel-validation.js';
 import {removeSceneEntity} from '../src/scene-graph.js';
 test('locomotion spots name existing anchors, stay within 16 and go with a removed anchor',()=>{
  const d=createCampfire();assertKernelDocument(d);
- const stray=structuredClone(d);stray.locomotion[0].spots.nowhere={x:300,y:300};assert.throws(()=>assertKernelDocument(stray),/each for an existing anchor/);
- const many=structuredClone(d);for(let i=0;i<17;i++){many.anchors['a'+i]={type:'point',x:i,y:i};many.locomotion[0].spots['a'+i]={x:i,y:i};}delete many.locomotion[0].spots.fire;assert.throws(()=>assertKernelDocument(many),/at most 16 spots/);
- delete many.locomotion[0].spots.a16;assertKernelDocument(many);
+ const stray=structuredClone(d);stray.locomotion[0].spots.nowhere={x:300,y:300};assert.throws(()=>assertLocomotion(stray),/each for an existing anchor/);assert.throws(()=>new SceneController(stray),/each for an existing anchor/,'checked before playback');
+ const many=structuredClone(d);for(let i=0;i<17;i++){many.anchors['a'+i]={type:'point',x:i,y:i};many.locomotion[0].spots['a'+i]={x:i,y:i};}delete many.locomotion[0].spots.fire;assert.throws(()=>assertLocomotion(many),/at most 16 spots/);
+ delete many.locomotion[0].spots.a16;assertLocomotion(many);
  // Removing camper-3 removes the anchor that follows it, and with it camper-0's spot for that anchor; other spots stay.
  const follow=structuredClone(d);follow.anchors.beside={type:'actor',actor:'camper-3'};follow.locomotion[0].spots.beside={x:500,y:400};follow.locomotion[1].spots={beside:{x:510,y:400}};
  const removed=removeSceneEntity(follow,'actor','camper-3');assert.equal(removed.anchors.beside,undefined);

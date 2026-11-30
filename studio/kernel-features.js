@@ -9,6 +9,8 @@ export const KERNEL_FEATURES=[
  'graph-locomotion',
  'graph-anchors',
  'graph-contacts',
+ 'graph-timers',
+ 'graph-conditions',
  'target-interactions',
 ];
 
@@ -64,6 +66,10 @@ export function requiredKernelFeatures(doc){
 
  for(const g of graphs){
   for(const h of Array.isArray(g.handlers)?g.handlers:[]){
+   if(h?.when!==undefined){
+    needed.add('graph-conditions');
+    if([].concat(h.when).some(c=>c?.role!==undefined))needed.add('graph-roles');
+   }
    if(h?.match!==undefined){
     needed.add('graph-commands');
     if(isRole(h.match.actor))needed.add('graph-roles');
@@ -87,6 +93,7 @@ export function requiredKernelFeatures(doc){
    else if(['moveTo','cancelMotion'].includes(a.type))needed.add('graph-locomotion');
    else if(a.type==='contact')needed.add('graph-contacts');
    else if(['say','cancelActivity'].includes(a.type))needed.add('graph-commands');
+   else if(['timer','cancelTimer'].includes(a.type))needed.add('graph-timers');
    if(a.id!==undefined&&['perform','object'].includes(a.type))needed.add('graph-commands');
    if(a.type==='object'&&(['actor','from'].some(k=>typeof a.command?.[k]==='string'&&/^\$/.test(a.command[k]))))needed.add('graph-commands');
    if(isRole(a.actor)||isRole(a.target?.actor)||isRole(a.command?.actor)||isRole(a.command?.from)||a.assignRole!==undefined)needed.add('graph-roles');

@@ -10,7 +10,7 @@ import {SceneController} from '../src/scene.js';
 import {spatialKinematics} from '../src/spatial.js';
 import {sampleEmitters} from '../src/emitters.js';
 import {lightingConfig,sampleLighting} from '../src/lighting.js';
-import {observeCampfire,runScenario,replay,scenarioDocument,campers,firstOf,ofType,near,trigger,douse,ignite,throwFood,shoo,kernelProviders} from './helpers/choreography.js';
+import {observeCampfire,runScenario,replay,scenarioDocument,campers,firstOf,ofType,near,trigger,douse,ignite,throwFood,shoo,kernelProviders,fireState} from './helpers/choreography.js';
 const fireOf=(d,f)=>observeCampfire(d,f).fire;
 const volunteered=trace=>trace.events.some(e=>e.type==='fire-approach');
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
@@ -36,7 +36,7 @@ test('editing recovery delay changes the live sequence and helper walks, relight
  const c=replay(d,steps,trace);
  try{
   const walking=c.seek((approach.t+lit.t)/2);assert.equal(fireOf(d,walking).actor,id);assert.ok(actor(walking,id).groundY!==undefined);
-  const restored=c.seek(lit.t+.5);assert.equal(fireOf(d,restored).lit,true);assert.equal(restored.behavior.state,'warm');assert.equal(restored.behavior.variables.fireEnabled,true);assert.ok(sampleEmitters(d,lit.t+.5,restored).some(e=>e.particles.some(p=>p.opacity>0)));
+  const restored=c.seek(lit.t+.5);assert.equal(fireOf(d,restored).lit,true);assert.equal(fireState(restored),'warm');assert.equal(restored.behavior.variables.fireEnabled,true);assert.ok(sampleEmitters(d,lit.t+.5,restored).some(e=>e.particles.some(p=>p.opacity>0)));
   const returned=c.seek(back.t+.5);assert.equal(fireOf(d,returned).actor,null);assert.deepEqual(actor(returned,id).placement,d.actors.find(a=>a.id===id).transform);assert.ok(actor(returned,bystander).heat>actor(walking,bystander).heat,'cooking resumes');
  }finally{c.dispose();}
 });
@@ -46,7 +46,7 @@ test('food release produces one ballistic snack, anger, disappearance and replac
  const samples=[];for(let t=.05;t<=5.001;t+=.05){const f=c.seek(t);samples.push({t,f,food:world(d,f,id,'food'),opacity:actor(f,id).pose['food.opacity']});}
  assert.ok(samples.some((s,i)=>i>=4&&s.t<=1&&distance(s.food,samples[i-4].food)>8),'the snack flies');assert.ok(samples.some(s=>s.t<=.6&&actor(s.f,id).pose['camp-angry.opacity']>.9),'anger shows promptly');
  const gone=samples.find(s=>s.opacity===0);assert.ok(gone&&gone.t<=3,'the snack disappears within 3 s');assert.equal(actor(gone.f,id).pose['toast.opacity'],0);assert.ok(samples.some(s=>s.t>gone.t&&s.opacity===1),'a fresh snack replaces it within 5 s');
- assert.ok(samples.every(s=>s.f.behavior.state==='warm'),'the fire state is untouched');assert.ok(observeCampfire(d,samples.at(-1).f).events.some(e=>e.type==='angry'&&e.actors[0]===id));c.dispose();
+ assert.ok(samples.every(s=>fireState(s.f)==='warm'),'the fire state is untouched');assert.ok(observeCampfire(d,samples.at(-1).f).events.some(e=>e.type==='angry'&&e.actors[0]===id));c.dispose();
 });
 
 test('shoo gesture is actor targeted and does not reset the cold recovery deadline',()=>{

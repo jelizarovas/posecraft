@@ -1,5 +1,5 @@
 import {HostTransitionLayer,assertHostTransitionSample} from './host-transition.js';
-import {actorBehaviorContext,tickActorBehaviors,syncEnsemble,drainEnsemble,tickSceneGraph,sceneOccupancy,settleReduced} from './actor-signals.js';
+import {actorBehaviorContext,tickActorBehaviors,tickSceneGraph} from './actor-signals.js';
 import {kernelNeeded} from './kernel-refs.js';
 import {mountScrollBindings,assertScrollConfig} from './scroll-bindings.js';
 import {ReplayCheckpoints} from './replay-checkpoints.js';
@@ -60,11 +60,11 @@ export class IllustrationController {
     if(action.type==='object'){this.objectCommand(action.command);if(action.id)this.kernel?.objectOutcome(action,this.objectResult);}
     else if(action.type==='input')this.setInput(action.actor,action.input,action.value);
     else if(action.type==='ensemble')this.triggerEnsemble(action.event,payload);
-    else if(action.type==='emitter'){this.ensemble?.setEmitterEnabled?.(action.emitter,action.enabled);drainEnsemble(this);}
+    else if(action.type==='emitter'){this.ensemble?.setEmitterEnabled?.(action.emitter,action.enabled);this.ensemble?.drain(this);}
     else if(action.type==='event')this.emit({type:action.event,...payload});
     else this.kernel?.action(action);
   }finally{this.applyingGraph=previous;}}
-  dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.behaviors&&!this.actorBehaviors)return false;this.record({type:'dispatch',event,payload:safe});if(this.ensemble)syncEnsemble(this,this.excluded());const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.behaviors?.dispatch(event,safe)||false;tickSceneGraph(this,0,this.idleActors());settleReduced(this,this.idleActors());return accepted||scoped;}
+  dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.behaviors&&!this.actorBehaviors)return false;this.record({type:'dispatch',event,payload:safe});this.ensemble?.sync(this,this.excluded());const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.behaviors?.dispatch(event,safe)||false;tickSceneGraph(this,0,this.idleActors());{const idle=this.idleActors();this.kernel?.settle(()=>{tickActorBehaviors(this,0,idle);tickSceneGraph(this,0,idle);});}return accepted||scoped;}
   setActorVariable(actor,name,value){const spec=this.document.actorBehaviors?.find(s=>s.actor===actor);validateBehaviorVariable(spec?.graph,name,value);if(!this.actorBehaviors)return;this.actorBehaviors.setVariable(actor,name,value);this.record({type:'actor-variable',actor,name,value});}
   dispatchActor(actor,event,payload={}){return this.dispatch(event,{...payload,actor});}
   setVariable(name,value){validateBehaviorVariable(this.document.behaviorGraph,name,value);if(!this.behaviors)return;this.record({type:'variable',name,value});this.behaviors.setVariable(name,value);tickSceneGraph(this,0,this.idleActors());}
@@ -75,7 +75,7 @@ export class IllustrationController {
     return this.frame();
   }
   pointer(command){if(!this.pointers)throw new Error('This scene has no pointer interactions.');this.frame();this.applyingPointer=true;try{this.pointers?.input(command);}finally{this.applyingPointer=false;}this.record({type:'pointer',command:{...command}});return this.frame();}
-  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble)throw new Error('This scene has no ensemble.');this.ensemble.advance(this.time,this.excluded(),sceneOccupancy(this));this.ensemble.trigger(type,payload);drainEnsemble(this);this.record({type:'ensemble',event:type,payload});}
+  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble)throw new Error('This scene has no ensemble.');this.ensemble.sync(this,this.excluded());this.ensemble.trigger(type,payload,this.applyingGraph);this.ensemble?.drain(this);this.record({type:'ensemble',event:type,payload});}
   // Members another action owns (previewed or with a non-campfire action) sit out the ensemble.
   excluded(){return new Set(this.actors.filter(a=>a.preview||a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire').map(a=>a.actor.id));}
   idleActors(){return new Set(this.actors.filter(a=>a.preview).map(a=>a.actor.id));}
@@ -92,7 +92,7 @@ export class IllustrationController {
   play(){this.playing=true;this.rebaseline();}pause(){this.playing=false;this.rebaseline();}
   step(dt){if(!Number.isFinite(dt)||dt<0)throw new Error('Time must be finite and nonnegative.');if(!this.playing)return this.frame();this.accumulator+=Math.min(dt,.1);while(this.accumulator+1e-10>=this.stepSize){this.tick();this.accumulator-=this.stepSize;}return this.frame();}
   tick(){
-    this.time+=this.stepSize;if(this.objects&&!this.reducedMotion&&this.animationPlaying)this.objects.tick(this.stepSize,this.frame());if(this.propGames&&!this.reducedMotion&&this.animationPlaying)this.propGames.tick(this.stepSize,this.frame());if(this.fluid&&!this.reducedMotion&&this.animationPlaying)this.fluid.tick(this.stepSize);const dt=this.reducedMotion||!this.animationPlaying?0:this.stepSize,idle=this.idleActors();if(this.ensemble)syncEnsemble(this,this.excluded());tickSceneGraph(this,dt,idle);if(this.actorBehaviors)tickActorBehaviors(this,dt,idle);this.kernel?.tick(dt);this.pointers?.step(this.stepSize);
+    this.time+=this.stepSize;if(this.objects&&!this.reducedMotion&&this.animationPlaying)this.objects.tick(this.stepSize,this.frame());if(this.propGames&&!this.reducedMotion&&this.animationPlaying)this.propGames.tick(this.stepSize,this.frame());if(this.fluid&&!this.reducedMotion&&this.animationPlaying)this.fluid.tick(this.stepSize);const dt=this.reducedMotion||!this.animationPlaying?0:this.stepSize,idle=this.idleActors();this.ensemble?.sync(this,this.excluded());tickSceneGraph(this,dt,idle);if(this.actorBehaviors)tickActorBehaviors(this,dt,idle);this.kernel?.tick(dt);this.pointers?.step(this.stepSize);
     for(const a of this.actors){const directed=this.behaviors?.hasActivity(a.actor.id)||this.ensemble&&!a.preview&&(a.actor.unlit||a.runtime.inputs.action==='campfire'&&a.runtime.layers[0].state==='campfire');if(!directed)a.runtime.step(this.reducedMotion||!this.animationPlaying?0:this.stepSize);if(this.reducedMotion){a.runtime.layers.forEach(layer=>layer.transition=null);a.runtime.frame=a.runtime.evaluate();}if(this.time>=a.response.until){const moving=Math.hypot(this.motion.ax,this.motion.ay)>1800;this.respond(a,moving?'startled':'calm',moving?.25:0);}const r=a.pack.reaction,s=a.spring;if(r&&!this.reducedMotion)for(const axis of ['x','y']){const v='v'+axis;s[v]+=(-this.motion['a'+axis]*.6*r.strength-r.stiffness*s[axis]-r.damping*s[v])*this.stepSize;s[axis]=clamp(s[axis]+s[v]*this.stepSize,-15,15);if(Math.abs(s[axis])===15)s[v]=0;}stepExpression(a.pack,a.expression,this.face(a),this.stepSize,this.reducedMotion||!this.animationPlaying);}
   }
   frame(){

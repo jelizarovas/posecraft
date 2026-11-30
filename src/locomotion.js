@@ -3,6 +3,7 @@ import {navigationObstacles,segmentClear} from './navigation.js';
 import {nodeVisible} from './scene-graph.js';
 import {resolveTarget,rootJoint} from './scene-targets.js';
 import {PROFILE,profileBand} from './profile-band.js';
+import {assertLocomotion} from './locomotion-validation.js';
 // Walks shorter than SHORT units shuffle in place without turning.
 const rad=Math.PI/180,dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),POSTURE_BLEND=.35,SHORT=8;
 // The facing a walking heading asks for (both in shown degrees): headings inside the band hold the nearest
@@ -15,7 +16,7 @@ const facingFor=(heading,shown)=>{const m=Math.abs(wrapAngle(heading)),s=Math.si
  * Routes are planned once per command: straight, a detour around the authored
  * avoid circle (planar) or a constant-side arc around it (arc). */
 export class LocomotionRuntime {
- constructor(document){this.document=document;this.entries=new Map(document.locomotion.map(e=>[e.actor,e]));this.bands=new Map(document.locomotion.filter(e=>e.turn).map(e=>[e.actor,profileBand(e.turn)]));this.reset();}
+ constructor(document){this.document=assertLocomotion(document);this.entries=new Map(document.locomotion.map(e=>[e.actor,e]));this.bands=new Map(document.locomotion.filter(e=>e.turn).map(e=>[e.actor,profileBand(e.turn)]));this.reset();}
  // `away` holds the eased posture weight and facing of profiles with `posture` or `turn`; `yaw`, `rest` and
  // `goal` are in band-compressed facing degrees (see profile-band.js), shown through the band's `show`.
  reset(){this.state={offsets:{},walks:{},away:{}};}

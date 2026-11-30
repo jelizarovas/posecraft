@@ -6,5 +6,5 @@ export interface ContactActivation {enabled:boolean;at:number;release:number|nul
 export class BehaviorKernel {
  constructor(controller:any,providers?:{gazeFactory?:typeof GazeRuntime;locomotionFactory?:typeof LocomotionRuntime});
  gaze:GazeRuntime|null;locomotion:LocomotionRuntime|null;contacts:Record<string,ContactActivation>;speech:Record<string,{id:string;text:string}>;
- reset():void;busy(actor:string):boolean;action(action:unknown):void;continued(id:string):void;tick(dt:number):void;apply(frame:Frame):Frame;capture():unknown;restore(state:unknown):void;
+ reset():void;busy(actor:string):boolean;/** Under reduced motion, settles one input forward through every scope it reaches; `round` runs one zero-time pass. */settle(round:()=>void):void;action(action:unknown):void;continued(id:string):void;tick(dt:number):void;apply(frame:Frame):Frame;capture():unknown;restore(state:unknown):void;
 }

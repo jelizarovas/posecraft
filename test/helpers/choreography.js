@@ -36,7 +36,10 @@ export function legacyCampfire(){return JSON.parse(gunzipSync(readFileSync(new U
 /** The campers that take part in the choreography, in document order. */
 export function campers(document){return document.ensemble?.members||document.actors.filter(a=>/^camper-/.test(a.id)).map(a=>a.id);}
 /** Changes the seed that drives unprompted social choices. */
-export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;return document;}
+export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;
+ // Graph-driven social life draws from the scene and camper graph seeds.
+ if(document.behaviorGraph&&campers(document).every(id=>document.packs[document.actors.find(a=>a.id===id).pack].inputs?.social)){document.behaviorGraph.seed=(seed*2654435761)>>>0;for(const [i,s] of (document.actorBehaviors||[]).entries())s.graph.seed=(seed*2654435761+(i+1)*7919)>>>0;}
+ return document;}
 /** Authoring: the scene graph's delay before an autonomous relight is attempted. */
 export function setRecoveryDelay(document,min,max){document.behaviorGraph.edges.find(e=>e.id==='recover').after={min,max};return document;}
 /** Scene-space centre of the fire (where tossed food should land). */
@@ -60,6 +63,9 @@ export function jointPoint(document,frame,id,joint){
  return {x:t.x+t.scale*(w.x*Math.cos(r)-w.y*Math.sin(r)),y:t.y+t.scale*(w.x*Math.sin(r)+w.y*Math.cos(r))};
 }
 
+/** The scene graph's fire-recovery state. Conversations, dozes and stargazing are sub-states of a warm fire. */
+const fireStates=new Set(['warm','cold','blocked','pick','approach','relight','light','abort']);
+export function fireState(frame){const s=frame.behavior?.state??null;return s===null||fireStates.has(s)?s:'warm';}
 /** Normalised view of one frame. */
 export function observeCampfire(document,frame){
  const e=frame.ensemble||{},s=e.share||null;
@@ -68,7 +74,7 @@ export function observeCampfire(document,frame){
   events:(e.events||[]).map(v=>({type:v.type,actors:[...v.actors],time:v.time,detail:v.detail||''})),
   fire:e.fire?{lit:e.fire.lit,phase:e.fire.phase,actor:e.fire.actor??null,available:e.fire.available,blocked:e.fire.blocked,heat:e.fire.heat}:null,
   share:s?{phase:s.phase,giver:s.giver,receiver:s.receiver,owner:s.owner??null,observer:s.observer??null,noticed:!!s.noticed,giverHand:s.giverHand,receiverHand:s.receiverHand,contact:s.contact??null}:null,
-  behaviorState:frame.behavior?.state??null,
+  behaviorState:fireState(frame),
   actors:Object.fromEntries(campers(document).map(id=>{const a=frameActor(frame,id),p=a.placement||document.actors.find(v=>v.id===id).transform;return [id,{activity:a.activity||'',placement:{x:p.x,y:p.y},away:distance(p,home(document,id)),food:a.pose['food.opacity']??0,heat:a.heat}];}))
  };
 }
