@@ -1,0 +1,7271 @@
+{
+ "capturedFrom": "CampfireEnsemble baseline (src/ensemble.js) at refresh/demo-pages 9c60068",
+ "tick": 0.05,
+ "note": "Reference envelopes for migration review; not exact-match oracles. Times are scene seconds.",
+ "duration": 300,
+ "seeds": {
+  "1": {
+   "summary": {
+    "duration": 300,
+    "meteors": 9,
+    "conversations": 9,
+    "dozes": 0,
+    "stars": 2,
+    "readies": 34,
+    "burns": 9,
+    "shares": 2,
+    "handoffs": 1,
+    "missed": 1,
+    "tosses": 1,
+    "fireRelights": 0,
+    "perMinute": {
+     "meteors": 1.8,
+     "conversations": 1.8,
+     "shares": 0.4
+    },
+    "sharePairs": [
+     "camper-1/camper-3",
+     "camper-1/camper-3"
+    ],
+    "shareOutcomes": [
+     "prepare>offer>disappointed>toss>return",
+     "prepare>offer>notice>approach>handoff>eat>return"
+    ],
+    "maxTransferContact": 0.537
+   },
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 10.5,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 14.05,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 14.05,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 19.6,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 19.6,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 19.65,
+     "type": "fire",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 26,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 31.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 39.85,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 40.75,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 46.65,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 47.1,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 47.85,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 52.2,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 52.2,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 53,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 55.55,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 55.55,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 56.7,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 57.85,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 63.1,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 63.1,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 63.3,
+     "type": "share-failed",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "offer went unnoticed"
+    },
+    {
+     "t": 64.15,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 64.5,
+     "type": "toss",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "into the fire"
+    },
+    {
+     "t": 73.3,
+     "type": "meteor",
+     "actors": []
+    },
+    {
+     "t": 74.6,
+     "type": "stars",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 87.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 88.3,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 88.45,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 90.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 104.7,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 110.7,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 111,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 111.15,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 111.9,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 112.9,
+     "type": "fire",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 114.7,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 115.15,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 115.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 128.9,
+     "type": "stars",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 134.8,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 139,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 140.05,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 141.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 153.35,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 153.4,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 153.9,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 154.55,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 163.3,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 164.35,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 164.35,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 164.95,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 166.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 180.1,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 189.85,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 190.05,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 190.55,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 191,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 191.25,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 193.6,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 193.6,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 195.4,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 195.4,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 198.6,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 198.6,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 210.9,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 214.75,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 219.4,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 222.45,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 223.55,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 224.05,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 224.75,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 227.55,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 239.65,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 242.65,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 243.7,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 243.8,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 245.5,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 246.3,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 249.85,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 253.05,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 257.3,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 257.8,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 258.5,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 262.4,
+     "type": "fire",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 268,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 273.7,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 274.8,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 278.55,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 289.45,
+     "type": "fire",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 292.3,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 297,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 297.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 298.2,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 56.7,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 57.85,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 63.3,
+     "phase": "disappointed",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 64.5,
+     "phase": "toss",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 64.9,
+     "phase": "toss",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": false
+    },
+    {
+     "t": 66.35,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": false
+    },
+    {
+     "t": 69.95,
+     "phase": null
+    },
+    {
+     "t": 242.65,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 243.8,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 245.5,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 246.3,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 248.7,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 249.85,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 252.85,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 256.45,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 64.9,
+     "from": "camper-1",
+     "to": null,
+     "phase": "toss",
+     "contact": 163.258,
+     "contactAfter": 163.242,
+     "contactBefore": 163.258,
+     "reported": null,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 249.85,
+     "from": "camper-1",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 252.85,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-3",
+     "from": 246.35,
+     "maxDistance": 104.76,
+     "path": [
+      [
+       247,
+       606.8,
+       322.8
+      ],
+      [
+       249,
+       574,
+       241.6
+      ],
+      [
+       251,
+       574,
+       241.6
+      ],
+      [
+       253,
+       576.2,
+       242.5
+      ],
+      [
+       255,
+       572.1,
+       342.9
+      ]
+     ],
+     "to": 255.25
+    }
+   ],
+   "shares": [
+    {
+     "start": 56.7,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 56.7
+      },
+      {
+       "phase": "offer",
+       "t": 57.85
+      },
+      {
+       "phase": "disappointed",
+       "t": 63.3
+      },
+      {
+       "phase": "toss",
+       "t": 64.5
+      },
+      {
+       "phase": "return",
+       "t": 66.35
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 69.95
+    },
+    {
+     "start": 242.65,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 242.65
+      },
+      {
+       "phase": "offer",
+       "t": 243.8
+      },
+      {
+       "phase": "notice",
+       "t": 245.5
+      },
+      {
+       "phase": "approach",
+       "t": 246.3
+      },
+      {
+       "phase": "handoff",
+       "t": 248.7
+      },
+      {
+       "phase": "eat",
+       "t": 249.85
+      },
+      {
+       "phase": "return",
+       "t": 252.85
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 256.45
+    }
+   ]
+  },
+  "2": {
+   "summary": {
+    "duration": 300,
+    "meteors": 8,
+    "conversations": 8,
+    "dozes": 5,
+    "stars": 3,
+    "readies": 34,
+    "burns": 8,
+    "shares": 2,
+    "handoffs": 2,
+    "missed": 0,
+    "tosses": 0,
+    "fireRelights": 0,
+    "perMinute": {
+     "meteors": 1.6,
+     "conversations": 1.6,
+     "shares": 0.4
+    },
+    "sharePairs": [
+     "camper-0/camper-1",
+     "camper-3/camper-2"
+    ],
+    "shareOutcomes": [
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer>notice>approach>handoff>eat>return"
+    ],
+    "maxTransferContact": 0.537
+   },
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 12.1,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 12.1,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 16.2,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 26,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 28.65,
+     "type": "stars",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 32.35,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 35.8,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 45.6,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 45.6,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 47.3,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 47.3,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 48.15,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 48.6,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 48.85,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 49.35,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 50.1,
+     "type": "share",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 51.2,
+     "type": "offer",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 53.8,
+     "type": "notice",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 54.6,
+     "type": "approach",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 55.55,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 55.55,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 58.35,
+     "type": "handoff",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ],
+     "detail": "contact 0.000px"
+    },
+    {
+     "t": 60.5,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 73.2,
+     "type": "stars",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 74.9,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 75.4,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 76.1,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 81.7,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 83.45,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 84.05,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 84.8,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 97.05,
+     "type": "dozing",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 104.2,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 105.5,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 109.1,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 109.55,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 110.95,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 116.75,
+     "type": "dozing",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 120.05,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 120.5,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 121.2,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 129.3,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 132.45,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 135.85,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 139.4,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 139.4,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 141.4,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 147.65,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 156.05,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 160.75,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 161.25,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 161.75,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 162.4,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 162.6,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 166.9,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 171.2,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 171.2,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 179.85,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 182.85,
+     "type": "share",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 184,
+     "type": "offer",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 185.65,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 186.9,
+     "type": "notice",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 187.75,
+     "type": "approach",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 192.4,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 193.9,
+     "type": "handoff",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 200.35,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 200.8,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 201.5,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 209.9,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 210.55,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 217.9,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 220.4,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 220.9,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 233.1,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 233.55,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 233.75,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 234.25,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 237.1,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 240.85,
+     "type": "stars",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 244.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 247.15,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 247.9,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 262,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 267.65,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 272.65,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 273.75,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 273.75,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 275.8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 276.3,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 277,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 278.2,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 278.2,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 286.9,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 291.05,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 50.1,
+     "phase": "prepare",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 51.2,
+     "phase": "offer",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 53.8,
+     "phase": "notice",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 54.6,
+     "phase": "approach",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 57.15,
+     "phase": "handoff",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 58.35,
+     "phase": "eat",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 61.35,
+     "phase": "return",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 65.1,
+     "phase": null
+    },
+    {
+     "t": 182.85,
+     "phase": "prepare",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 184,
+     "phase": "offer",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 186.9,
+     "phase": "notice",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 187.75,
+     "phase": "approach",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 192.75,
+     "phase": "handoff",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 193.9,
+     "phase": "eat",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-2",
+     "noticed": true
+    },
+    {
+     "t": 196.9,
+     "phase": "return",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 203.15,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 58.35,
+     "from": "camper-0",
+     "to": "camper-1",
+     "phase": "eat",
+     "contact": 0.138,
+     "contactAfter": 0,
+     "contactBefore": 0.138,
+     "reported": 0,
+     "foodVisible": {
+      "camper-0": 0,
+      "camper-1": 1
+     }
+    },
+    {
+     "t": 61.35,
+     "from": "camper-1",
+     "to": null,
+     "phase": "return",
+     "contact": 83.683,
+     "contactAfter": 83.683,
+     "contactBefore": 83.683,
+     "reported": 0,
+     "foodVisible": {
+      "camper-0": 0,
+      "camper-1": 0
+     }
+    },
+    {
+     "t": 193.9,
+     "from": "camper-3",
+     "to": "camper-2",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-2": 1
+     }
+    },
+    {
+     "t": 196.9,
+     "from": "camper-2",
+     "to": null,
+     "phase": "return",
+     "contact": 82.646,
+     "contactAfter": 82.646,
+     "contactBefore": 82.646,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-2": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-1",
+     "from": 54.65,
+     "maxDistance": 46.53,
+     "path": [
+      [
+       55,
+       466,
+       234.5
+      ],
+      [
+       57,
+       424.2,
+       247.9
+      ],
+      [
+       59,
+       424,
+       248.6
+      ],
+      [
+       61,
+       424,
+       248.6
+      ],
+      [
+       63,
+       454.5,
+       218.1
+      ]
+     ],
+     "to": 63.9
+    },
+    {
+     "actor": "camper-2",
+     "from": 187.8,
+     "maxDistance": 228.04,
+     "path": [
+      [
+       188,
+       236.6,
+       342.8
+      ],
+      [
+       190,
+       330.8,
+       406.9
+      ],
+      [
+       192,
+       448.9,
+       357.6
+      ],
+      [
+       194,
+       463,
+       346
+      ],
+      [
+       196,
+       463,
+       346
+      ],
+      [
+       198,
+       434.3,
+       368.9
+      ],
+      [
+       200,
+       307.7,
+       397.8
+      ]
+     ],
+     "to": 201.9
+    }
+   ],
+   "shares": [
+    {
+     "start": 50.1,
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "observer": "camper-2",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 50.1
+      },
+      {
+       "phase": "offer",
+       "t": 51.2
+      },
+      {
+       "phase": "notice",
+       "t": 53.8
+      },
+      {
+       "phase": "approach",
+       "t": 54.6
+      },
+      {
+       "phase": "handoff",
+       "t": 57.15
+      },
+      {
+       "phase": "eat",
+       "t": 58.35
+      },
+      {
+       "phase": "return",
+       "t": 61.35
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 65.1
+    },
+    {
+     "start": 182.85,
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 182.85
+      },
+      {
+       "phase": "offer",
+       "t": 184
+      },
+      {
+       "phase": "notice",
+       "t": 186.9
+      },
+      {
+       "phase": "approach",
+       "t": 187.75
+      },
+      {
+       "phase": "handoff",
+       "t": 192.75
+      },
+      {
+       "phase": "eat",
+       "t": 193.9
+      },
+      {
+       "phase": "return",
+       "t": 196.9
+      }
+     ],
+     "foodJump": 0.543,
+     "end": 203.15
+    }
+   ]
+  },
+  "3": {
+   "summary": {
+    "duration": 300,
+    "meteors": 9,
+    "conversations": 14,
+    "dozes": 2,
+    "stars": 2,
+    "readies": 31,
+    "burns": 11,
+    "shares": 2,
+    "handoffs": 2,
+    "missed": 0,
+    "tosses": 0,
+    "fireRelights": 0,
+    "perMinute": {
+     "meteors": 1.8,
+     "conversations": 2.8,
+     "shares": 0.4
+    },
+    "sharePairs": [
+     "camper-1/camper-0",
+     "camper-3/camper-2"
+    ],
+    "shareOutcomes": [
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer>notice>approach>handoff>eat>return"
+    ],
+    "maxTransferContact": 0.537
+   },
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 13.5,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 14.05,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 14.05,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 16.5,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 26.7,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 26.75,
+     "type": "fire",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 31.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 36.3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 45.85,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 45.85,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 47.2,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 47.5,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 49.65,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 50.1,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 50.2,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 50.85,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 51.35,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 53.05,
+     "type": "notice",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 53.85,
+     "type": "approach",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 56.25,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 56.25,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 57.6,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ],
+     "detail": "contact 0.000px"
+    },
+    {
+     "t": 71.65,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 73.3,
+     "type": "stars",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 76.75,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 77.2,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 77.9,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 81.55,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 82.7,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 83.3,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 88.35,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 95.95,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 102.5,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 107.6,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 111.1,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 111.1,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 111.75,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 113.85,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 114.3,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 115,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 118.15,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 126.25,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 126.25,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 130.1,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 132.5,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 139.8,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 140.75,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 143.75,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 143.75,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 153.8,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 155.1,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 159.85,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 160.3,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 161,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 163.6,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 163.6,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 164.9,
+     "type": "dozing",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 168.65,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 170.75,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 177.15,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 184.1,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 184.1,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 191.65,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 192.45,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 198.2,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 198.2,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 202.7,
+     "type": "share",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 202.7,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 203.8,
+     "type": "offer",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 205.7,
+     "type": "notice",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 206.5,
+     "type": "approach",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 207.65,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 208.15,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 208.8,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 212.65,
+     "type": "handoff",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 216.55,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 218.8,
+     "type": "stars",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 228.2,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 229.3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 238.45,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 238.9,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 239.6,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 242.45,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 242.45,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 242.45,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 253.7,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 259.75,
+     "type": "fire",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 261.4,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 261.85,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 262.55,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 266.25,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 266.75,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 267.35,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 277.8,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 283.75,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 284.25,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 284.95,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 285.7,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 285.7,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 286.45,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 292.25,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 295.8,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 295.8,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 296.65,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    }
+   ],
+   "share": [
+    {
+     "t": 50.2,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 51.35,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 53.05,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 53.85,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 56.4,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 57.6,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 60.6,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 64.35,
+     "phase": null
+    },
+    {
+     "t": 202.7,
+     "phase": "prepare",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 203.8,
+     "phase": "offer",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 205.7,
+     "phase": "notice",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 206.5,
+     "phase": "approach",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 211.5,
+     "phase": "handoff",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 212.65,
+     "phase": "eat",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-2",
+     "noticed": true
+    },
+    {
+     "t": 215.65,
+     "phase": "return",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 221.9,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 57.6,
+     "from": "camper-1",
+     "to": "camper-0",
+     "phase": "eat",
+     "contact": 0.138,
+     "contactAfter": 0,
+     "contactBefore": 0.138,
+     "reported": 0,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-0": 1
+     }
+    },
+    {
+     "t": 60.6,
+     "from": "camper-0",
+     "to": null,
+     "phase": "return",
+     "contact": 83.683,
+     "contactAfter": 83.683,
+     "contactBefore": 83.683,
+     "reported": 0,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-0": 0
+     }
+    },
+    {
+     "t": 212.65,
+     "from": "camper-3",
+     "to": "camper-2",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-2": 1
+     }
+    },
+    {
+     "t": 215.65,
+     "from": "camper-2",
+     "to": null,
+     "phase": "return",
+     "contact": 82.646,
+     "contactAfter": 82.646,
+     "contactBefore": 82.646,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-2": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-0",
+     "from": 53.9,
+     "maxDistance": 46.53,
+     "path": [
+      [
+       54,
+       320.3,
+       247
+      ],
+      [
+       56,
+       362.8,
+       235.2
+      ],
+      [
+       58,
+       366,
+       241.6
+      ],
+      [
+       60,
+       366,
+       241.6
+      ],
+      [
+       62,
+       334.9,
+       216.6
+      ]
+     ],
+     "to": 63.15
+    },
+    {
+     "actor": "camper-2",
+     "from": 206.55,
+     "maxDistance": 228.04,
+     "path": [
+      [
+       207,
+       241.3,
+       346.9
+      ],
+      [
+       209,
+       347.8,
+       411.1
+      ],
+      [
+       211,
+       456.5,
+       351.3
+      ],
+      [
+       213,
+       463,
+       346
+      ],
+      [
+       215,
+       463,
+       346
+      ],
+      [
+       217,
+       421.5,
+       378.9
+      ],
+      [
+       219,
+       292.2,
+       390.2
+      ]
+     ],
+     "to": 220.65
+    }
+   ],
+   "shares": [
+    {
+     "start": 50.2,
+     "giver": "camper-1",
+     "receiver": "camper-0",
+     "observer": "camper-2",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 50.2
+      },
+      {
+       "phase": "offer",
+       "t": 51.35
+      },
+      {
+       "phase": "notice",
+       "t": 53.05
+      },
+      {
+       "phase": "approach",
+       "t": 53.85
+      },
+      {
+       "phase": "handoff",
+       "t": 56.4
+      },
+      {
+       "phase": "eat",
+       "t": 57.6
+      },
+      {
+       "phase": "return",
+       "t": 60.6
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 64.35
+    },
+    {
+     "start": 202.7,
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 202.7
+      },
+      {
+       "phase": "offer",
+       "t": 203.8
+      },
+      {
+       "phase": "notice",
+       "t": 205.7
+      },
+      {
+       "phase": "approach",
+       "t": 206.5
+      },
+      {
+       "phase": "handoff",
+       "t": 211.5
+      },
+      {
+       "phase": "eat",
+       "t": 212.65
+      },
+      {
+       "phase": "return",
+       "t": 215.65
+      }
+     ],
+     "foodJump": 0.543,
+     "end": 221.9
+    }
+   ]
+  },
+  "7": {
+   "summary": {
+    "duration": 300,
+    "meteors": 9,
+    "conversations": 10,
+    "dozes": 3,
+    "stars": 2,
+    "readies": 34,
+    "burns": 10,
+    "shares": 3,
+    "handoffs": 2,
+    "missed": 0,
+    "tosses": 0,
+    "fireRelights": 0,
+    "perMinute": {
+     "meteors": 1.8,
+     "conversations": 2,
+     "shares": 0.6
+    },
+    "sharePairs": [
+     "camper-0/camper-2",
+     "camper-1/camper-3",
+     "camper-0/camper-1"
+    ],
+    "shareOutcomes": [
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer"
+    ],
+    "maxTransferContact": 0.537
+   },
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 5.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 10.45,
+     "type": "fire",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 12,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 17.5,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 22.4,
+     "type": "dozing",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 31.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 31.3,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 33.2,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 42.3,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 42.3,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 44.6,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 51.3,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 55.6,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 56.1,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 56.8,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 60.85,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 60.85,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 62.5,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 65.35,
+     "type": "share",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 66.45,
+     "type": "offer",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 68.1,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 68.35,
+     "type": "notice",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 69.15,
+     "type": "approach",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 69.5,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 72.45,
+     "type": "handoff",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 79.8,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 80.25,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 80.3,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 80.95,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 91.75,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 91.9,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 91.9,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 96.55,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 99.8,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 99.8,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 114.4,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 114.9,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 115.6,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 116.9,
+     "type": "stars",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 118.4,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 124.35,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 124.7,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 125.3,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 142.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 146,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 149.6,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 153,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 153.5,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 154.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 154.65,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 154.65,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 154.9,
+     "type": "dozing",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 157.3,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 157.3,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 164.9,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 171.75,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 171.75,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 174.5,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 180.45,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 180.5,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 181,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 181.65,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 184.5,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 187.5,
+     "type": "stars",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 196.6,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 197.05,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 199.4,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 202.4,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 203.55,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 204.75,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 206.25,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 207.05,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 210,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 210.6,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 214.65,
+     "type": "meteor",
+     "actors": []
+    },
+    {
+     "t": 226.3,
+     "type": "fire",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 229.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 234.45,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 235.5,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 235.55,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 253.35,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 257.15,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 257.8,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 258.3,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 259,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 261.8,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 264,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 264,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 266.65,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 266.65,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 277.65,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 279.55,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 283.35,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 283.85,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 284.55,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 291.15,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 293.05,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 293.8,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 293.8,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 295.05,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 295.05,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 298.3,
+     "type": "share",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 299.45,
+     "type": "offer",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 65.35,
+     "phase": "prepare",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 66.45,
+     "phase": "offer",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 68.35,
+     "phase": "notice",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 69.15,
+     "phase": "approach",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 71.3,
+     "phase": "handoff",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 72.45,
+     "phase": "eat",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": "camper-2",
+     "noticed": true
+    },
+    {
+     "t": 75.45,
+     "phase": "return",
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 78.8,
+     "phase": null
+    },
+    {
+     "t": 202.4,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 203.55,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 206.25,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 207.05,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 209.45,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 210.6,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 213.6,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 217.2,
+     "phase": null
+    },
+    {
+     "t": 298.3,
+     "phase": "prepare",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 299.45,
+     "phase": "offer",
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "owner": "camper-0",
+     "noticed": false
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 72.45,
+     "from": "camper-0",
+     "to": "camper-2",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-0": 0,
+      "camper-2": 1
+     }
+    },
+    {
+     "t": 75.45,
+     "from": "camper-2",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-0": 0,
+      "camper-2": 0
+     }
+    },
+    {
+     "t": 210.6,
+     "from": "camper-1",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 213.6,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-2",
+     "from": 69.2,
+     "maxDistance": 95.55,
+     "path": [
+      [
+       70,
+       177.7,
+       314.3
+      ],
+      [
+       72,
+       216,
+       248.6
+      ],
+      [
+       74,
+       216,
+       248.6
+      ],
+      [
+       76,
+       190.8,
+       267.6
+      ]
+     ],
+     "to": 77.6
+    },
+    {
+     "actor": "camper-3",
+     "from": 207.1,
+     "maxDistance": 104.86,
+     "path": [
+      [
+       208,
+       625.5,
+       308.9
+      ],
+      [
+       210,
+       574,
+       241.6
+      ],
+      [
+       212,
+       574,
+       241.6
+      ],
+      [
+       214,
+       588.2,
+       248.9
+      ]
+     ],
+     "to": 216
+    }
+   ],
+   "shares": [
+    {
+     "start": 65.35,
+     "giver": "camper-0",
+     "receiver": "camper-2",
+     "observer": "camper-1",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 65.35
+      },
+      {
+       "phase": "offer",
+       "t": 66.45
+      },
+      {
+       "phase": "notice",
+       "t": 68.35
+      },
+      {
+       "phase": "approach",
+       "t": 69.15
+      },
+      {
+       "phase": "handoff",
+       "t": 71.3
+      },
+      {
+       "phase": "eat",
+       "t": 72.45
+      },
+      {
+       "phase": "return",
+       "t": 75.45
+      }
+     ],
+     "foodJump": 0,
+     "end": 78.8
+    },
+    {
+     "start": 202.4,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 202.4
+      },
+      {
+       "phase": "offer",
+       "t": 203.55
+      },
+      {
+       "phase": "notice",
+       "t": 206.25
+      },
+      {
+       "phase": "approach",
+       "t": 207.05
+      },
+      {
+       "phase": "handoff",
+       "t": 209.45
+      },
+      {
+       "phase": "eat",
+       "t": 210.6
+      },
+      {
+       "phase": "return",
+       "t": 213.6
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 217.2
+    },
+    {
+     "start": 298.3,
+     "giver": "camper-0",
+     "receiver": "camper-1",
+     "observer": "camper-2",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 298.3
+      },
+      {
+       "phase": "offer",
+       "t": 299.45
+      }
+     ],
+     "foodJump": 0.471
+    }
+   ]
+  },
+  "42": {
+   "summary": {
+    "duration": 300,
+    "meteors": 8,
+    "conversations": 7,
+    "dozes": 6,
+    "stars": 1,
+    "readies": 35,
+    "burns": 7,
+    "shares": 3,
+    "handoffs": 3,
+    "missed": 0,
+    "tosses": 0,
+    "fireRelights": 0,
+    "perMinute": {
+     "meteors": 1.6,
+     "conversations": 1.4,
+     "shares": 0.6
+    },
+    "sharePairs": [
+     "camper-3/camper-2",
+     "camper-1/camper-2",
+     "camper-1/camper-3"
+    ],
+    "shareOutcomes": [
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer>notice>approach>handoff>eat>return"
+    ],
+    "maxTransferContact": 0.537
+   },
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 12.1,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 12.1,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 12.6,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 13.4,
+     "type": "stars",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 19.6,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 19.6,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 26,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 28.2,
+     "type": "dozing",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 36.9,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 39.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 43.8,
+     "type": "fire",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 46,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 49.8,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 52.8,
+     "type": "share",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 53.9,
+     "type": "offer",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 55.9,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 56.35,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 56.55,
+     "type": "notice",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 57.1,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 57.35,
+     "type": "approach",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 63.55,
+     "type": "handoff",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ],
+     "detail": "contact 0.000px"
+    },
+    {
+     "t": 64.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 67.95,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 75.9,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 81.25,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 90,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 90.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 91.25,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 99.9,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 100.4,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 101.05,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 101.1,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 107,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 107,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 110.6,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 115.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 119.55,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 119.55,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 119.95,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 125.45,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 133.4,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 133.65,
+     "type": "fire",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 141.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 142.85,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 143.3,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 144,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 146.85,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 146.85,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 158.3,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 166.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 168.6,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 176.4,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 176.4,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 177.15,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 177.15,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 178.1,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 178.55,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 179.25,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 183.2,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 186.2,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 187.3,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 190.45,
+     "type": "help",
+     "actors": [
+      "camper-0",
+      "camper-2"
+     ],
+     "detail": "calling attention to the offer"
+    },
+    {
+     "t": 191,
+     "type": "notice",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 191.8,
+     "type": "approach",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 192.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 197.25,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 201.7,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 203.4,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 203.9,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 204.55,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 213.35,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 217.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 223.2,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 223.5,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 225.5,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 230.25,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 232.8,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 233.3,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 234,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 241.65,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 243.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 249.3,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 253.8,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 253.8,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 256.25,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 262.95,
+     "type": "fire",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 268.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 270.5,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 271,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 271.7,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 274.5,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 274.85,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 283.2,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 283.2,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 286.2,
+     "type": "share",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 287.3,
+     "type": "offer",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 289.6,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 290.45,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 294.05,
+     "type": "handoff",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ],
+     "detail": "contact 0.000px"
+    },
+    {
+     "t": 294.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 298.85,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 52.8,
+     "phase": "prepare",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 53.9,
+     "phase": "offer",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 56.55,
+     "phase": "notice",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 57.35,
+     "phase": "approach",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 62.35,
+     "phase": "handoff",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 63.55,
+     "phase": "eat",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": "camper-2",
+     "noticed": true
+    },
+    {
+     "t": 66.55,
+     "phase": "return",
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 72.75,
+     "phase": null
+    },
+    {
+     "t": 186.2,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 187.3,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 191,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 191.8,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 196.1,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 197.25,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": "camper-2",
+     "noticed": true
+    },
+    {
+     "t": 200.25,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 205.75,
+     "phase": null
+    },
+    {
+     "t": 286.2,
+     "phase": "prepare",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 287.3,
+     "phase": "offer",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": false
+    },
+    {
+     "t": 289.6,
+     "phase": "notice",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 290.45,
+     "phase": "approach",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 292.85,
+     "phase": "handoff",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 294.05,
+     "phase": "eat",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 297.05,
+     "phase": "return",
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 63.55,
+     "from": "camper-3",
+     "to": "camper-2",
+     "phase": "eat",
+     "contact": 0.138,
+     "contactAfter": 0,
+     "contactBefore": 0.138,
+     "reported": 0,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-2": 1
+     }
+    },
+    {
+     "t": 66.55,
+     "from": "camper-2",
+     "to": null,
+     "phase": "return",
+     "contact": 82.646,
+     "contactAfter": 82.646,
+     "contactBefore": 82.646,
+     "reported": 0,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-2": 0
+     }
+    },
+    {
+     "t": 197.25,
+     "from": "camper-1",
+     "to": "camper-2",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-2": 1
+     }
+    },
+    {
+     "t": 200.25,
+     "from": "camper-2",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-2": 0
+     }
+    },
+    {
+     "t": 294.05,
+     "from": "camper-1",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.138,
+     "contactAfter": 0,
+     "contactBefore": 0.138,
+     "reported": 0,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 297.05,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0,
+     "foodVisible": {
+      "camper-1": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-2",
+     "from": 57.4,
+     "maxDistance": 228.04,
+     "path": [
+      [
+       58,
+       245.4,
+       350.2
+      ],
+      [
+       60,
+       358,
+       409.5
+      ],
+      [
+       62,
+       459.8,
+       348.5
+      ],
+      [
+       64,
+       463,
+       346
+      ],
+      [
+       66,
+       463,
+       346
+      ],
+      [
+       68,
+       415.9,
+       382.7
+      ],
+      [
+       70,
+       286.3,
+       385
+      ]
+     ],
+     "to": 71.55
+    },
+    {
+     "actor": "camper-2",
+     "from": 191.85,
+     "maxDistance": 165.06,
+     "path": [
+      [
+       192,
+       235,
+       339.8
+      ],
+      [
+       194,
+       261.3,
+       231.5
+      ],
+      [
+       196,
+       365.8,
+       241.4
+      ],
+      [
+       198,
+       366,
+       241.6
+      ],
+      [
+       200,
+       366,
+       241.6
+      ],
+      [
+       202,
+       278.9,
+       223.8
+      ],
+      [
+       204,
+       234.9,
+       330.2
+      ]
+     ],
+     "to": 204.55
+    },
+    {
+     "actor": "camper-3",
+     "from": 290.5,
+     "maxDistance": 104.73,
+     "path": [
+      [
+       291,
+       593.9,
+       330.1
+      ],
+      [
+       293,
+       574,
+       241.6
+      ],
+      [
+       295,
+       574,
+       241.6
+      ],
+      [
+       297,
+       574,
+       241.6
+      ],
+      [
+       299,
+       584.1,
+       336.7
+      ]
+     ],
+     "to": 299.45
+    }
+   ],
+   "shares": [
+    {
+     "start": 52.8,
+     "giver": "camper-3",
+     "receiver": "camper-2",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 52.8
+      },
+      {
+       "phase": "offer",
+       "t": 53.9
+      },
+      {
+       "phase": "notice",
+       "t": 56.55
+      },
+      {
+       "phase": "approach",
+       "t": 57.35
+      },
+      {
+       "phase": "handoff",
+       "t": 62.35
+      },
+      {
+       "phase": "eat",
+       "t": 63.55
+      },
+      {
+       "phase": "return",
+       "t": 66.55
+      }
+     ],
+     "foodJump": 0.543,
+     "end": 72.75
+    },
+    {
+     "start": 186.2,
+     "giver": "camper-1",
+     "receiver": "camper-2",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 186.2
+      },
+      {
+       "phase": "offer",
+       "t": 187.3
+      },
+      {
+       "phase": "notice",
+       "t": 191
+      },
+      {
+       "phase": "approach",
+       "t": 191.8
+      },
+      {
+       "phase": "handoff",
+       "t": 196.1
+      },
+      {
+       "phase": "eat",
+       "t": 197.25
+      },
+      {
+       "phase": "return",
+       "t": 200.25
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 205.75
+    },
+    {
+     "start": 286.2,
+     "giver": "camper-1",
+     "receiver": "camper-3",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 286.2
+      },
+      {
+       "phase": "offer",
+       "t": 287.3
+      },
+      {
+       "phase": "notice",
+       "t": 289.6
+      },
+      {
+       "phase": "approach",
+       "t": 290.45
+      },
+      {
+       "phase": "handoff",
+       "t": 292.85
+      },
+      {
+       "phase": "eat",
+       "t": 294.05
+      },
+      {
+       "phase": "return",
+       "t": 297.05
+      }
+     ],
+     "foodJump": 0.471
+    }
+   ]
+  },
+  "20260917": {
+   "summary": {
+    "duration": 300,
+    "meteors": 9,
+    "conversations": 9,
+    "dozes": 5,
+    "stars": 1,
+    "readies": 36,
+    "burns": 7,
+    "shares": 2,
+    "handoffs": 2,
+    "missed": 0,
+    "tosses": 0,
+    "fireRelights": 0,
+    "perMinute": {
+     "meteors": 1.8,
+     "conversations": 1.8,
+     "shares": 0.4
+    },
+    "sharePairs": [
+     "camper-3/camper-1",
+     "camper-0/camper-3"
+    ],
+    "shareOutcomes": [
+     "prepare>offer>notice>approach>handoff>eat>return",
+     "prepare>offer>notice>approach>handoff>eat>return"
+    ],
+    "maxTransferContact": 0.537
+   },
+   "events": [
+    {
+     "t": 2.2,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 3,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 8,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 8.5,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 9.15,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 12.1,
+     "type": "burn",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 12.1,
+     "type": "burn-startle",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 12.3,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 13.4,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 26,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 27.7,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 36.9,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 38.3,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 39.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 49.3,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 49.5,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 49.75,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 50.45,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 53.3,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 56.3,
+     "type": "share",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 57.4,
+     "type": "offer",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 59.35,
+     "type": "notice",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 60.2,
+     "type": "approach",
+     "actors": [
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 61.2,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 63.8,
+     "type": "handoff",
+     "actors": [
+      "camper-3",
+      "camper-1"
+     ],
+     "detail": "contact 0.000px"
+    },
+    {
+     "t": 64.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 82.75,
+     "type": "stars",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 84.25,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 84.7,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 85.4,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 88.25,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 88.75,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 89.05,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 90.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 102.8,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 112.05,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 113.35,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 113.65,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 115.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 125.65,
+     "type": "dozing",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 129.75,
+     "type": "meteor",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 130.25,
+     "type": "point",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 130.9,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 135.85,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 136.6,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 141.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 143.65,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 143.65,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 144.75,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 144.75,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 159.35,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 165.4,
+     "type": "burn",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 165.4,
+     "type": "burn-startle",
+     "actors": [
+      "camper-3"
+     ]
+    },
+    {
+     "t": 166.6,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 167.75,
+     "type": "conversation",
+     "actors": [
+      "camper-1",
+      "camper-2"
+     ]
+    },
+    {
+     "t": 175.4,
+     "type": "meteor",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 175.45,
+     "type": "burn",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 175.45,
+     "type": "burn-startle",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 175.9,
+     "type": "point",
+     "actors": [
+      "camper-2"
+     ]
+    },
+    {
+     "t": 176.55,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-1",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 177.35,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 177.35,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 190.7,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 191.95,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 192.1,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 195.1,
+     "type": "share",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ],
+     "detail": "preparing an offer"
+    },
+    {
+     "t": 196.25,
+     "type": "offer",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 198.35,
+     "type": "notice",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 199.15,
+     "type": "approach",
+     "actors": [
+      "camper-3",
+      "camper-0"
+     ]
+    },
+    {
+     "t": 201.25,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 202.7,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 203.15,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 203.85,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 204.75,
+     "type": "handoff",
+     "actors": [
+      "camper-0",
+      "camper-3"
+     ],
+     "detail": "contact 0.138px"
+    },
+    {
+     "t": 206.7,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 225.55,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 229.6,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 230.65,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 232.35,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 234.05,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 234.55,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 235.25,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 237.8,
+     "type": "burn",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "demo"
+    },
+    {
+     "t": 237.8,
+     "type": "burn-startle",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 249.85,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 254.45,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 255.75,
+     "type": "dozing",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 256.7,
+     "type": "meteor",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 257.2,
+     "type": "point",
+     "actors": [
+      "camper-0"
+     ]
+    },
+    {
+     "t": 257.85,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-1",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 260.7,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 264.2,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 265.75,
+     "type": "conversation",
+     "actors": [
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 277.3,
+     "type": "conversation",
+     "actors": [
+      "camper-0",
+      "camper-1"
+     ]
+    },
+    {
+     "t": 277.75,
+     "type": "ready",
+     "actors": [
+      "camper-2"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 278.25,
+     "type": "ready",
+     "actors": [
+      "camper-3"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 285.7,
+     "type": "meteor",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 286.2,
+     "type": "point",
+     "actors": [
+      "camper-1"
+     ]
+    },
+    {
+     "t": 286.85,
+     "type": "follow-gaze",
+     "actors": [
+      "camper-0",
+      "camper-2",
+      "camper-3"
+     ]
+    },
+    {
+     "t": 292.25,
+     "type": "ready",
+     "actors": [
+      "camper-0"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 292.25,
+     "type": "ready",
+     "actors": [
+      "camper-1"
+     ],
+     "detail": "fire"
+    },
+    {
+     "t": 293,
+     "type": "conversation",
+     "actors": [
+      "camper-3",
+      "camper-2"
+     ]
+    }
+   ],
+   "share": [
+    {
+     "t": 56.3,
+     "phase": "prepare",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 57.4,
+     "phase": "offer",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": "camper-3",
+     "noticed": false
+    },
+    {
+     "t": 59.35,
+     "phase": "notice",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 60.2,
+     "phase": "approach",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 62.6,
+     "phase": "handoff",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 63.8,
+     "phase": "eat",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": "camper-1",
+     "noticed": true
+    },
+    {
+     "t": 66.8,
+     "phase": "return",
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 70.4,
+     "phase": null
+    },
+    {
+     "t": 195.1,
+     "phase": "prepare",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 196.25,
+     "phase": "offer",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": "camper-0",
+     "noticed": false
+    },
+    {
+     "t": 198.35,
+     "phase": "notice",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 199.15,
+     "phase": "approach",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 203.6,
+     "phase": "handoff",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": "camper-0",
+     "noticed": true
+    },
+    {
+     "t": 204.75,
+     "phase": "eat",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": "camper-3",
+     "noticed": true
+    },
+    {
+     "t": 207.75,
+     "phase": "return",
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "owner": null,
+     "noticed": true
+    },
+    {
+     "t": 213.4,
+     "phase": null
+    }
+   ],
+   "fire": [
+    {
+     "t": 0,
+     "lit": true,
+     "phase": "lit",
+     "actor": null,
+     "state": "warm"
+    }
+   ],
+   "ownership": [
+    {
+     "t": 63.8,
+     "from": "camper-3",
+     "to": "camper-1",
+     "phase": "eat",
+     "contact": 0.138,
+     "contactAfter": 0,
+     "contactBefore": 0.138,
+     "reported": 0,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-1": 1
+     }
+    },
+    {
+     "t": 66.8,
+     "from": "camper-1",
+     "to": null,
+     "phase": "return",
+     "contact": 81.271,
+     "contactAfter": 81.271,
+     "contactBefore": 81.271,
+     "reported": 0,
+     "foodVisible": {
+      "camper-3": 0,
+      "camper-1": 0
+     }
+    },
+    {
+     "t": 204.75,
+     "from": "camper-0",
+     "to": "camper-3",
+     "phase": "eat",
+     "contact": 0.537,
+     "contactAfter": 0,
+     "contactBefore": 0.537,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-0": 0,
+      "camper-3": 1
+     }
+    },
+    {
+     "t": 207.75,
+     "from": "camper-3",
+     "to": null,
+     "phase": "return",
+     "contact": 84.844,
+     "contactAfter": 84.844,
+     "contactBefore": 84.844,
+     "reported": 0.138,
+     "foodVisible": {
+      "camper-0": 0,
+      "camper-3": 0
+     }
+    }
+   ],
+   "displacements": [
+    {
+     "actor": "camper-1",
+     "from": 60.25,
+     "maxDistance": 104.63,
+     "path": [
+      [
+       61,
+       514.3,
+       268.1
+      ],
+      [
+       63,
+       463,
+       346
+      ],
+      [
+       65,
+       463,
+       346
+      ],
+      [
+       67,
+       467.1,
+       343.5
+      ],
+      [
+       69,
+       472.9,
+       242.9
+      ]
+     ],
+     "to": 69.2
+    },
+    {
+     "actor": "camper-3",
+     "from": 199.2,
+     "maxDistance": 173.04,
+     "path": [
+      [
+       200,
+       565,
+       316.3
+      ],
+      [
+       202,
+       496.6,
+       227.5
+      ],
+      [
+       204,
+       424,
+       248.6
+      ],
+      [
+       206,
+       424,
+       248.6
+      ],
+      [
+       208,
+       426.5,
+       247.1
+      ],
+      [
+       210,
+       536.7,
+       235.3
+      ],
+      [
+       212,
+       566.9,
+       344.2
+      ]
+     ],
+     "to": 212.2
+    }
+   ],
+   "shares": [
+    {
+     "start": 56.3,
+     "giver": "camper-3",
+     "receiver": "camper-1",
+     "observer": "camper-0",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 56.3
+      },
+      {
+       "phase": "offer",
+       "t": 57.4
+      },
+      {
+       "phase": "notice",
+       "t": 59.35
+      },
+      {
+       "phase": "approach",
+       "t": 60.2
+      },
+      {
+       "phase": "handoff",
+       "t": 62.6
+      },
+      {
+       "phase": "eat",
+       "t": 63.8
+      },
+      {
+       "phase": "return",
+       "t": 66.8
+      }
+     ],
+     "foodJump": 0.543,
+     "end": 70.4
+    },
+    {
+     "start": 195.1,
+     "giver": "camper-0",
+     "receiver": "camper-3",
+     "observer": "camper-1",
+     "phases": [
+      {
+       "phase": "prepare",
+       "t": 195.1
+      },
+      {
+       "phase": "offer",
+       "t": 196.25
+      },
+      {
+       "phase": "notice",
+       "t": 198.35
+      },
+      {
+       "phase": "approach",
+       "t": 199.15
+      },
+      {
+       "phase": "handoff",
+       "t": 203.6
+      },
+      {
+       "phase": "eat",
+       "t": 204.75
+      },
+      {
+       "phase": "return",
+       "t": 207.75
+      }
+     ],
+     "foodJump": 0.471,
+     "end": 213.4
+    }
+   ]
+  }
+ }
+}

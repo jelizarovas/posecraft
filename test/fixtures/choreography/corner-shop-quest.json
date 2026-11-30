@@ -1,0 +1,236 @@
+{
+ "capturedFrom": "examples/game-demo.js host quest at refresh/demo-pages 9c60068 (worker controller, Edge)",
+ "note": "Reference ordering for the repair quest; times are scene seconds after the sign click and include host acknowledgement latency.",
+ "trace": [
+  {
+   "type": "start",
+   "t": 0,
+   "quest": "The shop sign needs a little help.",
+   "continueVisible": false,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "dom",
+   "t": 0.05,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": false,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "actor.command.completed:shopkeeper:look",
+   "t": 0.4,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": false,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "walk",
+     "rootX": 19.4,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "actor.command.completed:shopkeeper:move",
+   "t": 4.05,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": false,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "walk",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "actor.command.completed:shopkeeper:action",
+   "t": 7.05,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": false,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "actor.command.completed:shopkeeper:action",
+   "t": 8.45,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": false,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "dialogue-shown",
+   "t": 8.725,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": true,
+   "light": false,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "actor.command.completed:friend:action",
+   "t": 9.392,
+   "quest": "Sign repaired. Let’s show Ona.",
+   "continueVisible": false,
+   "light": true,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "dom",
+   "t": 9.392,
+   "quest": "The shop is open.",
+   "continueVisible": false,
+   "light": true,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "type": "quest-open",
+   "t": 9.392,
+   "quest": "The shop is open.",
+   "continueVisible": false,
+   "light": true,
+   "actors": {
+    "shopkeeper": {
+     "state": "idle",
+     "rootX": 222.2,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    },
+    "friend": {
+     "state": "idle",
+     "rootX": 0,
+     "rootY": 0,
+     "action": "idle",
+     "emotion": "happy"
+    }
+   }
+  }
+ ]
+}
