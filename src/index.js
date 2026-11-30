@@ -29,13 +29,29 @@ export function sampleClip(clip, elapsed, interpolation) {
   return repairRotationCharts(clip.tracks,time,pose,interpolate,interpolation);
 }
 
+/** A joint's offset driven by other pose channels. Each driver maps one
+ * channel through piecewise-linear [value, x, y] stops (held beyond the ends);
+ * offsets add in the parent's space. A wrist can then follow the same morph
+ * channels that reshape its sleeve, so rotations pivot at the drawn wrist. */
+export function drivenOffset(joint, pose) {
+  let x = 0, y = 0;
+  for (const {channel, stops} of joint.drivers || []) {
+    const value = pose[channel] || 0;
+    let i = 1;
+    while (i < stops.length - 1 && value > stops[i][0]) i++;
+    const a = stops[i - 1], b = stops[i], t = clamp((value - a[0]) / (b[0] - a[0]), 0, 1);
+    x += a[1] + (b[1] - a[1]) * t; y += a[2] + (b[2] - a[2]) * t;
+  }
+  return [x, y];
+}
+
 export function forwardKinematics(joints, pose) {
   const world = {};
   for (const joint of joints) {
     const parent = joint.parent ? world[joint.parent] : { x: 0, y: 0, rotation: 0 };
-    const angle = radians(parent.rotation);
-    const x = joint.x + (pose[`${joint.id}.x`] || 0);
-    const y = joint.y + (pose[`${joint.id}.y`] || 0);
+    const angle = radians(parent.rotation), driven = joint.drivers ? drivenOffset(joint, pose) : [0, 0];
+    const x = joint.x + (pose[`${joint.id}.x`] || 0) + driven[0];
+    const y = joint.y + (pose[`${joint.id}.y`] || 0) + driven[1];
     const rotation = parent.rotation + (pose[`${joint.id}.rotation`] ?? joint.rotation);
     world[joint.id] = {
       x: parent.x + x * Math.cos(angle) - y * Math.sin(angle),

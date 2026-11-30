@@ -7,6 +7,7 @@ export function interpolate(track:readonly (readonly [number,number,string?])[],
 export function sampleClip(clip:Clip,elapsed:number,interpolation?:string):Record<string,number>;
 export function constrainPose(joints:Joint[],pose:Record<string,number>):Record<string,number>;
 export function forwardKinematics(joints:Joint[],pose:Record<string,number>):Record<string,{x:number;y:number;rotation:number;endX:number;endY:number}>;
+export function drivenOffset(joint:Pick<Joint,'drivers'>,pose:Record<string,number>):[number,number];
 export interface Chain {id:string;upper:string;lower:string;bend:1|-1;target?:(context:{pose:Record<string,number>;inputs:Record<string,string|number|boolean>;time:number})=>{x:number;y:number;weight?:number}}
 export function solveTwoBoneIK(joints:Joint[],source:Record<string,number>,chain:Chain,target:{x:number;y:number},weight?:number):Record<string,number>;
 export interface RuntimeFrame {pose:Record<string,number>;world:ReturnType<typeof forwardKinematics>;targets:Record<string,{x:number;y:number;weight:number;error:number}>;time:number;layers:{name:string;state:string;time:number;weight:number;mixing:boolean}[]}

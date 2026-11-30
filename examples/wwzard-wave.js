@@ -85,7 +85,8 @@ export function addWwzardWave(scene) {
       'leftHand.rotation': keys([[0, 0], [.6, -3], [.88, 9], [1.11, -8],
         [1.34, 8], [1.56, -4], [2.2, 0]]),
       'rightHand.y': keys([[0, 0], [.65, -2], [1.5, -2], [2.2, 0]]),
-      'rightArm.bend': keys([[0, 0], [.65, .2], [1.5, .2], [2.2, 0]]),
+      // The far cuff lifts 10 units per 0.25 bend, matching the hand's 2-unit lift.
+      'rightArm.bend': keys([[0, 0], [.65, .05], [1.5, .05], [2.2, 0]]),
       'leftGrip.opacity': keys([[0, 0], [2.2, 0]]),
       ...Object.fromEntries(pack.joints.filter(joint => /^magic-\d+$/.test(joint.id))
         .map(joint => [joint.id + '.opacity', [[0, 0], [2.2, 0]]])),

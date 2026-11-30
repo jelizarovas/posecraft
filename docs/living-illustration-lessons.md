@@ -44,6 +44,7 @@ Page movement drives a saved overlay from normalized host progress. It affects r
 | Pointer gusts | src/pointer-interactions.js, src/pointer-browser.js | test/pointer-proximity.test.js, test/pointer-proximity-studio.mjs |
 | Host motion | src/host-transition.js, Studio Page motion panel | test/host-transition.test.js, test/studio-page-motion-browser.mjs |
 | Material lighting | src/material-lighting.js, Studio lighting tools | test/material-lighting.test.js, test/wwwzard-night.test.js |
+| Driven wrists and hand shapes | Joint `drivers` (src/index.js, src/spatial.js, validated in src/schema.js); seated cast hand-shape layers | test/joint-drivers.test.js, test/wwzard-cast.test.js (rendered-geometry attachment and clamp checks) |
 | Open-hand wave and book contact | Saved Wwwzard parts, morphs and clips | test/wwzard-wave.test.js, test/portfolio-wave-browser.mjs, test/wwwzard-stories-browser.mjs |
 | Authoring and delivery | Studio documents, runtime package, scene exports | test/portfolio-scenes-studio.mjs, packages/runtime/test/consumer.mjs |
 
@@ -62,3 +63,8 @@ A day-approved open hand still read as dark spikes at night. The lighting evalua
 The near arm also collapsed into a thin strip when the retraction warp compressed its width along X. Its saved retraction target now has a deliberately drawn hanging sleeve and matching shadow while preserving the wrist and depth contracts. The day/night review checks resting and both emotional tucked poses, plus geometric sleeve width. Judge both themes and the entire retract/return, not only the wave peak.
 
 Focus is a spatial target even without a mouse. Derive gaze from the focused element rectangle and a character anchor, not key names, fixed field indices or cursor position. Separate target direction from the authored attention envelope with a saved motion-layer weight. Remeasure after layout changes, stop work on blur/disposal, and keep the field text in the host form.
+
+## Follow-up: quiet emotions and driven wrists
+
+A hand keyed with x/y tracks beside a sleeve keyed with contour frames detaches whenever a state blend crosses a frame boundary, and its rotation pivots wherever the joint was left. Joint drivers now offset a joint from the same channels and stops as the sleeve contour, so hand and sleeve interpolate identically and rotation turns the hand about its drawn wrist. Hand shape (open, flat, fist, guard, pinch) is a separate morph channel from wrist placement. Expression offsets apply instantly when the emotion changes; keep them inside every action's joint headroom and put the emotion's full posture in its own blended loop.
+

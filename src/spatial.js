@@ -1,6 +1,6 @@
 import {evaluateSkinnedMesh} from './skinned-mesh.js';
 import {hairShellPath} from './hair-shell.js';
-import {clamp} from './index.js';
+import {clamp,drivenOffset} from './index.js';
 import {partDepthSplit} from './scene-depth.js';
 export const spatialChannels={opacity:{min:0,max:1},yaw:{min:-180,max:180},pitch:{min:-90,max:90},z:{min:-500,max:500},bend:{min:0,max:1}};
 export function poseDefaults(pack){return Object.fromEntries(pack.joints.flatMap(j=>[[j.id+'.rotation',j.rotation],[j.id+'.x',0],[j.id+'.y',0],...(pack.spatial?Object.keys(spatialChannels).map(k=>[j.id+'.'+k,k==='opacity'?1:0]):[])]));}
@@ -20,7 +20,7 @@ export function setWorldOrientation(pose,jointId,ancestors,target){
 export function spatialKinematics(pack,pose){
  const world={};
  for(const j of pack.joints){const p=world[j.parent]||{x:0,y:0,z:0,m:I},r=(pose[j.id+'.rotation']??j.rotation)*rad,y=(pose[j.id+'.yaw']||0)*rad,t=(pose[j.id+'.pitch']||0)*rad,c=Math.cos,s=Math.sin;
-  const m=mul(mul(mul(p.m,[c(r),-s(r),0,s(r),c(r),0,0,0,1]),[c(y),0,s(y),0,1,0,-s(y),0,c(y)]),[1,0,0,0,c(t),-s(t),0,s(t),c(t)]),offset=apply(p.m,j.x+(pose[j.id+'.x']||0),j.y+(pose[j.id+'.y']||0),0);
+  const m=mul(mul(mul(p.m,[c(r),-s(r),0,s(r),c(r),0,0,0,1]),[c(y),0,s(y),0,1,0,-s(y),0,c(y)]),[1,0,0,0,c(t),-s(t),0,s(t),c(t)]),driven=j.drivers?drivenOffset(j,pose):[0,0],offset=apply(p.m,j.x+(pose[j.id+'.x']||0)+driven[0],j.y+(pose[j.id+'.y']||0)+driven[1],0);
   world[j.id]={x:p.x+offset.x,y:p.y+offset.y,z:p.z+offset.z,layerDepth:(p.layerDepth||0)+(pose[j.id+'.z']||0),m};
  }
  return world;

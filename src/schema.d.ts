@@ -16,7 +16,9 @@ import type {BehaviorGraph} from './behaviors.js';
 import type {PoseBinding} from './pose-bindings.js';
 export type {PoseBinding} from './pose-bindings.js';
 export interface SceneLighting {emitter?:string;shadowLength?:number;celThickness?:number;celIntensity?:number;type?:'directional'|'point';receiver?:'corner'|'floor';pointX?:number;pointY?:number;pointHeight?:number;range?:number;motion?:'none'|'orbit'|'flicker';motionRadius?:number;motionSpeed?:number;flicker?:number;showSource?:boolean;shading?:'gradient'|'cel';enabled?:boolean;angle?:number;elevation?:number;intensity?:number;ambient?:number;color?:string;shadowColor?:string;softness?:number;floorY?:number;wallY?:number;floorShadow?:number;wallShadow?:number;reflection?:number;gloss?:number}
-export interface Joint { id:string; parent:string|null; x:number; y:number; length:number; rotation:number; min:number; max:number }
+/** Offsets added to the joint in its parent space, read from another channel through increasing [value, x, y] stops. */
+export interface JointDriver { channel:string; stops:Array<[number, number, number]> }
+export interface Joint { id:string; parent:string|null; x:number; y:number; length:number; rotation:number; min:number; max:number; drivers?:JointDriver[] }
 export interface Camera {x:number;y:number;zoom:number;rotation:number;width:number;height:number}
 export type Keyframe = [number, number, ('linear'|'smooth'|'step')?];
 export interface ClipMarker { time:number; name:string }
