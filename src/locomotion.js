@@ -70,10 +70,11 @@ export class LocomotionRuntime {
  /** Ease the posture weight in while the actor walks or stands away from home and out once it is back;
   * steer the facing toward the walking heading at `turn` degrees per second, and back home to the authored
   * yaw before the posture eases out, so the actor never spins faster than its turn rate. Steering runs in
-  * band-compressed facing degrees (profile-band.js), so a turn through profile sweeps the band in a few eased frames, and turns
-  * of more than 160 degrees go round through the camera-facing side. Walks shorter than SHORT do not turn. */
+  * band-compressed facing degrees (profile-band.js), so a turn through profile sweeps the band in a few eased frames. A turn whose
+  * short arc exceeds 160 degrees takes the unwrapped arc, which never crosses the back (±180) and only gets longer
+  * on that side as the turn proceeds, so the choice is stable from tick to tick. Walks shorter than SHORT do not turn. */
  ease(actor,dt,reduced){const e=this.entries.get(actor);if(!e.posture&&!e.turn)return;const state=this.state.away||={},w=this.state.walks[actor],o=this.state.offsets[actor],away=!!w||!!o&&Math.hypot(o.x,o.y)>1e-6;let s=state[actor];if(!s&&!away)return;s??=state[actor]={weight:0,yaw:null,rest:null};
-  const band=this.bands.get(actor),step=reduced?360:(e.turn??0)*dt/(band?.k??1),steer=goal=>{const y=wrapAngle(s.yaw);let d=wrapAngle(goal-y);if(Math.abs(d)>160&&y&&Math.sign(d)===Math.sign(y))d-=Math.sign(d)*360;s.yaw=wrapAngle(y+clamp(d,-step,step));};
+  const band=this.bands.get(actor),step=reduced?360:(e.turn??0)*dt/(band?.k??1),steer=goal=>{const y=wrapAngle(s.yaw),g=wrapAngle(goal);let d=wrapAngle(g-y);if(Math.abs(d)>160)d=g-y;s.yaw=wrapAngle(y+clamp(d,-step,step));};
   // Standing away from home, the actor finishes turning toward its last walking heading.
   if(e.turn&&w?.heading!==undefined&&w.length>=SHORT)s.goal=band.face(facingFor(w.heading,band.show(s.yaw??band.face(w.heading))));if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
   const turning=!away&&e.turn&&s.yaw!==null&&s.rest!==null&&Math.abs(wrapAngle(s.rest-s.yaw))>.5;if(turning)steer(s.rest);

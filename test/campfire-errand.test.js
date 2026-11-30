@@ -180,6 +180,14 @@ test('short moves and headings near the profile band do not flip facing; walking
   try{const away=walk(c,id,{type:'point',x:g.x-40,y:g.y-40},1.2);assert.ok(Math.abs(away.at(-1))>90,'walking away shows the back');
    const side=walk(c,id,{type:'point',x:g.x-70,y:g.y-40},1);for(const y of side)assert.ok(Math.abs(y)>90,`a level step keeps the back (${y.toFixed(1)})`);
    const toward=walk(c,id,{type:'point',x:g.x-100,y:g.y-30},1);assert.ok(Math.abs(toward.at(-1))<90,`a step toward the camera shows the front (${toward.at(-1).toFixed(1)})`);}finally{c.dispose();}}
+ // A turn of more than 160 degrees commits to the camera-facing side: it never reverses and arrives where reduced motion snaps.
+ {const finalYaw=reduced=>{const d=straight(),c=new SceneController(d,{reducedMotion:reduced}),id='camper-0',g=ground(d,id),r=-170*Math.PI/180;
+   try{const seen=walk(c,id,{type:'point',x:g.x+Math.sin(r)*60,y:g.y+Math.cos(r)*60},5);
+    if(!reduced){let reversals=0,dir=0;for(let i=1;i<seen.length;i++){const step=wrapAngle(seen[i]-seen[i-1]);if(Math.abs(step)<1e-6)continue;const sign=Math.sign(step);if(dir&&sign!==dir)reversals++;dir=sign;}
+     assert.ok(reversals<=1,`a large turn does not oscillate (${reversals} reversals)`);
+     const tail=seen.slice(-30);assert.ok(Math.max(...tail)-Math.min(...tail)<1e-6,'the walker settles on its facing');}
+    return seen.at(-1);}finally{c.dispose();}};
+  const eased=finalYaw(false),snapped=finalYaw(true);assert.ok(Math.abs(wrapAngle(eased-snapped))<1e-6,`eased ${eased.toFixed(2)} and reduced ${snapped.toFixed(2)} agree`);}
  // Reduced motion snaps straight to the three-quarter facing, never edge-on and identical on repeat.
  const snap=()=>{const d=createCampfire(),c=new SceneController(d,{reducedMotion:true}),id='camper-0',g=ground(d,id);try{c.kernel.action({type:'moveTo',actor:id,target:{type:'point',x:g.x+30,y:g.y+1}});c.tick();return yawOf(c,id);}finally{c.dispose();}};
  const y=snap();assert.ok(Math.abs(Math.abs(y)-90)>=22-1e-6,`reduced motion facing ${y}`);assert.equal(snap(),y);
