@@ -1,3 +1,4 @@
+import {supportsIllustration} from '@posecraft/runtime';
 import {applyMotionLayers,ActorBehaviorRuntime} from '@posecraft/runtime/features';
 import {SceneObjects} from '../src/scene-objects.js';
 import {PropGameRuntime} from '../src/prop-games.js';
@@ -22,6 +23,10 @@ export const basePreviewFeatures=Object.freeze({
 });
 
 export const previewFeatures=basePreviewFeatures;
+
+const previewSupportProbe=Object.freeze({...basePreviewFeatures,kernelFactory:true,gazeFactory:true,locomotionFactory:true});
+/** Whether `@posecraft/runtime` can play this scene once any required lazy providers are loaded. */
+export const canUseIllustrationPreview=scene=>supportsIllustration(scene,previewSupportProbe);
 
 export const needsKernelPreview=scene=>!!scene&&(kernelNeeded(scene)||!!scene.gaze?.length||!!scene.locomotion?.length);
 export const needsLocomotionPreview=scene=>!!scene&&(!!scene.locomotion?.length||!!scene.requiredFeatures?.includes?.('graph-locomotion'));

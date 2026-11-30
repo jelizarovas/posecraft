@@ -467,11 +467,13 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
    if(cur)actions($('handler-actions'),cur.actions,fn=>graph(g=>fn(g.handlers[handlerIndex].actions)));
    click('behavior-test',()=>{
     try{
+     const c=getController();
+     if(!c)return notify('Scene runtime is still preparing…');
      const payload={};
      if($('behavior-test-actor').value)payload.actor=$('behavior-test-actor').value;
      const tid=($('behavior-test-id')?.value||'').trim();
      if(tid)payload.id=tid;
-     getController().dispatch($('behavior-test-event').value,payload);
+     c.dispatch($('behavior-test-event').value,payload);
      play();
     }catch(e){notify(e.message);}
    });

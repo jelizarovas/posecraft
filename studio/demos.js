@@ -19,7 +19,7 @@ import {demoCatalog,demoGroups,createDemo,findDemo} from '../examples/showcase.j
 import {EpisodeController,episodeDuration} from '../src/episode.js';
 import {SceneController} from '../src/scene.js';
 import {createIllustrationController,supportsIllustration} from '@posecraft/runtime';
-import {currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
+import {canUseIllustrationPreview,currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
 import {WorkerSceneController} from '../src/worker.js';
 import {renderSVG} from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
@@ -96,11 +96,14 @@ function select(id,seed,mode){
  }else{
   const mountScene=features=>{
    if(mine!==token)return;
-   onRuntime=supportsIllustration(documentData,features);drawControls();controller=onRuntime?redrawAfterCommands(createIllustrationController(documentData,features),mine):new WorkerSceneController(documentData,{onError:e=>fail(e.message)});controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):'Live · '+documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).length+' characters';}).catch(()=>{});transport();
+   onRuntime=!!features&&supportsIllustration(documentData,features);drawControls();controller=onRuntime?redrawAfterCommands(createIllustrationController(documentData,features),mine):new WorkerSceneController(documentData,{onError:e=>fail(e.message)});controller.onFrame=f=>{if(mine===token)show(f);};controller.subscribe(e=>{if(mine===token)sound.handle(e);});show(controller.frame());pointers=mountScenePointers($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();}});bottleControls=mountBottleControls($('demo-art'),documentData,controller,{onInteract:()=>{if(!playing)resume();},onStatus:message=>{$('demo-status').textContent=message;if($('bottle-phone'))$('bottle-phone').textContent=bottleControls?.motionEnabled?'Motion off':'Enable phone';}});if(!playing)controller.pause();Promise.resolve(controller.ready).then(()=>{if(mine===token)$('demo-status').textContent=selected.id==='ship-in-a-bottle'?'Live · editable ship and scenery':selected.id==='loveseat-stairs'?'Live · 2 carriers · shared furniture':selected.id==='gym-routine'?(documentData.presentation==='live'?'Live · Atlas · stats drive each attempt':'Animation review · fixed outcome'):'Live · '+documentData.actors.filter(a=>!a.unlit&&(!a.layer||a.layer==='characters')).length+' characters';}).catch(()=>{});transport();
   };
-  const readyFeatures=currentPreviewFeatures(documentData);
-  if(readyFeatures)mountScene(readyFeatures);
-  else loadPreviewFeatures(documentData).then(mountScene).catch(error=>{if(mine===token)fail(error.message);});
+  if(!canUseIllustrationPreview(documentData))mountScene(null);
+  else{
+   const readyFeatures=currentPreviewFeatures(documentData);
+   if(readyFeatures)mountScene(readyFeatures);
+   else loadPreviewFeatures(documentData).then(mountScene).catch(error=>{if(mine===token)fail(error.message);});
+  }
  }
  transport();
 }

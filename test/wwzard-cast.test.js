@@ -196,8 +196,11 @@ test('the near hand stays on its sleeve and lit forearm through raise, hold, low
   }
   assert.ok(worst.sleeve[0] <= 4, `sleeve wrist gap ${worst.sleeve[0].toFixed(2)} at ${worst.sleeve[1]}`);
   assert.ok(worst.lit[0] <= 4, `lit forearm gap ${worst.lit[0].toFixed(2)} at ${worst.lit[1]}`);
-  // Blends into rotated (angry) and retracting (scared) targets include leftHand.rotation
-  // around the resting wrist pivot and nearRetract.bend while the lit forearm fades out.
+  // Blends into rotated (angry) and retracting (scared) targets: these looser bounds
+  // capture known pre-existing visual blend defects tracked for an art fix, NOT
+  // acceptable wrist attachment. During excited->angry, leftHand.rotation pivots around
+  // the resting keyboard wrist while the raised hand lowers; during excited->scared,
+  // left-forearm-lit lacks a nearRetract.bend morph layer while fading out.
   const angry = {sleeve: [0, ''], lit: [0, '']};
   sampleBlend(angry, ['emotion', 'excited', 1.4], 'emotion', 'angry');
   assert.ok(angry.sleeve[0] <= 18, `excited->angry sleeve gap ${angry.sleeve[0].toFixed(2)} at ${angry.sleeve[1]}`);
