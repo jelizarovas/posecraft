@@ -51,7 +51,7 @@ Art: review full movements at embed size and quarter speed with contact sheets. 
 
 ## Progress and deferred review follow-ups
 
-Merged: C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) merged after three reviews; the orchestrator fixed the last review's findings (contact `from` in saves, control bytes in game-state.js, frozen-clock sensors, restore start latch, cooldown validation) and changed overlapping reservations to fail with `role-held`.
+Merged: sprite-puppet entry with packed budgeted atlases (71c9736), C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) merged after three reviews; the orchestrator fixed the last review's findings (contact `from` in saves, control bytes in game-state.js, frozen-clock sensors, restore start latch, cooldown validation) and changed overlapping reservations to fail with `role-held`.
 
 Follow-ups for the final wave:
 - Package consumer isolation check should also walk `dynamicImports`; add per-entry incremental gzip limits (C1 review).
@@ -59,4 +59,5 @@ Follow-ups for the final wave:
 - Behavioral tests: remaining direct reads outside adapters (`campfire-browser.mjs` reads `doc.ensemble.*` in downloads, `game-demo-browser.mjs` reads `controller.frame()`, schema rejection test mutates `createCampfire().ensemble`) — move into adapters during the campfire/shop migrations.
 - Kernel: remove the now-unused `meta` on queue items (src/graph-extensions.js); test `neq` against an actor without a graph, that `unbound-role` failures name the actor, and that SVG website exports omit canvas.js.
 - Studio/gallery: the package kernel/locomotion/state entries now load lazily, but src/scene.js (SceneController) and src/schema.js still pull 9 kernel modules (~23.8 KiB gz) into the eager Studio/gallery graph; decouple after the campfire rework. Physics scenes (WorkerSceneController) lack live gaze/walk previews; kernel guides draw only in SVG mode.
-- Art decision pending with the user: quiet Wwwzard emotions (sad/sleepy/relieved/scared/hurt) read mainly through hat and timing.
+- Art decision (user, 2026-11-30): re-author the quiet Wwwzard emotions (sad/sleepy/relieved/scared/hurt) so posture and hands carry them; worker "Re-author quiet Wwwzard emotions" (port 5408), contact sheets go to the user.
+- Sprite puppets: tight cropping of a fresh uniform grid is an offline Python bake (`tools/pack-sprite-atlas.py`); Studio only downscales on website export. Move packing into Studio if new puppets are authored there. Website puppet JSON is 1.42 MiB raw / 1.0 MiB gzip (the WebP payload is 982 KiB).
