@@ -37,5 +37,7 @@ export function createLibrary(id:string,packs:SceneLibrary['packs'],extra?:Recor
 export function isSceneOverlay(value:unknown):value is SceneOverlay;
 /** Resolve an overlay into a complete scene document, to pass to assertDocument, mountIllustration,
  * createIllustrationController, exportScenePoster or Studio. Pure and synchronous. Throws when a
- * declared library is missing, its hash differs, or the overlay is malformed. */
+ * declared library is missing, its hash differs, or the overlay is malformed: reserved `$` keys outside their
+ * positions (arrays included), `__proto__`/`constructor`/`prototype` keys, nesting deeper than 256 levels or
+ * non-object library items. Errors start with `Scene overlay <path>:`. */
 export function resolveScene(overlay:SceneOverlay,libraries?:SceneLibrary[]|Record<string,SceneLibrary>):SceneDocument;

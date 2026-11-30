@@ -35,31 +35,42 @@ export function createLibrary(id,packs,extra={}){
 }
 
 const isInherit=value=>plain(value)&&value.$inherit===true&&Object.keys(value).length===1;
+const own=(value,key)=>plain(value)&&Object.hasOwn(value,key)?value[key]:undefined;
+// Keys that could change an object's prototype or shadow Object.prototype members are never data.
+const UNSAFE=new Set(['__proto__','constructor','prototype']),MAX_DEPTH=256;
+function checkKey(key,where,patch){
+  const tail=patch?' in a patch.':'.';
+  if(UNSAFE.has(key))fail(where,`unsafe key "${key}"${tail}`);
+  if(key.startsWith('$'))fail(where,`reserved key "${key}"${tail}`);
+}
+const deeper=(depth,where)=>{if(depth>MAX_DEPTH)fail(where,`nesting deeper than ${MAX_DEPTH} levels.`);return depth+1;};
 
-// RFC 7386 merge patch, keeping the target's key order; null removes a key.
-function mergePatch(target,patch,where){
-  if(!plain(patch))return clone(patch);
+// RFC 7386 merge patch, keeping the target's key order; null removes a key. Arrays in a patch are literal values.
+function mergePatch(target,patch,where,depth=0){
+  if(!plain(patch))return resolveValue(patch,undefined,where,depth);
+  depth=deeper(depth,where);
   const out=plain(target)?clone(target):{};
   for(const [key,value] of Object.entries(patch)){
-    if(key.startsWith('$'))fail(where,`reserved key "${key}" in a patch.`);
-    if(value===null)delete out[key];else out[key]=mergePatch(out[key],value,`${where}.${key}`);
+    checkKey(key,where,true);
+    if(value===null)delete out[key];else out[key]=mergePatch(own(out,key),value,`${where}.${key}`,depth);
   }
   return out;
 }
 
 // joints and parts: ordered entries, each "id" (library item), {$inherit:"id",...patch} or a scene-only item.
 function resolveItems(entries,base,where){
-  if(!Array.isArray(entries))fail(where,'must be an array.');
-  const byId=new Map((Array.isArray(base)?base:[]).map(item=>[item.id,item])),seen=new Set();
+  const byId=new Map();
+  if(Array.isArray(base))base.forEach((item,index)=>{if(!plain(item))fail(`${where} library item [${index}]`,'expected an object with an id.');byId.set(item.id,item);});
+  const seen=new Set();
   return entries.map((entry,index)=>{
     const at=`${where}[${index}]`;let item;
     if(typeof entry==='string'||plain(entry)&&typeof entry.$inherit==='string'){
       const id=typeof entry==='string'?entry:entry.$inherit;
       if(!byId.has(id))fail(at,`library has no item "${id}".`);
       const {$inherit,...patch}=typeof entry==='string'?{}:entry;
-      if(patch.id!==undefined)fail(at,'an inherited item cannot change its id.');
-      item=mergePatch(byId.get(id),patch,at);
-    }else if(plain(entry)&&typeof entry.id==='string'){item=resolveValue(entry,undefined,at);}
+      if(Object.hasOwn(patch,'id'))fail(at,'an inherited item cannot change its id.');
+      item=mergePatch(byId.get(id),patch,at,1);
+    }else if(plain(entry)&&typeof entry.id==='string'){item=resolveValue(entry,undefined,at,1);}
     else fail(at,'expected a library id, {$inherit:id,...patch} or an item with an id.');
     if(seen.has(item.id))fail(at,`duplicate id "${item.id}".`);
     seen.add(item.id);return item;
@@ -67,20 +78,24 @@ function resolveItems(entries,base,where){
 }
 
 // Overlay values are literal except {$inherit:true}, which copies the library value at the same path.
-function resolveValue(value,base,where){
+// Arrays are literal too, but their items are still checked for reserved and unsafe keys.
+function resolveValue(value,base,where,depth=0){
   if(isInherit(value)){if(base===undefined)fail(where,'$inherit has no library value at this path.');return clone(base);}
+  if(Array.isArray(value)){depth=deeper(depth,where);return value.map((item,index)=>resolveValue(item,undefined,`${where}[${index}]`,depth));}
   if(!plain(value))return clone(value);
+  depth=deeper(depth,where);
   const out={};
   for(const [key,item] of Object.entries(value)){
-    if(key.startsWith('$'))fail(where,`reserved key "${key}".`);
-    out[key]=resolveValue(item,plain(base)?base[key]:undefined,`${where}.${key}`);
+    checkKey(key,where);
+    out[key]=resolveValue(item,own(base,key),`${where}.${key}`,depth);
   }
   return out;
 }
 
 function resolvePack(id,pack,libraries){
   const where=`packs.${id}`;
-  if(!plain(pack)||pack.$library===undefined)return resolveValue(pack,undefined,where);
+  checkKey(id,'packs');
+  if(!plain(pack)||pack.$library===undefined)return resolveValue(pack,undefined,where,1);
   const {$library,$pack,...fields}=pack,library=libraries.get($library);
   if(!library)fail(where,`references library "${$library}", which the overlay does not declare.`);
   if(typeof $pack!=='string'||!Object.hasOwn(library.packs,$pack))fail(where,`library "${$library}" has no pack "${$pack}".`);
@@ -88,8 +103,8 @@ function resolvePack(id,pack,libraries){
   if(!Object.keys(fields).length)return clone(base);
   const out={};
   for(const [key,value] of Object.entries(fields)){
-    if(key.startsWith('$'))fail(where,`reserved key "${key}".`);
-    out[key]=(key==='joints'||key==='parts')&&Array.isArray(value)?resolveItems(value,base[key],`${where}.${key}`):resolveValue(value,base[key],`${where}.${key}`);
+    checkKey(key,where);
+    out[key]=(key==='joints'||key==='parts')&&Array.isArray(value)?resolveItems(value,own(base,key),`${where}.${key}`):resolveValue(value,own(base,key),`${where}.${key}`,1);
   }
   return out;
 }
@@ -115,7 +130,9 @@ export function resolveScene(overlay,libraries=[]){
     used.set(id,library);
   }
   const scene={};
-  for(const [key,value] of Object.entries(overlay.scene))
+  for(const [key,value] of Object.entries(overlay.scene)){
+    checkKey(key,'scene');
     scene[key]=key==='packs'?Object.fromEntries(Object.entries(value).map(([id,pack])=>[id,resolvePack(id,pack,used)])):resolveValue(value,undefined,`scene.${key}`);
+  }
   return scene;
 }

@@ -33,8 +33,10 @@ export interface MountIllustrationOptions extends IllustrationProviders {
   label?:string;
   autoplay?:boolean;
   /** A controller built ahead (for example in idle time) with createIllustrationController(scene, sameOptions).
-   * It must come from this same scene object with the same providers and stepRate, and must not be mounted or
-   * disposed. The mount applies its reducedMotion policy to it, owns it and disposes it with the player. */
+   * It must come from this same scene object (unmutated since), with providers identical in both directions and
+   * the mount's effective stepRate (default 120), and must be fresh: not stepped, paused, mounted or disposed.
+   * Otherwise the mount throws `Invalid options.controller.` and leaves it untouched. The mount applies its
+   * reducedMotion policy to it, owns it and disposes it with the player, or immediately if the mount then fails. */
   controller?:CoreController;
   /** Pass `mountRenderer` from `@posecraft/runtime/canvas` when mounting Canvas scenes. */
   mountRenderer?:typeof import('./types/render-mount.js').mountRenderer;

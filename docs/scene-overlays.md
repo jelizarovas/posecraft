@@ -10,6 +10,7 @@ Fixing the hat or a hand in the library fixes it in every scene that inherits th
 | --- | --- |
 | `<id>.library.json` | `{format:"posecraft-library", version:1, id, packs, hash}` |
 | `<scene>.overlay.json` | `{format:"posecraft-scene-overlay", version:1, libraries:{id:hash}, scene}` |
+| `<scene>.scene.json` | A complete scene the exporter resolved from its overlay and the same libraries, for scenes that are cheaper to ship whole |
 
 `hash` is `contentHash(JSON.stringify(library without hash))`: `h64-` and 16 hex digits from two 32-bit FNV-1a lanes with Murmur mixing. It detects a library that was edited after export or that does not match an overlay. It is not a security boundary. Load overlays and libraries only from your own site.
 
@@ -27,7 +28,7 @@ Fixing the hat or a hand in the library fixes it in every scene that inherits th
     - An object with an `id` and no `$inherit`: a scene-only joint or part.
   - Any other value is literal.
 
-Keys starting with `$` are reserved. Every error names the path, for example `Scene overlay packs.wwzard.parts[3]: library has no item "hat-crwn".`, `Scene overlay libraries: library "wwwzard.character" is h64-…, but the overlay was exported against h64-…` and `library "wwwzard.desk" (h64-…) was not supplied`.
+Keys starting with `$` are reserved, including inside arrays: arrays are literal values, but their items are still checked, so `[{"$inherit":true}]` or `[{"$x":1}]` is an error rather than data. The keys `__proto__`, `constructor` and `prototype` are rejected anywhere in an overlay (scene, pack ids, packs, patches and nested values), so parsed JSON cannot change an object's prototype. `$inherit` reads only the library's own keys, never inherited members such as `toString`. Nesting deeper than 256 levels is rejected. A library `joints` or `parts` item that is not an object is an error naming the pack and index. Every error names the path, for example `Scene overlay packs.wwzard.parts[3]: library has no item "hat-crwn".`, `Scene overlay libraries: library "wwwzard.character" is h64-…, but the overlay was exported against h64-…` and `library "wwwzard.desk" (h64-…) was not supplied`.
 
 The result shares no objects with the overlay or the libraries. For the Wwwzard website scenes it is byte-identical JSON to the original full scene.
 
@@ -42,19 +43,23 @@ import {splitScenes, derivePack} from 'posecraft/scene-overlay-export';
 ```
 
 - `resolveScene(overlay, libraries)`: `libraries` is an array or an object of library documents. Every library the overlay declares must be supplied with the declared hash; extra libraries are ignored. It is pure and synchronous and does not validate the scene. Pass the result to `assertDocument`, `mountIllustration` or `createIllustrationController`, which validate it.
-- `splitScenes(scenes, plan)` builds libraries and overlays from full scenes and throws unless every overlay resolves to its scene's exact JSON. `plan.character` is `{id, pack, base}`. The library keeps the base scene's version of that pack's metadata, `spatial`, `joints` and `parts`, plus the states and clips that every scene has identically. `plan.props` (`{id, packs, base}`) is optional. Its packs are taken whole from the base scene, and a scene uses that library only when it has every listed pack.
+- `splitScenes(scenes, plan)` builds libraries and overlays from full scenes and throws unless every overlay resolves to its scene's exact JSON. `plan.character` is `{id, pack, base}`. The library keeps the base scene's version of that pack's metadata, `spatial`, `joints` and `parts`, plus the states and clips that every scene has identically. `plan.props` (`{id, packs, base}`) is optional. Its packs are taken whole from the base scene. A scene uses that library only when it has every listed pack **and at least one of them is identical to the base scene's version**; it then derives the other listed packs from the library. Otherwise the scene keeps all of those packs as scene-only packs.
 
-`@posecraft/runtime/compose` adds 1,643 B gzip over the root entry (limit 1,900 B).
+`@posecraft/runtime/compose` adds 1,842 B gzip over the root entry (limit 1,900 B). It was 1,643 B before the prototype-key, array, library-item and depth checks.
 
 ## Wwwzard website scenes
 
 ```sh
 npm run export:portfolio-overlays                      # releases/*.scene.json -> releases/shared/
-node tools/export-portfolio-overlays.mjs --from <dir> --out <dir> [--props desk,keyboard,sky] [--json]
+node tools/export-portfolio-overlays.mjs --from <dir> --out <dir> [--props desk,keyboard,sky] [--resolved stories,projects|none] [--json]
 node tools/resolve-scene.mjs <overlay.json> <library.json...> --out <scene.json>
 ```
 
-The exporter writes `wwwzard.character.library.json`, `wwwzard.desk.library.json` (desk, keyboard, sky, room and screen from Home) and an overlay per scene. It asserts that each overlay resolves to its full scene: deep-equal, byte-identical JSON and the same part order. It also validates each result and prints sizes. `npm run build` copies `releases/shared/` into `dist/releases/portfolio/shared/` and fails if an overlay no longer resolves to the full scene beside it. `pack:runtime` and `release:prealpha` regenerate the overlays.
+The exporter splits all four scenes into `wwwzard.character.library.json`, `wwwzard.desk.library.json` (desk, keyboard, sky, room and screen from Home) and an overlay per scene. It asserts that each overlay resolves to its full scene: deep-equal, byte-identical JSON and the same part order. It also validates each result and prints sizes.
+
+It then writes each scene in one of two forms. `--resolved` (or `exportPortfolioOverlays(scenes, plan, {resolved})`) lists the scenes to ship as complete `<scene>.scene.json` files. The default, `PORTFOLIO_RESOLVED`, is Stories and Projects; Home and Contact ship as overlays. A resolved file is `resolveScene(overlay, libraries)`, not a copy of the input, and must equal the full scene byte for byte. All four scenes still come from one Wwwzard source: `examples/wwzard-artwork.js` builds every scene's character, and the library is split from them on each export. Edit the artwork once, run `npm run export:wwwzard`, `npm run export:portfolio` and `npm run export:portfolio-overlays`, and the library, the overlays and the resolved files all change. The exporter writes only the libraries that an overlay-form scene needs and removes the other form of each scene from the output directory. `--resolved none` writes four overlays.
+
+`npm run build` copies `releases/shared/` into `dist/releases/portfolio/shared/`. It fails unless each scene has exactly one form there and that form resolves to, or equals, the full scene beside it. `pack:runtime` and `release:prealpha` regenerate the files.
 
 Measured on the repository's release scenes (gzip level 9, each file compressed separately):
 
@@ -64,19 +69,23 @@ Measured on the repository's release scenes (gzip level 9, each file compressed 
 | `wwwzard.desk.library.json` | 35,626 | 7,545 |
 | `wwwzard.overlay.json` (Home) | 109,569 | 16,016 |
 | `wwwzard-contact.overlay.json` | 69,312 | 12,697 |
-| `wwwzard-stories.overlay.json` | 25,017 | 5,510 |
-| `wwwzard-projects.overlay.json` | 25,560 | 6,193 |
+| `wwwzard-stories.overlay.json` (not shipped by default) | 25,017 | 5,510 |
+| `wwwzard-projects.overlay.json` (not shipped by default) | 25,560 | 6,193 |
+| `wwwzard-stories.scene.json` | 30,685 | 6,663 |
+| `wwwzard-projects.scene.json` | 34,669 | 8,098 |
 
-| Visitor path | Shared gzip | Full scenes gzip | Difference |
-| --- | ---: | ---: | ---: |
-| Home only | 30,956 | 30,316 | +640 |
-| Home + Contact | 43,653 | 54,447 | −10,794 |
-| All four | 55,356 | 69,208 | −13,852 |
-| Contact only | 27,637 | 24,131 | +3,506 |
-| Stories only | 12,905 | 6,663 | +6,242 |
-| Projects only | 13,588 | 8,098 | +5,490 |
+Per visitor path, each file is loaded once and libraries are cached between scenes. A path that loads any overlay also loads `@posecraft/runtime/compose` (1,842 B gzip at the default zlib level, as `npm run test:runtime-consumer` measures). Every path also pays the root entry's cost for `options.controller` (it added 123 B gzip when introduced; the hardened mount is 46 B smaller than that version). That cost is inside the root website budget, not in these figures.
 
-Each library is loaded once per visit and cached for the next scene. A visitor who opens one scene pays for library content that scene does not use, such as the other scenes' sleeves and hands. Only the character library is loaded on Stories and Projects.
+| Visitor path | Default files | Default + compose.js | All four as overlays + compose.js | Full scenes | Default vs full |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home only | 30,956 | 32,798 | 32,798 | 30,316 | +2,482 |
+| Home + Contact | 43,653 | 45,495 | 45,495 | 54,447 | −8,952 |
+| All four | 58,414 | 60,256 | 57,198 | 69,208 | −8,952 |
+| Contact only | 27,637 | 29,479 | 29,479 | 24,131 | +5,348 |
+| Stories only | 6,663 | 6,663 | 14,747 | 6,663 | 0 |
+| Projects only | 8,098 | 8,098 | 15,430 | 8,098 | 0 |
+
+The default keeps the Home + Contact saving and removes the Stories and Projects penalties (+8,084 and +7,332 B as overlays). A visitor who opens all four pays 3,058 B more than with four overlays, because Stories and Projects no longer reuse the cached character library. Home alone and Contact alone still cost more than their full scenes. If most visits open only one of them, ship those as resolved scenes too.
 
 ## Mounting
 
@@ -94,11 +103,15 @@ const player = mountIllustration(host, scene, {...illustrationFeatures, controll
 
 `options.controller` contract:
 
-- It must come from `createIllustrationController` (or `new IllustrationController`) with **the same scene object** passed to `mountIllustration`, the same providers (every provider key given to the mount must be identical on the controller) and the same `stepRate`. It must not have been mounted or disposed. Otherwise the mount throws `options.controller: use a new controller of this document, providers and stepRate.`
+- It must come from `createIllustrationController` (or `new IllustrationController`) with **the same scene object** passed to `mountIllustration`. Do not mutate that scene between building the controller and mounting it. The controller has already validated and cloned it, and the mount, renderer, pointer and bottle hooks and scroll bindings all use `controller.document`.
+- Its providers must equal the mount's providers **in both directions**: every provider key on either side must hold the identical value on the other. Mount-only hooks (`mountPointers`, `mountBottleControls`, `mountRenderer`) and the `checkpoints` and `reducedMotion` options are not providers, so passing the same options object to both calls works.
+- Its step rate must equal the mount's effective `stepRate` (120 when omitted). A mount `stepRate` that is not the controller's integer, such as `0`, `null` or `'120'`, is rejected.
+- It must be fresh: never stepped (`time` is 0), not paused, never mounted and not disposed. Every mount clears `controller.source`, so a controller that belongs to a live player cannot be mounted a second time.
+- Otherwise the mount throws `Invalid options.controller.` and leaves the controller untouched.
 - `checkpoints` is a construction option; the mount ignores it when a controller is supplied. `mountRenderer`, `host`, `scroll` and the other mount options work as usual.
-- The mount applies its own `reducedMotion` policy to the controller, so the controller need not be built with it. Its first frame and later steps equal those of a mount that builds its own controller. Inputs set on the controller before mounting are kept.
-- **Ownership passes to the player.** `player.dispose()` disposes the controller. A controller can be mounted once. Disposing it yourself first makes the mount throw.
-- It adds 123 B gzip to the root entry.
+- The mount applies its own `reducedMotion` policy to the controller, so the controller need not be built with it. Its first frame and later steps equal those of a mount that builds its own controller. Inputs, dispatches and interactions applied to the controller before mounting are kept. Under reduced motion the mount settles them with one step, as `player.setInput` does, so the first frame equals a fresh mount followed by the same call.
+- **Ownership passes to the player.** `player.dispose()` disposes the controller. **If the mount fails after accepting the controller** (the renderer, a pointer or bottle hook, or an invalid scroll config or source throws), it disposes everything it created, including the controller, and rethrows. A controller is not reusable after a failed mount; build a new one. A controller the mount built itself is disposed the same way.
+- It added 123 B gzip to the root entry when introduced. The hardened version above is 46 B gzip smaller, because the mount no longer validates the scroll config and source a second time before `mountScrollBindings` does. The root entry plus `features` and the reference Wwwzard scene measure 102,152 of 102,400 B gzip.
 
 Measured in headless Edge on a desktop for the resolved scenes, median of 7 runs:
 
@@ -123,6 +136,6 @@ Studio opens and saves complete scenes. A resolved overlay is a complete scene, 
 
 ## Evidence
 
-- `node --test test/scene-compose.test.js`: byte-identical round trips for all four scenes, including the portfolio repository's copies when present; one library edit reaches every scene; hash mismatches and malformed overlays; independence from inputs; identical posters; and `options.controller` frames, reduced motion, ownership, disposal and rejection.
-- `npm run test:scene-compose` (Edge, built package): for all four scenes, the full scene and the resolved scene mounted with a prebuilt controller must have identical DOM and PNG bytes in light and dark. This holds at t = 0 and after 0.5 s and 3 s of 240 Hz steps. It also holds for every Wwwzard clip at five times (occlusion), through behavior sequences (Home laptop and visitor; Contact compose, typing with keyboard variables, sending and sent; Stories visitor), and under reduced motion. The test also checks that the theme and each behavior sequence change the frame, so the comparisons are not vacuous. `PORTFOLIO_SCENES=<dir>` runs it on a website's files.
+- `node --test test/scene-compose.test.js`: byte-identical round trips for all four scenes, including the portfolio repository's copies when present; one library edit reaches every scene; hash mismatches and malformed overlays; independence from inputs; identical posters; `options.controller` frames, reduced motion (including input set before mount), ownership, disposal, live-controller remount, effective step rate, two-way provider match, stepped and paused controllers, failed mounts and scroll bindings against `controller.document`; prototype keys, inherited members, reserved keys in arrays, malformed library items and depth limits with path-named errors, plus a seeded fuzz of hostile keys; and the exporter's resolved and overlay forms.
+- `npm run test:scene-compose` (Edge, built package): for all four scenes, the full scene and the resolved scene mounted with a prebuilt controller must have identical DOM and PNG bytes in light and dark. This holds at t = 0 and after 0.5 s and 3 s of 240 Hz steps. It also holds for every Wwwzard clip at five times (occlusion), through behavior sequences (Home laptop and visitor; Contact compose, typing with keyboard variables, sending and sent; Stories visitor and page turn; Projects visitor and repeated `inspect-project`, the event the model click sends), and under reduced motion. The test also checks that the theme and each behavior sequence change the frame, so the comparisons are not vacuous. `PORTFOLIO_SCENES=<dir>` runs it on a website's files.
 - `npm run test:runtime-consumer`: the installed package resolves the four overlays, keeps `compose.js` out of `index.js`, and mounts with a prebuilt controller (first frame, playback, reduced motion, remount rejection and disposal).

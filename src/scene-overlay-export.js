@@ -46,7 +46,8 @@ export function derivePack(pack,base,{library,pack:packId}){
  *   The library keeps the base pack's metadata, spatial, joints and parts, plus the states and clips that every
  *   scene using the pack has identically. Each scene keeps its own clips, inputs, initial state and differences.
  * `plan.props` (optional): {id, packs, base}: packs taken whole from the base scene. A scene references this
- *   library only when it has every listed pack that is identical in the base; it derives the others from it. */
+ *   library only when it has every listed pack and at least one of them is identical to the base scene's version;
+ *   it then derives the other listed packs from it. Otherwise it keeps all of them as scene-only packs. */
 export function splitScenes(scenes,plan){
   const names=Object.keys(scenes),{character,props}=plan;
   const users=names.filter(name=>scenes[name].packs?.[character.pack]);

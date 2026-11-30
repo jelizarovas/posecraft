@@ -15,15 +15,19 @@ for (const scene of scenes) {
   await copyFile(source, new URL(filename, output));
 }
 
-// Shared form: one character library, one desk library and per-scene overlays. Each overlay must
-// resolve to the full scene shipped beside it, byte for byte.
+// Shared form: one character library, one desk library, overlays for the scenes that gain from sharing, and
+// resolved full scenes for those that do not (see tools/export-portfolio-overlays.mjs). Each overlay must resolve
+// to, and each resolved scene must equal, the full scene shipped beside it, byte for byte.
 const shared = new URL('shared/', releases), sharedOutput = new URL('shared/', output);
 await mkdir(sharedOutput, {recursive: true});
 const files = (await readdir(shared)).filter(file => file.endsWith('.json'));
 const libraries = await Promise.all(files.filter(file => file.endsWith('.library.json')).map(async file => JSON.parse(await readFile(new URL(file, shared), 'utf8'))));
 for (const scene of scenes) {
-  const resolved = resolveScene(JSON.parse(await readFile(new URL(scene + '.overlay.json', shared), 'utf8')), libraries);
+  const overlay = files.includes(scene + '.overlay.json'), full = files.includes(scene + '.scene.json');
+  if (overlay === full) throw new Error(`releases/shared/ must hold exactly one of ${scene}.overlay.json and ${scene}.scene.json. Run npm run export:portfolio-overlays.`);
+  const text = JSON.parse(await readFile(new URL(scene + (overlay ? '.overlay.json' : '.scene.json'), shared), 'utf8'));
+  const resolved = overlay ? resolveScene(text, libraries) : assertDocument(text);
   if (JSON.stringify(resolved) !== JSON.stringify(JSON.parse(await readFile(new URL(scene + '.scene.json', releases), 'utf8'))))
-    throw new Error(`releases/shared/${scene}.overlay.json is stale. Run npm run export:portfolio-overlays.`);
+    throw new Error(`releases/shared/${scene}${overlay ? '.overlay.json' : '.scene.json'} is stale. Run npm run export:portfolio-overlays.`);
 }
 for (const file of files) await copyFile(new URL(file, shared), new URL(file, sharedOutput));

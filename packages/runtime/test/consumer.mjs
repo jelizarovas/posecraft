@@ -72,7 +72,7 @@ for(const [features,keys] of [[kernelAdapter.kernelFeatures,['kernelFactory','ga
 const portfolioScenes=await readScenes(release),portfolioShared=exportPortfolioOverlays(portfolioScenes);
 const sharedLibraries=portfolioShared.libraries.map(({id})=>JSON.parse(portfolioShared.files[`${id}.library.json`]));
 for(const name of PORTFOLIO_SCENES){
-  const overlay=JSON.parse(portfolioShared.files[`${name}.overlay.json`]);
+  const overlay=JSON.parse(portfolioShared.overlays[name]);
   assert.equal(composeAdapter.isSceneOverlay(overlay),true);
   const resolved=composeAdapter.resolveScene(overlay,sharedLibraries);
   assert.equal(JSON.stringify(resolved),JSON.stringify(portfolioScenes[name]),name);
@@ -81,7 +81,7 @@ for(const name of PORTFOLIO_SCENES){
   assert.deepEqual(JSON.parse(JSON.stringify(prebuilt.frame())),JSON.parse(JSON.stringify(full.frame())));
   prebuilt.dispose();full.dispose();
 }
-assert.throws(()=>composeAdapter.resolveScene(JSON.parse(portfolioShared.files['wwwzard.overlay.json']),sharedLibraries.slice(0,1)),/was not supplied/);
+assert.throws(()=>composeAdapter.resolveScene(JSON.parse(portfolioShared.overlays.wwwzard),sharedLibraries.slice(0,1)),/was not supplied/);
 
 assert.equal(typeof animation.AnimationController,'function');
 assert.equal(typeof canvasAdapter.mountCanvas,'function');
@@ -423,7 +423,7 @@ const entryIncrementalGzipLimits={
   'react.js':650,
   'animation.js':250,
   'sprite-puppet.js':12000,
-  // Overlay resolution with content-hash checks, about 1.65 KB gzip; only sites that load shared libraries import it.
+  // Overlay resolution with content-hash, prototype-key, array and depth checks, about 1.85 KB gzip; only sites that load shared libraries import it.
   'compose.js':1900,
 };
 const entryNames=Object.keys(entryIncrementalGzipLimits);

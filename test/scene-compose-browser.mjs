@@ -4,8 +4,9 @@
 // controller built ahead of the mount (options.controller). In light and dark it requires identical DOM
 // and identical PNG bytes at t = 0 and after 0.5 s and 3 s of 240 Hz steps, identical DOM for every
 // Wwwzard clip at five times (part order and occlusion), and identical frames through behavior sequences
-// (Home laptop and visitor, Contact typing with keyboard variables, sending and sent, Stories and Projects
-// visitors). With reduced motion both stay at t = 0 and step identically on input. It also times resolve,
+// (Home laptop and visitor, Contact typing with keyboard variables, sending and sent, Stories visitor and
+// turn-page, Projects visitor and repeated inspect-project, the model click's event).
+// With reduced motion both stay at t = 0 and step identically on input. It also times resolve,
 // controller construction and both mounts.
 // PORTFOLIO_SCENES=<dir> splits a website's exported *.scene.json instead of releases/.
 // COMPOSE_EVIDENCE=<dir> writes the screenshots of each compared pair.
@@ -19,7 +20,10 @@ const dist=path.resolve('packages/runtime/dist'),sceneDir=path.resolve(process.e
 await fs.access(path.join(dist,'compose.js')).catch(()=>{throw Error('Run npm run build:runtime first.');});
 const scenes=await readScenes(sceneDir),shared=exportPortfolioOverlays(scenes);
 if(evidence)await fs.mkdir(evidence,{recursive:true});
-const files={...shared.files,...Object.fromEntries(PORTFOLIO_SCENES.map(name=>[`${name}.scene.json`,JSON.stringify(scenes[name])]))};
+// Every scene's overlay is compared, including Stories and Projects, which the exporter ships as resolved full scenes;
+// those resolved files are the full scenes byte for byte (asserted by the exporter and test/scene-compose.test.js).
+const libraries=Object.fromEntries(shared.libraries.map(({id})=>[`${id}.library.json`,JSON.stringify(JSON.parse(exportPortfolioOverlays(scenes,undefined,{resolved:[]}).files[`${id}.library.json`]))]));
+const files={...libraries,...Object.fromEntries(PORTFOLIO_SCENES.map(name=>[`${name}.overlay.json`,shared.overlays[name]])),...Object.fromEntries(PORTFOLIO_SCENES.map(name=>[`${name}.scene.json`,JSON.stringify(scenes[name])]))};
 
 const html=`<!doctype html><html><head><style>body{margin:0;background:#fff}#stage{position:absolute;left:0;top:0;width:520px;height:520px}#stage>svg{display:block;width:100%;height:100%}</style></head><body><div id="stage"></div><script type="module">
 import {mountIllustration,createIllustrationController} from '/rt/index.js';
@@ -73,8 +77,8 @@ try{
   const behavior={
     'wwwzard':[[.1,'dispatch','visitor'],[.4,'dispatch','close-laptop'],[2.2,'dispatch','open-laptop'],[3,'dispatch','mood-angry']],
     'wwwzard-contact':[[.1,'dispatch','compose'],[.3,'dispatch','typing'],[.3,'setVariable','keyLeftX',.4],[.3,'setVariable','keyLeftNX',-.4],[.5,'setVariable','keyRightY',-.3],[.5,'setVariable','keyRightNY',.3],[.6,'dispatch','typing'],[1.4,'dispatch','sending'],[2.6,'dispatch','sent']],
-    'wwwzard-stories':[[.2,'dispatch','visitor']],
-    'wwwzard-projects':[],
+    'wwwzard-stories':[[.2,'dispatch','visitor'],[2.4,'dispatch','turn-page']],
+    'wwwzard-projects':[[.2,'dispatch','visitor'],[1.8,'dispatch','inspect-project'],[3.2,'dispatch','inspect-project']],
   };
   for(const name of PORTFOLIO_SCENES){
     const {resolveMs}=await page.evaluate(name=>window.load(name),name),entry=report.scenes[name]={resolveMs,checks:0};

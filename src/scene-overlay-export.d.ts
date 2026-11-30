@@ -3,7 +3,9 @@ import type {SceneLibrary,SceneOverlay,LibraryPackReference} from './scene-compo
 export interface SceneSplitPlan {
   /** The pack the scenes share and the scene whose version becomes the library's base. */
   character:{id:string;pack:string;base:string};
-  /** Prop packs taken whole from the base scene; a scene uses this library only when it has every listed pack. */
+  /** Prop packs taken whole from the base scene. A scene uses this library only when it has every listed pack and at
+   * least one of them is identical to the base scene's version; it then derives the other listed packs from it.
+   * Otherwise it keeps all of them as scene-only packs. */
   props?:{id:string;packs:string[];base:string};
 }
 export function derivePack(pack:CharacterPack,base:Record<string,unknown>,reference:{library:string;pack:string}):LibraryPackReference;
