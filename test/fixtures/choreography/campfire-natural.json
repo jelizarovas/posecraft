@@ -995,29 +995,29 @@
      "maxDistance": 104.76,
      "path": [
       [
-       247,
-       606.8,
-       322.8
+       247.05,
+       611,
+       319.7
       ],
       [
-       249,
+       249.05,
        574,
        241.6
       ],
       [
-       251,
+       251.05,
        574,
        241.6
       ],
       [
-       253,
-       576.2,
-       242.5
+       253.05,
+       577.8,
+       243.3
       ],
       [
-       255,
-       572.1,
-       342.9
+       255.05,
+       570.2,
+       343.9
       ]
      ],
      "to": 255.25
@@ -1051,7 +1051,8 @@
        "t": 66.35
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1,
      "end": 69.95
     },
     {
@@ -1089,7 +1090,8 @@
        "t": 252.85
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1,
      "end": 256.45
     }
    ]
@@ -1967,7 +1969,7 @@
      "phase": null
     },
     {
-     "t": 182.85,
+     "t": 182.9,
      "phase": "prepare",
      "giver": "camper-3",
      "receiver": "camper-2",
@@ -2208,18 +2210,19 @@
        "t": 61.35
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1,
      "end": 65.1
     },
     {
-     "start": 182.85,
+     "start": 182.9,
      "giver": "camper-3",
      "receiver": "camper-2",
      "observer": "camper-0",
      "phases": [
       {
        "phase": "prepare",
-       "t": 182.85
+       "t": 182.9
       },
       {
        "phase": "offer",
@@ -2246,7 +2249,8 @@
        "t": 196.9
       }
      ],
-     "foodJump": 0.543,
+     "foodJump": 0.443,
+     "foodJumpWindow": 0.1,
      "end": 203.15
     }
    ]
@@ -3202,7 +3206,7 @@
      "phase": null
     },
     {
-     "t": 202.7,
+     "t": 202.75,
      "phase": "prepare",
      "giver": "camper-3",
      "receiver": "camper-2",
@@ -3369,39 +3373,39 @@
      "maxDistance": 228.04,
      "path": [
       [
-       207,
-       241.3,
-       346.9
+       207.05,
+       242.5,
+       348.3
       ],
       [
-       209,
-       347.8,
-       411.1
+       209.05,
+       351.2,
+       411.5
       ],
       [
-       211,
-       456.5,
-       351.3
+       211.05,
+       457.7,
+       350.1
       ],
       [
-       213,
+       213.05,
        463,
        346
       ],
       [
-       215,
+       215.05,
        463,
        346
       ],
       [
-       217,
-       421.5,
-       378.9
+       217.05,
+       418.7,
+       381.4
       ],
       [
-       219,
-       292.2,
-       390.2
+       219.05,
+       289.3,
+       388.7
       ]
      ],
      "to": 220.65
@@ -3443,18 +3447,19 @@
        "t": 60.6
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1,
      "end": 64.35
     },
     {
-     "start": 202.7,
+     "start": 202.75,
      "giver": "camper-3",
      "receiver": "camper-2",
      "observer": "camper-0",
      "phases": [
       {
        "phase": "prepare",
-       "t": 202.7
+       "t": 202.75
       },
       {
        "phase": "offer",
@@ -3481,7 +3486,8 @@
        "t": 215.65
       }
      ],
-     "foodJump": 0.543,
+     "foodJump": 0.443,
+     "foodJumpWindow": 0.1,
      "end": 221.9
     }
    ]
@@ -4362,7 +4368,7 @@
    ],
    "share": [
     {
-     "t": 65.35,
+     "t": 65.4,
      "phase": "prepare",
      "giver": "camper-0",
      "receiver": "camper-2",
@@ -4625,14 +4631,14 @@
    ],
    "shares": [
     {
-     "start": 65.35,
+     "start": 65.4,
      "giver": "camper-0",
      "receiver": "camper-2",
      "observer": "camper-1",
      "phases": [
       {
        "phase": "prepare",
-       "t": 65.35
+       "t": 65.4
       },
       {
        "phase": "offer",
@@ -4659,7 +4665,8 @@
        "t": 75.45
       }
      ],
-     "foodJump": 0,
+     "foodJump": 1.083,
+     "foodJumpWindow": 0.1,
      "end": 78.8
     },
     {
@@ -4697,7 +4704,8 @@
        "t": 213.6
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1,
      "end": 217.2
     },
     {
@@ -4715,7 +4723,8 @@
        "t": 299.45
       }
      ],
-     "foodJump": 0.471
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1
     }
    ]
   },
@@ -5644,7 +5653,7 @@
      "phase": null
     },
     {
-     "t": 186.2,
+     "t": 186.25,
      "phase": "prepare",
      "giver": "camper-1",
      "receiver": "camper-2",
@@ -5704,7 +5713,7 @@
      "phase": null
     },
     {
-     "t": 286.2,
+     "t": 286.25,
      "phase": "prepare",
      "giver": "camper-1",
      "receiver": "camper-3",
@@ -5905,39 +5914,39 @@
      "maxDistance": 165.06,
      "path": [
       [
-       192,
+       192.05,
        235,
-       339.8
+       338.8
       ],
       [
-       194,
-       261.3,
-       231.5
+       194.05,
+       263.8,
+       229.8
       ],
       [
-       196,
-       365.8,
-       241.4
-      ],
-      [
-       198,
+       196.05,
        366,
        241.6
       ],
       [
-       200,
+       198.05,
        366,
        241.6
       ],
       [
-       202,
-       278.9,
-       223.8
+       200.05,
+       366,
+       241.6
       ],
       [
-       204,
+       202.05,
+       275.8,
+       225.1
+      ],
+      [
+       204.05,
        234.9,
-       330.2
+       332.3
       ]
      ],
      "to": 204.55
@@ -5948,29 +5957,29 @@
      "maxDistance": 104.73,
      "path": [
       [
-       291,
-       593.9,
-       330.1
+       291.05,
+       598.2,
+       327.5
       ],
       [
-       293,
+       293.05,
        574,
        241.6
       ],
       [
-       295,
+       295.05,
        574,
        241.6
       ],
       [
-       297,
+       297.05,
        574,
        241.6
       ],
       [
-       299,
-       584.1,
-       336.7
+       299.05,
+       580.5,
+       338.2
       ]
      ],
      "to": 299.45
@@ -6012,18 +6021,19 @@
        "t": 66.55
       }
      ],
-     "foodJump": 0.543,
+     "foodJump": 0.754,
+     "foodJumpWindow": 0.1,
      "end": 72.75
     },
     {
-     "start": 186.2,
+     "start": 186.25,
      "giver": "camper-1",
      "receiver": "camper-2",
      "observer": "camper-0",
      "phases": [
       {
        "phase": "prepare",
-       "t": 186.2
+       "t": 186.25
       },
       {
        "phase": "offer",
@@ -6050,18 +6060,19 @@
        "t": 200.25
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.393,
+     "foodJumpWindow": 0.1,
      "end": 205.75
     },
     {
-     "start": 286.2,
+     "start": 286.25,
      "giver": "camper-1",
      "receiver": "camper-3",
      "observer": "camper-0",
      "phases": [
       {
        "phase": "prepare",
-       "t": 286.2
+       "t": 286.25
       },
       {
        "phase": "offer",
@@ -6088,7 +6099,8 @@
        "t": 297.05
       }
      ],
-     "foodJump": 0.471
+     "foodJump": 0.393,
+     "foodJumpWindow": 0.1
     }
    ]
   },
@@ -7224,7 +7236,8 @@
        "t": 66.8
       }
      ],
-     "foodJump": 0.543,
+     "foodJump": 0.754,
+     "foodJumpWindow": 0.1,
      "end": 70.4
     },
     {
@@ -7262,7 +7275,8 @@
        "t": 207.75
       }
      ],
-     "foodJump": 0.471,
+     "foodJump": 0.653,
+     "foodJumpWindow": 0.1,
      "end": 213.4
     }
    ]

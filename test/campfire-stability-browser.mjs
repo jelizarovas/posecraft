@@ -1,5 +1,6 @@
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
+import {campfirePage} from './helpers/campfire-page.mjs';
 const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try{
@@ -7,7 +8,7 @@ try{
  // The hair shell must stay opaque through the whole opening (head turns, gaze changes, first social beats),
  // not only at the moments the baseline director happened to turn heads.
  for(let i=0;i<=25;i++){const t=Number((i*.24).toFixed(2));
-  if(await page.locator('#demo-scrub').isHidden())await page.locator('#camp-review').click();await page.locator('#demo-scrub').fill(String(t));await page.locator('#demo-scrub').dispatchEvent('input');await page.waitForFunction(t=>Math.abs(+document.querySelector('#demo-art svg').dataset.sceneTime-t)<.03,t);
+  await campfirePage(page).seek(t);
   const hair=await page.locator('#demo-art [data-actor="camper-2"] [data-part="camp-hair-shell"]');assert.equal(await hair.getAttribute('opacity'),'1');assert.equal(await hair.getAttribute('visibility'),'visible');assert.ok((await hair.getAttribute('d')).length>100,'Opaque hair contour at '+t);
   if(i===10)await page.screenshot({path:'test-results/camp-hair-profile.png'});
  }

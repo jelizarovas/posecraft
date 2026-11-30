@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {forcedScenarios,naturalSeeds,NATURAL_DURATION,captureForced,captureNatural,summarize} from '../test/helpers/choreography.js';
+import {shopPage} from '../test/helpers/shop-page.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),out=path.join(root,'test/fixtures/choreography');
 const args=new Set(process.argv.slice(2));
@@ -47,12 +48,10 @@ async function captureShop(){
   await page.goto(base+'/game-demo.html');await page.waitForURL('**/demos.html#corner-shop');await page.waitForFunction(()=>window.gameDemo?.player?.controller?.frame()?.actors?.length);
   // Let the autoplayed greeting finish so the quest starts from a quiet scene.
   await page.waitForFunction(()=>document.querySelector('#cancel').disabled,null,{timeout:30000});
-  await page.evaluate(()=>{const c=gameDemo.player.controller,log=window.__shopTrace=[],start=c.frame().time;const sample=type=>{const f=c.frame();log.push({type,t:+(f.time-start).toFixed(3),quest:document.querySelector('#quest').textContent,continueVisible:!document.querySelector('#continue').hidden,light:f.objects.find(o=>o.id==='shop-light').enabled,actors:Object.fromEntries(f.actors.map(a=>[a.id,{state:a.state,rootX:+(a.pose['root.x']||0).toFixed(1),rootY:+(a.pose['root.y']||0).toFixed(1),action:a.inputs?.action,emotion:a.inputs?.emotion}]))});};window.__shopSample=sample;c.subscribe(e=>{if(/^actor\.|^object\.|^game\./.test(e.type))sample(e.type+(e.actor?':'+e.actor:'')+(e.command?':'+e.command:''));});new MutationObserver(()=>sample('dom')).observe(document.querySelector('#demo-art'),{subtree:true,characterData:true,childList:true});sample('start');});
-  await page.locator('#sign').click();await page.locator('#continue').waitFor({state:'visible',timeout:30000});await page.evaluate(()=>__shopSample('dialogue-shown'));
-  await page.locator('#continue').click();await page.waitForFunction(()=>document.querySelector('#quest').textContent==='The shop is open.',null,{timeout:30000});await page.evaluate(()=>__shopSample('quest-open'));
-  const raw=await page.evaluate(()=>window.__shopTrace);
-  // Keep the first sample of each distinct state; DOM mutations repeat while rendering.
-  const seen=new Set(),trace=raw.filter(s=>{if(s.type!=='dom')return true;const key=JSON.stringify([s.quest,s.continueVisible,s.light]);if(seen.has(key))return false;seen.add(key);return true;});
-  write('corner-shop-quest.json',{capturedFrom:'examples/game-demo.js host quest at refresh/demo-pages 9c60068 (worker controller, Edge)',note:'Reference ordering for the repair quest; times are scene seconds after the sign click and include host acknowledgement latency.',trace});
+  const shop=shopPage(page);await shop.record();await page.waitForTimeout(100);
+  await page.locator('#sign').click();await page.locator('#continue').waitFor({state:'visible',timeout:30000});
+  await page.locator('#continue').click();await page.waitForFunction(()=>document.querySelector('#quest').textContent==='The shop is open.',null,{timeout:30000});await page.waitForTimeout(300);
+  const raw=await shop.log(),start=raw[0].t,trace=raw.map(e=>({...e,t:+(e.t-start).toFixed(3),keeperX:+e.keeperX.toFixed(1)}));await shop.stop();
+  write('corner-shop-quest.json',{capturedFrom:'examples/game-demo.js host quest at refresh/demo-pages 9c60068 (worker controller, Edge)',note:'Reference ordering for the repair quest, recorded through test/helpers/shop-page.mjs (kinds are normalised completion events plus visible state changes). Times are scene seconds after recording started and include host acknowledgement latency.',trace});
  }finally{await browser.close();}
 }
