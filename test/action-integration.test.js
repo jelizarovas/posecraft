@@ -13,7 +13,7 @@ import {inspectSceneFeatures,createSceneExport} from '../src/scene-export.js';
 import {compileScene} from '../tools/compile-scene.mjs';
 import {createCampfire} from '../examples/campfire.js';
 import {kernelProviders} from './helpers/choreography.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
+import {AnyCampfireEnsemble as CampfireEnsemble} from '../src/ensemble-legacy.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
 const constructors=[d=>new SceneController(d),d=>new IllustrationController(d,{behaviorFactory:BehaviorRuntime})];
 test('action poses, stats and seeded outcomes match full/lite controllers and replay',()=>{

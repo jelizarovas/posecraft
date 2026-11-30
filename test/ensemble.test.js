@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {SceneController} from '../src/scene.js';
 import {validateDocument} from '../src/schema.js';
-import {observeCampfire,recordCampfire,captureNatural,runScenario,runWith,replay,trigger,retire,campers,fireCenter,jointPoint,sharingHands,sharingJoints,frameActor,home,distance,ofType,firstOf,phaseTimes,activityAt,activitiesOf,near,ATTENTIVE,POINTING,WATCHING,DOZING} from './helpers/choreography.js';
+import {withCampfireConfig,observeCampfire,recordCampfire,captureNatural,runScenario,runWith,replay,trigger,retire,campers,fireCenter,jointPoint,sharingHands,sharingJoints,frameActor,home,distance,ofType,firstOf,phaseTimes,activityAt,activitiesOf,near,ATTENTIVE,POINTING,WATCHING,DOZING} from './helpers/choreography.js';
 
 const actor=frameActor;
 const naturalSeeds=[1,2,3],naturalDuration=300;
@@ -125,40 +125,44 @@ test('gaze eases through social and meteor changes without frame jumps',()=>{
 
 // ---------- forced sharing scenarios ----------
 
-test('an offer is visible before notice; the receiver walks over and ownership waits for projected hand contact',()=>{
- const {document:d,steps,trace}=runScenario('share'),[s]=trace.shares;assert.ok(s,'share started');const {giver,receiver}=s,p=phaseTimes(s);
- assert.deepEqual(s.phases.map(v=>v.phase),['prepare','offer','notice','approach','handoff','eat','return']);assert.ok(p.notice-p.offer>=.5,'the offer is readable before it is noticed');
- assert.ok(firstOf(trace,'notice').t<firstOf(trace,'approach').t&&firstOf(trace,'approach').t<firstOf(trace,'handoff').t);
- assert.equal(transfers(trace).length,1);const [transfer]=transfers(trace);assert.deepEqual([transfer.from,transfer.to],[giver,receiver]);assert.ok(transfer.t>p.handoff,'no transfer before the hands reach');assert.ok(transfer.contact<=3,`hands ${transfer.contact} apart at transfer`);
- const walk=trace.displacements.find(v=>v.actor===receiver);assert.ok(walk&&walk.maxDistance>5,'receiver walks');assert.ok(walk.from>=p.notice,'receiver leaves only after noticing');assert.notEqual(walk.to,null,'receiver gets back to the seat');assert.ok(!trace.displacements.some(v=>v.actor!==receiver),'only the receiver walks');assert.ok(s.end-s.start<=25,'the whole exchange is bounded');
+// Authored staging: shares are between the two campers on one side of the fire, and only the front-row one walks.
+const rowOf=(d,id)=>Math.cos(d.packs[d.actors.find(a=>a.id===id).pack].clips.campfire.tracks['root.yaw'][0][1]*Math.PI/180)<0?'front':'back';
+const snackAt=f=>f.objects?.find(o=>o.id==='snack');
+const SHARE_ORDER=['prepare','carry','offer','notice','handoff','eat'];
+
+test('an offer is visible before notice; the front-row partner walks over facing the fire and ownership waits for hand contact',()=>{
+ const {document:d,steps,trace}=runScenario('share'),[s]=trace.shares;assert.ok(s,'share started');const {giver,receiver}=s,p=phaseTimes(s),walker=[giver,receiver].find(id=>rowOf(d,id)==='front');
+ assert.ok(walker&&rowOf(d,giver)!==rowOf(d,receiver),'one back-row and one front-row camper');const order=s.phases.map(v=>v.phase);
+ for(const [i,phase] of SHARE_ORDER.entries())assert.ok(order.includes(phase)&&(i===0||order.indexOf(phase)>order.indexOf(SHARE_ORDER[i-1])),`phase ${phase} in order (${order})`);
+ assert.ok(p.notice-p.offer>=.5,'the offer is readable before it is noticed');assert.ok(firstOf(trace,'offer').t<firstOf(trace,'notice').t&&firstOf(trace,'notice').t<firstOf(trace,'handoff').t);
+ assert.equal(transfers(trace).length,1);const [transfer]=transfers(trace);assert.deepEqual([transfer.from,transfer.to],[giver,receiver]);assert.ok(transfer.t>=p.handoff,'no transfer before the hands reach');assert.ok(transfer.contact<=3,`hands ${transfer.contact} apart at transfer`);
+ const walk=trace.displacements.find(v=>v.actor===walker);assert.ok(walk&&walk.maxDistance>50,'the front-row partner walks over');assert.notEqual(walk.to,null,'and gets back to its seat');assert.ok(!trace.displacements.some(v=>v.actor!==walker),'only the front-row partner walks');assert.ok(s.end-s.start<=25,'the whole exchange is bounded');
  const c=replay(d,steps,trace);
  try{
   const waiting=observeCampfire(d,c.seek((p.offer+p.notice)/2)).share;assert.equal(waiting.phase,'offer');assert.equal(waiting.noticed,false);assert.equal(waiting.owner,giver);
-  const walking=c.seek((p.approach+p.handoff)/2);assert.ok(actor(walking,receiver).groundY!==undefined,'walking receiver keeps a ground contact');
-  const before=c.seek(transfer.t-.05),after=c.seek(transfer.t),share=observeCampfire(d,after).share;assert.equal(observeCampfire(d,before).share.owner,giver);assert.ok(distance(...sharingHands(d,before,observeCampfire(d,before).share))<=3,'hands already meet the frame before');
-  assert.equal(actor(before,giver).pose['food.opacity'],1);assert.equal(actor(before,receiver).pose['food.opacity'],0);assert.equal(actor(before,receiver).pose['toast.opacity'],0);
-  assert.equal(actor(after,giver).pose['food.opacity'],0);assert.equal(actor(after,giver).pose['toast.opacity'],0);assert.equal(actor(after,receiver).pose['food.opacity'],1);
-  assert.ok(distance(jointPoint(d,after,receiver,'food'),jointPoint(d,after,receiver,sharingJoints(share)[1]))<.5,'food sits in the receiving hand');
-  const eating=actor(c.seek((p.eat+p.return)/2+.4),receiver).pose;assert.equal(eating['camp-smile.opacity'],0);assert.equal(eating['camp-chew-open.opacity']+eating['camp-chew-closed.opacity'],1);
-  const done=c.seek(s.end+.5);assert.equal(observeCampfire(d,done).share,null,'the share is over');for(const id of campers(d))assert.deepEqual(actor(done,id).placement,d.actors.find(a=>a.id===id).transform,id+' back on the seat');
+  // Staging: while walking, the walker shows its back to the camera (it faces the flames), never a face with the fire behind it.
+  for(let t=walk.from;t<(walk.to??s.end);t+=.1){const f=c.seek(t),a=actor(f,walker);if(a.state==='walk')assert.ok(Math.cos(a.pose['root.yaw']*Math.PI/180)<0,`${walker} turns its face to the camera while walking at ${t.toFixed(2)}`);}
+  const before=c.seek(transfer.t-.05),after=c.seek(transfer.t),hands=sharingHands(d,before,observeCampfire(d,before).share);assert.equal(observeCampfire(d,before).share.owner,giver);assert.ok(distance(...hands)<=3,'hands already meet the frame before');
+  // The snack is one shared object: in the giver's hand before, in the receiver's after, never a pack-drawn copy in the giving hand.
+  const hand=(f,id)=>jointPoint(d,f,id,'take-hand');assert.ok(distance(snackAt(before),hand(before,giver))<.5,'the snack sits in the giving hand');assert.ok(distance(snackAt(after),hand(after,receiver))<.5,'the snack sits in the receiving hand');
+  for(const f of [before,after])assert.equal(actor(f,giver).pose['food.opacity'],0,'the giver draws no second snack');
+  const chewing=actor(c.seek(p.eat+1.6),receiver).pose;assert.equal(chewing['camp-smile.opacity'],0);assert.equal(chewing['camp-chew-open.opacity']+chewing['camp-chew-closed.opacity'],1);assert.equal(snackAt(c.frame()).visible,false,'the bitten snack is gone');
+  const done=c.seek(s.end+3);assert.equal(observeCampfire(d,done).share,null,'the share is over');for(const id of campers(d))assert.ok(distance(actor(done,id).placement,d.actors.find(a=>a.id===id).transform)<1e-6,id+' back on the seat');
  }finally{c.dispose();}
 });
 
-test('an unnoticed receiver keeps cooking, and the missed offer ends in a continuous ballistic toss into the fire',()=>{
+test('an unnoticed offer keeps the receiver cooking and ends in a continuous ballistic toss into the fire',()=>{
  const {document:d,steps,trace}=runScenario('share-missed'),[s]=trace.shares,p=phaseTimes(s),{giver,receiver}=s;
- assert.deepEqual(s.phases.map(v=>v.phase).slice(0,5),['prepare','offer','disappointed','toss','return']);assert.ok(!trace.events.some(e=>['notice','handoff','approach'].includes(e.type)));assert.ok(p.disappointed-p.offer>=4&&p.disappointed-p.offer<=8,'the giver waits a few seconds');assert.ok(p.toss-p.disappointed>=.5&&p.toss-p.disappointed<=3);
- assert.deepEqual(trace.ownership.map(o=>[o.from,o.to,o.phase]),[[giver,null,'toss']],'the snack is released only by the toss');assert.ok(!trace.displacements.length,'nobody walks');
+ assert.ok(!trace.events.some(e=>['notice','handoff'].includes(e.type)&&e.t>s.start));assert.ok(p.toss-p.offer>=4&&p.toss-p.offer<=8,'the giver waits a few seconds');
+ assert.deepEqual(trace.ownership.map(o=>[o.from,o.to,o.phase]),[[null,giver,'carry'],[giver,null,'toss']],'the snack is the giver’s from the hand-ready moment until the toss');assert.ok(!trace.displacements.some(v=>v.actor===receiver),'the receiver never leaves its seat');
  const c=replay(d,steps,trace);
  try{
-  // No reaching before notice: the receiver stays seated, keeps facing its own fire and keeps its own skewer
-  // (a camper who notices turns ~115 degrees toward the giver and puts the skewer away).
-  let yaw0=null;for(let t=p.offer;t<p.disappointed;t+=.1){const f=c.seek(t),o=observeCampfire(d,f),pose=actor(f,receiver).pose;yaw0??=pose['root.yaw'];assert.equal(o.share.noticed,false);assert.ok(o.actors[receiver].away<1e-6,'receiver stays seated');assert.ok(Math.abs(pose['root.yaw']-yaw0)<5,`receiver turns toward the unnoticed offer at ${t}`);assert.ok(pose['skewer.opacity']>.5,`receiver puts its own skewer away at ${t}`);}
-  assert.ok(actor(c.seek(p.disappointed+.4),giver).pose['camp-disappointed.opacity']>0);
-  const release=trace.ownership[0].t,path=[];for(let t=release-.05;t<p.return+.6;t+=.05){const f=c.seek(t);path.push({t,...jointPoint(d,f,giver,'food'),opacity:actor(f,giver).pose['food.opacity']});}
-  const visible=path.filter(v=>v.opacity>.5),launch=visible[0],top=visible.reduce((a,b)=>b.y<a.y?b:a),last=visible.at(-1);
-  assert.ok(top.y<launch.y-10,'the toss arcs upward first');assert.ok(last.y>top.y+20,'then falls');assert.ok(visible.every((v,i)=>!i||distance(v,visible[i-1])<40),'the flight is continuous');
-  assert.ok(visible.some((v,i)=>i>=6&&distance(v,visible[i-6])>10),'the snack actually travels');assert.ok(distance(last,fireCenter(d))<60,'it lands in the fire');
-  const landed=actor(c.seek(p.return+.6),giver).pose;assert.equal(landed['food.opacity'],0);assert.equal(landed['toast.opacity'],0);
+  let yaw0=null;for(let t=p.offer;t<p.toss;t+=.2){const f=c.seek(t),o=observeCampfire(d,f),pose=actor(f,receiver).pose;yaw0??=pose['root.yaw'];assert.equal(o.share.noticed,false);assert.ok(Math.abs(pose['root.yaw']-yaw0)<5,`receiver turns toward the unnoticed offer at ${t}`);assert.ok(pose['skewer.opacity']>.5,`receiver keeps its own skewer at ${t}`);}
+  let marks=0;for(let t=p.toss;t<p.toss+1.5;t+=.1)marks=Math.max(marks,actor(c.seek(t),giver).pose['camp-disappointed.opacity']);assert.ok(marks>.5,'the giver is visibly disappointed');
+  const path=[];for(let t=p.toss;t<p.toss+3;t+=.05){const f=c.seek(t);path.push({t,...jointPoint(d,f,giver,'food'),opacity:actor(f,giver).pose['food.opacity']});}
+  const flight=path.filter(v=>v.opacity>.5),launch=flight.findIndex((v,i)=>i&&v.y<flight[i-1].y-.5),visible=flight.slice(Math.max(0,launch-1)),top=visible.reduce((a,b)=>b.y<a.y?b:a),last=visible.at(-1);
+  assert.ok(launch>0,'the snack leaves the hand');assert.ok(top.y<visible[0].y-10,'the toss arcs upward first');assert.ok(last.y>top.y+20,'then falls');assert.ok(visible.every((v,i)=>!i||distance(v,visible[i-1])<40),'the flight is continuous');
+  assert.ok(distance(last,fireCenter(d))<60,'it lands in the fire');assert.equal(snackAt(c.seek(p.toss+.1)).visible,false,'the shared object is not drawn while the clip throws');
  }finally{c.dispose();}
 });
 
@@ -175,13 +179,17 @@ test('a burn has a brief visible startle and explicit events',()=>{
  try{let peak=0,lift=0;for(let t=burn.t;t<burn.t+.8;t+=.05){const p=actor(c.seek(t),id).pose;peak=Math.max(peak,p['camp-startle.opacity']);lift=Math.min(lift,p['root.y']);}assert.ok(peak>.8,'startle face shows');assert.ok(lift<0,'the camper jolts upward');assert.ok(actor(c.seek(burn.t+1.5),id).pose['camp-startle.opacity']<.01,'the startle is brief');}finally{c.dispose();}
 });
 
-test('a close handoff skips walking, and interruption cancels without leaving displaced actors',()=>{
- const close=runScenario('share-close'),[s]=close.trace.shares;assert.ok(!close.trace.events.some(e=>e.type==='approach'));assert.ok(!s.phases.some(v=>v.phase==='approach'));assert.ok(firstOf(close.trace,'handoff'));assert.ok(!close.trace.displacements.length,'nobody walks');assert.ok(transfers(close.trace).length===1&&transfers(close.trace).every(o=>o.contact<=3));
- const cut=runScenario('share-interrupted'),retiredAt=cut.trace.inputs.find(v=>v.step===1)?.t,cancelled=firstOf(cut.trace,'share-cancelled');assert.ok(retiredAt!==undefined,'the walking receiver was retired');assert.ok(cancelled,'share-cancelled event');assert.ok(cancelled.t-retiredAt<=.2,'cancelled promptly');assert.equal(transfers(cut.trace).length,0);assert.ok(cut.trace.shares[0].end-retiredAt<=.2);
- for(const v of cut.trace.displacements)assert.ok(v.to!==null&&v.to<=retiredAt+4,`${v.actor} left displaced`);
- const c=replay(cut.document,cut.steps,cut.trace);try{const f=c.seek(retiredAt+5);for(const id of campers(c.document))assert.ok(distance(actor(f,id).placement||home(c.document,id),home(c.document,id))<1e-6,id);}finally{c.dispose();}
+test('a transfer whose hands are apart keeps ownership and ends in the toss; interruption and dousing cancel without displaced actors',()=>{
+ // The contact accepts any distance here, so the object transfer's own recheck (4 units) refuses and the giver keeps the snack.
+ const far=runScenario('share-far'),[f]=far.trace.shares;assert.ok(f);assert.equal(transfers(far.trace).length,0,'no transfer while the hands are apart');assert.ok(f.phases.some(v=>v.phase==='toss'),'the refused hand-off ends in a toss');assert.ok(far.trace.ownership.every(o=>o.to===null||o.to===f.giver));
+ for(const name of ['share-interrupted','share-doused']){
+  const cut=runScenario(name),at=cut.trace.inputs.find(v=>v.step===1)?.t;assert.ok(at!==undefined,name+': interrupted');assert.equal(transfers(cut.trace).length,0,name+': no transfer');assert.ok(cut.trace.shares[0].end-at<=.2,name+': the share ends promptly');
+  if(name==='share-interrupted')assert.ok(firstOf(cut.trace,'share-cancelled',at-1e-9),'share-cancelled event');
+  for(const v of cut.trace.displacements)if(v.from<=at+1)assert.ok(v.to!==null&&v.to<=at+5,`${name}: ${v.actor} left displaced`);
+  const c=replay(cut.document,cut.steps,cut.trace);try{const fr=c.seek(at+6);assert.equal(snackAt(fr).visible,false,name+': no snack left floating');for(const id of campers(c.document))if(!cut.trace.displacements.some(v=>v.actor===id&&v.from>at+1))assert.ok(distance(actor(fr,id).placement||home(c.document,id),home(c.document,id))<1e-6,name+': '+id);}finally{c.dispose();}
+ }
 });
 
 test('ensemble configuration and scene events reject invalid inputs',()=>{
- const doc=createCampfire();for(const patch of [{seed:-1},{members:['camper-0']},{sky:'missing'},{type:'script'}]){const d=structuredClone(doc);Object.assign(d.ensemble,patch);assert.equal(validateDocument(d).valid,false);}const c=new SceneController(doc);assert.throws(()=>trigger(c,'execute',undefined,{unchecked:true}),'the controller itself rejects unknown beats');c.dispose();
+ const doc=createCampfire();for(const patch of [{seed:-1},{members:['camper-0']},{sky:'missing'},{type:'script'}])assert.equal(validateDocument(withCampfireConfig(doc,patch)).valid,false);const c=new SceneController(doc);assert.throws(()=>trigger(c,'execute',undefined,{unchecked:true}),'the controller itself rejects unknown beats');c.dispose();
 });

@@ -80,8 +80,8 @@ export class CommandBehaviorRuntime extends BehaviorRuntime {
  tick(dt){if(!Number.isFinite(dt)||dt<0)throw Error('Behavior elapsed time must be finite and nonnegative.');this.time+=dt;
   // Reduced motion has no running clock: active performs finish at once, and timed edges count as due on
   // ticks that handled an event (each at most once per tick), so the graph settles forward after input but never churns.
-  const reduced=!!this.host.reduced?.();if(reduced)for(const a of this.activities.actions.values())if(a.active)a.startedAt=this.time-(a.end-a.start)/a.speed-1e-6;
-  for(const a of this.activities.advance(this.time)){if(a.payload.id)this.route('actor.action.completed',{actor:a.recipe.actor,id:a.payload.id});this.host.finished?.(a.recipe.actor,this.activities.pose(a.recipe.actor)?.pose);this.activities.actions.delete(a.recipe.actor);}let transitions=0,events=0,handled=false;const taken=new Set();
+  const reduced=!!this.host.reduced?.();if(reduced)for(const a of this.activities.actions.values()){if(a.active)a.startedAt=this.time-(a.end-a.start)/a.speed-1e-6;a.transition=null;}
+  for(const a of this.activities.advance(this.time)){if(a.payload.id)this.route('actor.action.completed',{actor:a.recipe.actor,id:a.payload.id});this.host.finished?.(a.recipe.actor,this.activities.pose(a.recipe.actor)?.pose);if(!a.recipe.hold)this.activities.actions.delete(a.recipe.actor);}let transitions=0,events=0,handled=false;const taken=new Set();
   for(const now=micro(this.time);this.timers.length&&this.timers[0].due<=now;){const {id,event}=this.timers.shift();this.dispatch(event,{id,...(this.owner?{actor:this.owner}:{})});}
   while(transitions<8&&events<16){const pending=this.queue.shift();if(pending){events++;handled=true;for(const h of this.handlers.get(pending.event)||[])if(this.matches(h.match,pending.payload)&&this.holds(h.when,pending.payload))this.runActions(h.actions,pending.payload);}const choices=this.outgoing.get(this.state).filter(edge=>this.when(edge.when,pending?.payload||this.payload)&&(pending?edge.event===pending.event&&this.matches(edge.match,pending.payload):edge.after&&(reduced?!taken.has(edge.id)&&(handled||this.time+1e-9>=this.deadlines.get(edge.id)):this.time+1e-9>=this.deadlines.get(edge.id))));
    if(!choices.length){if(pending)continue;break;}
@@ -91,6 +91,8 @@ export class CommandBehaviorRuntime extends BehaviorRuntime {
   }
   // Deliveries are enqueued into the recipient scope; unavailable (sleeping, previewed) recipients drop them.
   // Reduced motion has no running clock, so a staggered cascade arrives at once.
+  // Blends into activities started on this tick snap too.
+  if(reduced)for(const a of this.activities.actions.values())a.transition=null;
   const now=reduced?Infinity:micro(this.time);while(this.deliveries.length&&this.deliveries[0].due<=now){const{actor,event,id}=this.deliveries.shift();if(this.host.available?.(actor)??true)this.host.deliver?.(actor,event,{actor,...(id?{id}:{})});}
   return this.snapshot();
  }

@@ -1,5 +1,5 @@
 import {ActorBehaviorRuntime} from './actor-behaviors.js';
-import {actorBehaviorContext,tickActorBehaviors,tickSceneGraph} from './actor-signals.js';
+import {actorBehaviorContext,tickActorBehaviors,tickSceneGraph,settleGraphs} from './actor-signals.js';
 import {BehaviorKernel} from './behavior-kernel.js';
 import {GazeRuntime} from './gaze.js';
 import {LocomotionRuntime} from './locomotion.js';
@@ -14,7 +14,8 @@ import {validateFluidCommand} from './bottle-validation.js';
 import {ScenePointerInteraction} from './pointer-interactions.js';
 import {BehaviorRuntime,validateBehaviorEvent,validateBehaviorVariable} from './behaviors.js';
 import {applyContacts} from './contacts.js';
-import {CampfireEnsemble,ensembleEvents} from './ensemble.js';
+import {CampfireEnsemble,ensembleEvents,legacyCampfire} from './ensemble.js';
+import {LegacyCampfireEnsemble} from './ensemble-legacy.js';
 import { AnimationController, clamp, forwardKinematics, constrainPose, sampleClip } from './index.js';
 import { expressionOffsets, stepExpression } from './expression-blend.js';
 import { assertDocument } from './schema.js';
@@ -50,7 +51,7 @@ export class SceneController {
     this.objects=this.document.objects?.length?new SceneObjects(this.document,{onEvent:e=>{if(e.type==='object-impact'&&e.actor)this.actors.find(a=>a.actor.id===e.actor)?.physics?.applyObjectImpulse(e);this.emit(e);this.graph?.dispatch(e.type,objectEventPayload(e));this.actorBehaviors?.dispatch(e.type,objectEventPayload(e));}}):null;
     this.propGames=this.document.objectGames?.length&&this.objects?new PropGameRuntime(this.document,this.objects,{onEvent:e=>{this.emit(e);this.graph?.dispatch(e.type,objectEventPayload(e));this.actorBehaviors?.dispatch(e.type,objectEventPayload(e));}}):null;
     this.fluid=this.document.fluid?new BottleFluid(this.document):null;
-    this.ensemble=this.document.ensemble?new CampfireEnsemble(this.document):null;
+    this.ensemble=this.document.ensemble?new (legacyCampfire(this.document)?LegacyCampfireEnsemble:CampfireEnsemble)(this.document):null;
     this.time = 0; this.accumulator = 0; this.motion = { ax: 0, ay: 0 }; this.baseline = null;
     this.graph=null;this.actorBehaviors=null;this.kernel=kernelNeeded(this.document)?new BehaviorKernel(this,{gazeFactory:GazeRuntime,locomotionFactory:LocomotionRuntime}):null;
     this.graph=this.document.behaviorGraph&&this.document.presentation!=='sequence'?new (this.kernel?.Runtime||BehaviorRuntime)(this.document,{apply:(action,payload)=>this.applyGraphAction(action,payload),host:this.kernel?.host(false)}):null;
@@ -83,14 +84,14 @@ export class SceneController {
   }
   pointer(command){this.frame();this.applyingPointer=true;try{this.pointers.input(command);}finally{this.applyingPointer=false;}if(!this.replaying)this.record({type:'pointer',command:{...command}});}
   applyGraphAction(action,payload){const previous=this.applyingGraph;this.applyingGraph=true;try{if(action.type==='object'){const ok=this.objectCommand(action.command);if(action.id)this.kernel?.objectOutcome(action,ok);}else if(action.type==='input')this.setInput(action.actor,action.input,action.value);else if(action.type==='ensemble')this.triggerEnsemble(action.event,payload);else if(action.type==='emitter'){this.ensemble?.setEmitterEnabled?.(action.emitter,action.enabled);this.ensemble?.drain(this);}else if(action.type==='event')this.emit({type:action.event,...payload});else this.kernel?.action(action);}finally{this.applyingGraph=previous;}}
-  dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.graph&&!this.actorBehaviors)return false;if(!this.replaying)this.record({type:'dispatch',event,payload:safe});this.ensemble?.sync(this,this.ensembleCast());const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.graph?.dispatch(event,safe)||false;tickSceneGraph(this,0,this.idleActors());{const idle=this.idleActors();this.kernel?.settle(()=>{tickActorBehaviors(this,0,idle);tickSceneGraph(this,0,idle);});}return accepted||scoped;}
+  dispatch(event,payload={}){const safe=validateBehaviorEvent(this.document,event,payload);if(!this.graph&&!this.actorBehaviors)return false;if(!this.replaying)this.record({type:'dispatch',event,payload:safe});this.ensemble?.sync(this,this.ensembleCast());const scoped=this.actorBehaviors?.dispatch(event,safe)||false,accepted=this.graph?.dispatch(event,safe)||false;settleGraphs(this);return accepted||scoped;}
   setActorVariable(actor,name,value){const spec=this.document.actorBehaviors?.find(s=>s.actor===actor);validateBehaviorVariable(spec?.graph,name,value);if(!this.actorBehaviors)return;this.actorBehaviors.setVariable(actor,name,value);this.record({type:'actor-variable',actor,name,value});}
   dispatchActor(actor,event,payload={}){return this.dispatch(event,{...payload,actor});}
   setVariable(name,value){validateBehaviorVariable(this.document.behaviorGraph,name,value);if(!this.graph)return;if(!this.replaying)this.record({type:'variable',name,value});this.graph.setVariable(name,value);tickSceneGraph(this,0,this.idleActors());}
   // Members another action owns (previewed, physical or with a non-campfire action) sit out the ensemble.
   ensembleCast(){return new Set(this.actors.filter(a=>a.preview||a.behavior.mode!=='animated'||(a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire')).map(a=>a.actor.id));}
   idleActors(){return new Set(this.actors.filter(a=>a.sleeping||a.preview||a.behavior.mode!=='animated').map(a=>a.actor.id));}
-  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble||!ensembleEvents.includes(type))throw new Error('Unknown ensemble event.');this.ensemble.sync(this,this.ensembleCast());this.ensemble.trigger(type,payload,this.applyingGraph);this.ensemble?.drain(this);if(!this.replaying)this.record({type:'ensemble',event:type,payload});}
+  triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble||!ensembleEvents.includes(type))throw new Error('Unknown ensemble event.');this.ensemble.sync(this,this.ensembleCast());this.ensemble.trigger(type,payload,this.applyingGraph);this.ensemble?.drain(this);if(!this.replaying)this.record({type:'ensemble',event:type,payload});if(this.reducedMotion&&!this.applyingGraph)settleGraphs(this);}
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(event){if(!this.replaying)for(const fn of this.listeners)fn({...event,time:this.time});}
   respond(a,state,duration=.2,strength=1){

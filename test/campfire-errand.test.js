@@ -84,7 +84,7 @@ test('the helper carries the roasting stick upright while walking and back-facin
 import {IllustrationController} from '../src/illustration.js';
 import {BehaviorRuntime} from '../src/behaviors.js';
 import {ActorBehaviorRuntime} from '../src/actor-behaviors.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
+import {AnyCampfireEnsemble as CampfireEnsemble} from '../src/ensemble-legacy.js';
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
 import {kernelProviders,jointPoint,fireState} from './helpers/choreography.js';
 import {sampleClip,wrapAngle} from '../src/index.js';

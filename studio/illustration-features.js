@@ -3,7 +3,7 @@ import {applyMotionLayers,ActorBehaviorRuntime} from '@posecraft/runtime/feature
 import {SceneObjects} from '../src/scene-objects.js';
 import {PropGameRuntime} from '../src/prop-games.js';
 import {BottleFluid} from '../src/bottle-fluid.js';
-import {CampfireEnsemble} from '../src/ensemble.js';
+import {AnyCampfireEnsemble} from '../src/ensemble-legacy.js';
 import {applyContacts} from '../src/contacts.js';
 import {kernelNeeded} from '../src/kernel-refs.js';
 
@@ -18,7 +18,7 @@ export const basePreviewFeatures=Object.freeze({
  objectFactory:SceneObjects,
  gameFactory:PropGameRuntime,
  fluidFactory:BottleFluid,
- ensembleFactory:CampfireEnsemble,
+ ensembleFactory:AnyCampfireEnsemble,
  contactSolver:applyContacts,
 });
 
