@@ -63,7 +63,7 @@ export function Wwwzard({ scene }) {
 }
 ```
 
-Pass `features` when the scene uses motion layers, contacts, actor behaviors, shared scene objects, prop games or bottle fluid (every Wwwzard scene uses `illustrationFeatures`); add `mountRenderer` from `@posecraft/runtime/canvas` for Canvas scenes. Without a required provider, mounting reports a missing-provider error. Keep `scene` and `features` referentially stable, such as an imported JSON document or a memoized fetch result. Replacing it remounts playback. The adapter disposes playback on unmount and React Strict Mode cleanup. It is a client component in frameworks that distinguish server and client components.
+Pass `features` with every provider the scene needs, spread from the [opt-in entries](#opt-in-feature-entries) below: `illustrationFeatures` for motion layers, contacts and actor behaviors (every Wwwzard scene uses it), and the objects, prop-games, fluid, kernel and locomotion providers for scenes that use them. Add `mountRenderer` from `@posecraft/runtime/canvas` for Canvas scenes. Without a required provider, mounting reports a missing-provider error. Keep `scene` and `features` referentially stable, such as an imported JSON document or a memoized fetch result. Replacing it remounts playback. The adapter disposes playback on unmount and React Strict Mode cleanup. It is a client component in frameworks that distinguish server and client components.
 
 ## Supported pre-alpha scope
 
@@ -73,17 +73,22 @@ The built-in providers cover animated 2D actors, clips, path deformation, animat
 
 Optional capabilities ship as separate subpath entries so sites only download what their scenes use. Spread the needed frozen provider objects into `mountIllustration`, `createIllustrationController`, `supportsIllustration` or the React `features` prop:
 
-| Subpath | Frozen provider | Provides | Named exports |
-|---|---|---|---|
-| `@posecraft/runtime/features` | `illustrationFeatures` | `contactSolver`, `motionLayerSolver`, `actorBehaviorFactory` | `applyMotionLayers`, `ActorBehaviorRuntime` |
-| `@posecraft/runtime/objects` | `objectFeatures` | `objectFactory` | `SceneObjects`, `objectGrip`, `validateObjectCommand`, `objectEventPayload` |
-| `@posecraft/runtime/prop-games` | `propGameFeatures` | `objectFactory`, `gameFactory` (includes objects) | `PropGameRuntime`, `predictIntercept` |
-| `@posecraft/runtime/fluid` | `fluidFeatures` | `fluidFactory`, `mountBottleControls` | `BottleFluid`, `mountBottleControls`, `BottleMotionSignal`, `polygonArea`, `clipWaterPolygon`, `waterSurface` |
-| `@posecraft/runtime/kernel` | `kernelFeatures` | `kernelFactory`, `gazeFactory` — roles, reservations, broadcasts, command completions, speech, switchable contacts, gaze | `BehaviorKernel`, `GazeRuntime`, `validateKernelDocument`, `assertKernelDocument` |
-| `@posecraft/runtime/locomotion` | `locomotionFeatures` | `locomotionFactory` (use with `kernelFeatures`) | `LocomotionRuntime` |
-| `@posecraft/runtime/state` | `stateFeatures` | `gameState` for `controller.snapshot()` / `restore()` | `captureGameState`, `restoreGameState`, `validateGameState`, `gameSceneSignature` |
-| `@posecraft/runtime/canvas` | — | `mountRenderer` for `renderer: 'canvas'` | `mountRenderer`, `mountCanvas`, `renderCanvas`, `pickDrawing`, `drawingViewport`, `evaluateDrawing`, `CanvasCapabilityError` |
-| `@posecraft/runtime/sprite-puppet` | — | Standalone sprite-puppet playback with shared decoded atlases | `mountSpritePuppet`, `validateSpritePuppet`, `compileSpritePuppet`, `sampleSpritePuppet`, `drawSpritePuppet`, `drawSpriteFrame`, `spriteAtlasDimensions`, `spriteAtlasCacheStats`, `createSpritePuppetEmbed` |
+| Subpath | Frozen provider | Provides | Named exports | Added gzip (measured / limit) |
+|---|---|---|---|---|
+| `@posecraft/runtime` (root) | — | Scene validation, illustration controller, SVG rendering, `mountIllustration` | See `index.d.ts` | 77,336 B / 82,850 B (whole entry) |
+| `@posecraft/runtime/features` | `illustrationFeatures` | `contactSolver`, `motionLayerSolver`, `actorBehaviorFactory` | `applyMotionLayers`, `ActorBehaviorRuntime` | 201 B / 250 B |
+| `@posecraft/runtime/canvas` | — | `mountRenderer` for `renderer: 'canvas'` | `mountRenderer`, `mountCanvas`, `renderCanvas`, `pickDrawing`, `drawingViewport`, `evaluateDrawing`, `CanvasCapabilityError` | 8,308 B / 9,150 B |
+| `@posecraft/runtime/react` | — | React adapter (optional peer `react`) | `PosecraftIllustration` | 584 B / 650 B |
+| `@posecraft/runtime/animation` | — | Low-level skeletal API for custom rigs | `AnimationController`, interpolation, forward kinematics, two-bone IK | 230 B / 250 B |
+| `@posecraft/runtime/objects` | `objectFeatures` | `objectFactory` | `SceneObjects`, `objectGrip`, `validateObjectCommand`, `objectEventPayload` | 3,663 B / 4,050 B |
+| `@posecraft/runtime/prop-games` | `propGameFeatures` | `objectFactory`, `gameFactory` (includes objects) | `PropGameRuntime`, `predictIntercept` | 10,437 B / 11,500 B |
+| `@posecraft/runtime/fluid` | `fluidFeatures` | `fluidFactory`, `mountBottleControls` | `BottleFluid`, `mountBottleControls`, `BottleMotionSignal`, `polygonArea`, `clipWaterPolygon`, `waterSurface` | 9,022 B / 9,950 B |
+| `@posecraft/runtime/kernel` | `kernelFeatures` | `kernelFactory`, `gazeFactory`: roles, reservations, broadcasts, timers, command completions, speech, switchable contacts, gaze | `BehaviorKernel`, `GazeRuntime`, `validateKernelDocument`, `assertKernelDocument` | 11,173 B / 11,350 B |
+| `@posecraft/runtime/locomotion` | `locomotionFeatures` | `locomotionFactory` (use with `kernelFeatures`) | `LocomotionRuntime`, `validateLocomotion`, `assertLocomotion` | 7,050 B / 7,700 B |
+| `@posecraft/runtime/state` | `stateFeatures` | `gameState` for `controller.snapshot()` / `restore()` | `captureGameState`, `restoreGameState`, `validateGameState`, `gameSceneSignature` | 5,811 B / 6,000 B |
+| `@posecraft/runtime/sprite-puppet` | — | Standalone sprite-puppet playback with shared decoded atlases | `mountSpritePuppet`, `validateSpritePuppet`, `compileSpritePuppet`, `sampleSpritePuppet`, `drawSpritePuppet`, `drawSpriteFrame`, `spriteAtlasDimensions`, `spriteAtlasCacheStats`, `createSpritePuppetEmbed` and lower-level draw-list helpers | 10,729 B / 12,000 B |
+
+**Added gzip** is the gzip size an entry adds on top of the root entry, as measured by `npm run test:runtime-consumer` (`packages/runtime/test/consumer.mjs`), which fails above the limit. Figures are for this release build. The root entry plus `features` and the reference Wwwzard scene must stay within 100 KiB gzip; it measured 102,073 of 102,400 B.
 
 ```js
 import { mountIllustration, supportsIllustration } from '@posecraft/runtime';
