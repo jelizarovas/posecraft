@@ -9,7 +9,7 @@ export function mountScenePointers(element,document,controller,{isEnabled=()=>tr
   // The frontmost painted entity wins in SVG (event target) and Canvas (reverse draw order).
   const picked=rendererHit(element,e),entity=e.target.closest?.('[data-actor],[data-emitter-actor],[data-scene-actor]'),id=picked?.actor||entity?.dataset.actor||entity?.dataset.emitterActor||entity?.dataset.sceneActor,front=picked||e.target.closest?.('[data-actor],[data-emitter-actor],[data-scene-actor],[data-prop],[data-object]')?.dataset,prop=front?.prop,object=front?.object;
   if(gesture==='click'&&(prop||object)){const hits=bindings.filter(b=>b.gesture==='click'&&(prop&&b.prop===prop||object&&b.object===object));if(hits.length)return hits.map(b=>({b,distance:0,match:true}));}
-  const eligible=bindings.filter(b=>b.gesture===gesture&&(b.actor===id||gesture==='hover-fast'&&b.radius)&&(!b.direction||(b.direction==='left'?dx<0:dx>0)));
+  const eligible=bindings.filter(b=>b.actor!==undefined&&b.gesture===gesture&&(b.actor===id||gesture==='hover-fast'&&b.radius)&&(!b.direction||(b.direction==='left'?dx<0:dx>0)));
   if(!eligible.length)return [];
   const part=picked?.part||e.target.closest?.('[data-part]')?.dataset.part||e.target.closest?.('[data-source-part]')?.dataset.sourcePart||e.target.closest?.('[data-scene-part]')?.dataset.scenePart;
   const frames=controller.frame().actors,cache=new Map();

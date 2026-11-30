@@ -32,7 +32,7 @@ export class IllustrationController {
  setInput(actor:string,name:string,value:string|number|boolean):void;
  setBehavior(actor:string,settings:BehaviorSettings):void;
  interact(actor:string,type:Interaction,strength?:number):void;
- dispatch(event:string,payload?:{actor?:string;x?:number;y?:number}):boolean;
+ dispatch(event:string,payload?:import('./behaviors.js').BehaviorPayload):boolean;
  setActorVariable(actor:string,name:string,value:boolean|number):void;dispatchActor(actor:string,event:string,payload?:import('./behaviors.js').BehaviorPayload):boolean;
  setVariable(name:string,value:number|boolean):void;
  fluidInput(command:FluidCommand):Frame;
@@ -46,5 +46,5 @@ export class IllustrationController {
  step(dt:number):Frame;frame():Frame;seek(time:number):Frame;reset():Frame;play():void;pause():void;rebaseline():void;dispose():void;
  subscribe(listener:(event:SceneEvent)=>void):()=>void;
 }
-export interface IllustrationPlayer {setHostTransition(sample:HostTransitionSample):void;clearHostTransition():void;previewClip(actor:string,clip:string,time:number,overrides?:Record<string,number>):void;clearPreview(actor:string):void;objectCommand(command:ObjectCommand):void;refreshScroll():void;fluidInput(command:FluidCommand):void;enableMotion():Promise<boolean>;disableMotion():void;setVariable(name:string,value:boolean|number):void;pointer(command:PointerCommand):void;controller:IllustrationController;setInput(actor:string,name:string,value:string|number|boolean):void;dispatch(event:string,payload?:{actor?:string;x?:number;y?:number}):void;interact(actor:string,type:Interaction,strength?:number):void;play():void;pause():void;reset():void;seek(time:number):void;dispose():void}
+export interface IllustrationPlayer {setHostTransition(sample:HostTransitionSample):void;clearHostTransition():void;previewClip(actor:string,clip:string,time:number,overrides?:Record<string,number>):void;clearPreview(actor:string):void;objectCommand(command:ObjectCommand):void;refreshScroll():void;fluidInput(command:FluidCommand):void;enableMotion():Promise<boolean>;disableMotion():void;setVariable(name:string,value:boolean|number):void;pointer(command:PointerCommand):void;controller:IllustrationController;setInput(actor:string,name:string,value:string|number|boolean):void;dispatch(event:string,payload?:import('./behaviors.js').BehaviorPayload):void;interact(actor:string,type:Interaction,strength?:number):void;play():void;pause():void;reset():void;seek(time:number):void;dispose():void}
 export function mountIllustration(element:HTMLElement,document:SceneDocument,options?:IllustrationProviders&{stepRate?:number;host?:HTMLElement;hostMotion?:boolean;scroll?:ScrollOptions|false;checkpoints?:CheckpointOptions|false;reducedMotion?:boolean|'system';onEvent?:(event:SceneEvent)=>void;onError?:(error:Error)=>void;label?:string;autoplay?:boolean}):IllustrationPlayer;

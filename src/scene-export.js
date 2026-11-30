@@ -12,7 +12,8 @@ export function inspectSceneFeatures(document) {
   if(scene.canvasDepth)features.push('actor-depth');
   if(scene.objectGames?.some(g=>g.navigation))features.push('navigation');
   if(scene.actorBehaviors?.length)features.push('actor-behaviors');
-  for(const name of scene.requiredFeatures||[])if(name.startsWith('graph-')||name==='target-interactions')features.push(name);
+  // Detect kernel data as well as declarations, so an undeclared rig still selects its provider.
+  for(const name of new Set([...(scene.requiredFeatures||[]).filter(name=>name.startsWith('graph-')||name==='target-interactions'),...(scene.gaze?.length?['graph-gaze']:[]),...(scene.locomotion?.length?['graph-locomotion']:[])]))features.push(name);
   if(kernelNeeded(scene))features.push('graph-kernel');
   if(scene.motionLayers?.length)features.push('motion-layers');
   if(scene.scroll)features.push('scroll-bindings');
