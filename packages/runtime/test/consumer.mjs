@@ -366,7 +366,9 @@ const entryIncrementalGzipLimits={
   'kernel.js':11350,
   // Fire-1: placement space, eased posture, turn-to-face with the profile band, anchor spots and the activity
   // yaw hand-off grew the walker from 5.85 KB to about 6.2 KB gzip; about 10% headroom above that.
-  'locomotion.js':6800,
+  // Fire-2 review: locomotion-profile validation moved here from the kernel entry (src/locomotion-validation.js),
+  // so only walking scenes pay for it; about 7.0 KB gzip with the same ~10% headroom.
+  'locomotion.js':7700,
   'state.js':5750,
   'react.js':650,
   'animation.js':250,

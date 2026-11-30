@@ -18,7 +18,8 @@ export class GazeRuntime {
  tick(dt,time,frame,reduced,disabled){const events=[];
   for(const [actor,s] of Object.entries(this.state)){if(disabled.has(actor))continue;
    if(s.target&&s.until!==null&&(reduced||time+1e-9>=s.until)){events.push({type:'actor.look.completed',actor,id:s.id,gen:s.gen});
-    // Reduced motion completes a timed look at once but holds it, so the look is still seen until the next command.
+    // Reduced motion collapses every duration except named timers: a timed look completes at once (so nothing
+    // awaiting it stalls) and its pose holds until the next command. Graphs hold a beat on screen with a timer.
     if(reduced)s.until=null;else s.target=null;}
    let goal=[0,0,0];if(s.target){const g=this.goal(actor,frame(),s.target,s.weight);if(g)goal=g;else{events.push({type:'actor.command.failed',actor,id:s.id,gen:s.gen,reason:'lost-target'});s.target=null;}}
    const omega=this.entries.get(actor).omega??8,decay=Math.exp(-omega*dt);

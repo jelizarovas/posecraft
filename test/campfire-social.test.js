@@ -105,14 +105,37 @@ test('graph social life replays identically: Scene and Illustration controllers,
  const p=new SceneController(d);try{p.step(5);const a=JSON.stringify(p.frame().behavior),b=(p.frame(),p.frame(),JSON.stringify(p.frame().behavior));assert.equal(a,b);}finally{p.dispose();}
 });
 
-test('reduced motion settles a meteor at once without churn and leaves nobody stuck',()=>{
- const d=createCampfire(),c=new SceneController(d,{reducedMotion:true});
- try{c.step(.1);trigger(c,'meteor');c.step(.05);const a=JSON.stringify(c.actorBehaviors.snapshot()),f=campers(d).map(id=>focus(c,id));
-  for(let i=0;i<40;i++)c.step(.05);assert.equal(JSON.stringify(c.actorBehaviors.snapshot().map(s=>({...s,time:0}))),JSON.stringify(JSON.parse(a).map(s=>({...s,time:0}))),'settled: no further changes');
-  assert.ok(f.every(v=>v===0),'every camper is back on the fire');
-  trigger(c,'conversation');c.step(.05);assert.equal(fireState(c.frame()),'warm');
+test('reduced motion shows a meteor and a conversation as held, readable poses; they finish when motion resumes',()=>{
+ // Contract: with no running clock, broadcast staging, performs, walks and timed looks collapse; named timers wait.
+ // The campfire holds its meteor watch and each conversation turn on named timers, so the settled still is the beat.
+ const d=createCampfire(),c=new SceneController(d,{reducedMotion:true}),members=campers(d),snap=c=>JSON.stringify({graph:(c.graph||c.behaviors).state,roles:roles(c),scopes:c.actorBehaviors.snapshot().map(s=>({...s,time:0})),social:members.map(id=>social(c,id))});
+ try{c.step(.1);trigger(c,'meteor');c.step(.05);const noticer=roles(c).noticer;assert.ok(noticer,'someone notices');
+  assert.equal(social(c,noticer),'pointing');for(const id of members.filter(id=>id!==noticer))assert.equal(social(c,id),'watching',id+' looks up');
+  for(const id of members){assert.equal(focus(c,id),3);assert.equal(c.kernel.gaze.state[id].target?.joint,'meteor-0');}
+  const held=snap(c);for(let i=0;i<40;i++)c.step(.05);assert.equal(snap(c),held,'the watch holds without churn');
+  c.reducedMotion=false;step(c,4);assert.ok(members.every(id=>focus(c,id)===0&&social(c,id)==='none'),'motion resumes and eyes return to the fire');
+  const look=c.kernel.gaze.state[noticer]?.target;assert.deepEqual([look?.x,look?.y],[d.anchors.flames.x,d.anchors.flames.y]);
  }finally{c.dispose();}
+ const e=new SceneController(createCampfire(),{reducedMotion:true});
+ try{e.step(.1);trigger(e,'conversation');e.step(.05);assert.ok(chatting(e),'the conversation opens');const [a,b]=[roles(e).chatA,roles(e).chatB];
+  assert.deepEqual([social(e,a),social(e,b)],['talking','listening']);assert.equal(e.kernel.gaze.state[a].target?.actor,b);assert.equal(e.kernel.gaze.state[b].target?.actor,a,'partners face each other');
+  const held=snap(e);for(let i=0;i<40;i++)e.step(.05);assert.equal(snap(e),held,'the first turn holds');
+  e.reducedMotion=false;until(e,e=>social(e,a)==='listening'&&social(e,b)==='talking',6);until(e,e=>!roles(e).chatA,40);
+ }finally{e.dispose();}
 });
+
+test('a fire that cannot relight mid-conversation releases the talk; everyone recovers when it is lit again',()=>{
+ for(const make of [d=>new SceneController(d),d=>illustration(d,{stepRate:60})]){
+  const d=createCampfire();d.behaviorGraph.handlers.push({event:'disable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:false}]},{event:'enable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:true}]});const c=make(d);
+  try{trigger(c,'conversation');until(c,chatting,5);const pair=[roles(c).chatA,roles(c).chatB];c.dispatch('disable-source');c.dispatch('ignite-fire');c.step(.05);
+   assert.equal(c.frame().behavior.state,'blocked');assert.equal(roles(c).chatA,null,'the conversation is released');assert.ok(!(c.graph||c.behaviors).reservations.some(r=>r.id==='chat'));
+   until(c,c=>members(d).every(id=>focus(c,id)===0),3);for(const id of pair)assert.equal(social(c,id),'none',id+' stops talking');
+   c.dispatch('enable-source');c.step(.05);assert.equal(c.frame().behavior.state,'warm');step(c,1);
+   for(const id of campers(d)){assert.equal(focus(c,id),0);const look=c.kernel.gaze.state[id]?.target;assert.deepEqual([look?.x,look?.y],[d.anchors.flames.x,d.anchors.flames.y],id+' looks back at the warm fire');}
+   trigger(c,'conversation');until(c,chatting,5);
+  }finally{c.dispose();}}
+});
+const members=d=>campers(d);
 
 test('Fire-1 campfires open unchanged with the built-in director and convert explicitly to graph social life; pre-cooking files keep the ensemble',()=>{
  const old=fire1();assert.equal(validateDocument(old).valid,true);assert.ok(old.ensemble.members.every(id=>!old.packs[old.actors.find(a=>a.id===id).pack].inputs.social));

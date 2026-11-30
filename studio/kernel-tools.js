@@ -180,12 +180,13 @@ const conditionList=w=>w===undefined?[]:structuredClone(Array.isArray(w)?w:[w]);
 /** Optional handler conditions (1-4, all must hold): graph variables, and in the scene graph role holders. */
 export function renderConditionsEditor(sceneDoc,g,prefix,when,{owner=null}={}){
  const conds=conditionList(when),roles=owner?[]:Object.keys(sceneDoc.behaviorGraph?.roles||{}),sources=[...Object.keys(g.variables||{}).map(k=>[k,k]),...roles.map(r=>['$role:'+r,'Role · '+r])],holders=actorPickerOptions(sceneDoc,{includeNone:true,noneLabel:'Unbound (null)',includeTrigger:true,includeRoles:true});
- return `<fieldset class="kernel-sub"><legend>Only when (all must hold)</legend>${conds.map((c,j)=>{const role=c.role!==undefined,key=role?'$role:'+c.role:c.variable;return `<div class="two-col">${select(`${prefix}-src-${j}`,'Variable or role',sources,key)}${select(`${prefix}-op-${j}`,'Op',role?['eq','neq']:conditionOps(typeof g.variables[c.variable]),c.op)}</div>${role?select(`${prefix}-val-${j}`,'Holder',holders,c.value===null?'':c.value):typeof g.variables[c.variable]==='boolean'?select(`${prefix}-val-${j}`,'Value',['true','false'],String(c.value)):input(`${prefix}-val-${j}`,'Value',c.value,'number','step="any"')}${button(`${prefix}-remove-${j}`,'Remove condition')}`;}).join('')}${sources.length&&conds.length<4?button(prefix+'-add','Add condition'):''}<p class="note">Without conditions the handler runs on every matching event.</p></fieldset>`;
+ return `<fieldset class="kernel-sub" data-first-source="${esc(sources[0]?.[0])}"><legend>Only when (all must hold)</legend>${conds.map((c,j)=>{const role=c.role!==undefined,key=role?'$role:'+c.role:c.variable;return `<div class="two-col">${select(`${prefix}-src-${j}`,'Variable or role',sources,key)}${select(`${prefix}-op-${j}`,'Op',role?['eq','neq']:conditionOps(typeof g.variables[c.variable]),c.op)}</div>${role?select(`${prefix}-val-${j}`,'Holder',holders,c.value===null?'':c.value):typeof g.variables[c.variable]==='boolean'?select(`${prefix}-val-${j}`,'Value',['true','false'],String(c.value)):input(`${prefix}-val-${j}`,'Value',c.value,'number','step="any"')}${button(`${prefix}-remove-${j}`,'Remove condition')}`;}).join('')}${sources.length&&conds.length<4?button(prefix+'-add','Add condition'):''}<p class="note">Without conditions the handler runs on every matching event.</p></fieldset>`;
 }
 export function wireConditionsEditor(root,g,prefix,when,onChange,notify){
  const $=id=>root.querySelector('#'+id),conds=conditionList(when),write=next=>onChange(next.length?next.length===1?next[0]:next:undefined);
  const make=key=>key.startsWith('$role:')?{role:key.slice(6),op:'eq',value:null}:{variable:key,op:'eq',value:g.variables[key]};
- const add=$(prefix+'-add');if(add)add.onclick=()=>{const key=Object.keys(g.variables||{})[0]??[...root.querySelectorAll(`#${prefix}-src-0 option`)].map(o=>o.value)[0];if(key===undefined)return notify('Add a variable first.');write([...conds,make(key)]);};
+ const add=$(prefix+'-add');if(add)add.onclick=()=>{// The first variable, else the first role (scene graphs that only hold roles have no variables).
+  const key=Object.keys(g.variables||{})[0]??(add.closest('fieldset')?.dataset.firstSource||undefined);if(key===undefined)return notify('Add a variable first.');write([...conds,make(key)]);};
  conds.forEach((c,j)=>{
   const src=$(`${prefix}-src-${j}`);if(src)src.onchange=()=>{const next=conditionList(when);next[j]=make(src.value);write(next);};
   const op=$(`${prefix}-op-${j}`);if(op)op.onchange=()=>{const next=conditionList(when);next[j].op=op.value;write(next);};
@@ -409,17 +410,19 @@ function roleReferences(doc,name){
    if(a.role===name||a.assignRole===name||a.roles?.includes(name)||a.actor===ref||a.target?.actor===ref||a.command?.actor===ref||a.command?.from===ref||Array.isArray(a.target)&&a.target.includes(ref)||Array.isArray(a.exclude)&&a.exclude.includes(ref))refs.push(where);
   }
  };
+ // Handler and edge conditions: one condition or a list; a role condition names the role or compares with it.
+ const usesRole=w=>conditionList(w).some(c=>c?.role===name||c?.value===ref);
  const g=doc.behaviorGraph;
  if(g){
   for(const [s,st] of Object.entries(g.states||{}))checkActions(st.actions,'state '+s);
-  for(const h of g.handlers||[]){if(h.match?.actor===ref)refs.push('handler '+h.event);checkActions(h.actions,'handler '+h.event);}
-  for(const e of g.edges||[]){if(e.when?.role===name||e.when?.value===ref||e.match?.actor===ref)refs.push('branch '+e.id);}
+  for(const h of g.handlers||[]){if(h.match?.actor===ref||usesRole(h.when))refs.push('handler '+h.event);checkActions(h.actions,'handler '+h.event);}
+  for(const e of g.edges||[]){if(usesRole(e.when)||e.match?.actor===ref)refs.push('branch '+e.id);}
   for(const [id,r] of Object.entries(g.activities||{})){for(const k of ['onStart','onSuccess','onFailure'])checkActions(r[k],'recipe '+id);for(const v of [...(r.variants||[]),...(r.failureVariants||[])])checkActions(v.onSuccess,'recipe '+id+' variant');}
  }
  for(const s of doc.actorBehaviors||[]){
   if(s.sensors?.some(b=>b.source==='role.'+name))refs.push('actor sensor '+s.actor);
   for(const [st,v] of Object.entries(s.graph?.states||{}))checkActions(v.actions,'actor '+s.actor+' state '+st);
-  for(const h of s.graph?.handlers||[]){if(h.match?.actor===ref)refs.push('actor '+s.actor+' handler '+h.event);checkActions(h.actions,'actor '+s.actor+' handler '+h.event);}
+  for(const h of s.graph?.handlers||[]){if(h.match?.actor===ref||usesRole(h.when))refs.push('actor '+s.actor+' handler '+h.event);checkActions(h.actions,'actor '+s.actor+' handler '+h.event);}
   for(const e of s.graph?.edges||[])if(e.match?.actor===ref)refs.push('actor '+s.actor+' branch '+e.id);
  }
  for(const c of doc.contacts||[])if(c.actor===ref||c.target?.actor===ref)refs.push('contact '+c.name);

@@ -1,6 +1,7 @@
 // Authored campfire fire recovery and cooking: interruption, disabled flames, reduced motion, perform
 // completions and the helper's path, facing and depth. Reads and drives the scene only through the adapters.
 import test from 'node:test';
+import {assertLocomotion} from '../src/locomotion-validation.js';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {SceneController} from '../src/scene.js';
@@ -226,9 +227,9 @@ import {assertKernelDocument} from '../src/kernel-validation.js';
 import {removeSceneEntity} from '../src/scene-graph.js';
 test('locomotion spots name existing anchors, stay within 16 and go with a removed anchor',()=>{
  const d=createCampfire();assertKernelDocument(d);
- const stray=structuredClone(d);stray.locomotion[0].spots.nowhere={x:300,y:300};assert.throws(()=>assertKernelDocument(stray),/each for an existing anchor/);
- const many=structuredClone(d);for(let i=0;i<17;i++){many.anchors['a'+i]={type:'point',x:i,y:i};many.locomotion[0].spots['a'+i]={x:i,y:i};}delete many.locomotion[0].spots.fire;assert.throws(()=>assertKernelDocument(many),/at most 16 spots/);
- delete many.locomotion[0].spots.a16;assertKernelDocument(many);
+ const stray=structuredClone(d);stray.locomotion[0].spots.nowhere={x:300,y:300};assert.throws(()=>assertLocomotion(stray),/each for an existing anchor/);assert.throws(()=>new SceneController(stray),/each for an existing anchor/,'checked before playback');
+ const many=structuredClone(d);for(let i=0;i<17;i++){many.anchors['a'+i]={type:'point',x:i,y:i};many.locomotion[0].spots['a'+i]={x:i,y:i};}delete many.locomotion[0].spots.fire;assert.throws(()=>assertLocomotion(many),/at most 16 spots/);
+ delete many.locomotion[0].spots.a16;assertLocomotion(many);
  // Removing camper-3 removes the anchor that follows it, and with it camper-0's spot for that anchor; other spots stay.
  const follow=structuredClone(d);follow.anchors.beside={type:'actor',actor:'camper-3'};follow.locomotion[0].spots.beside={x:500,y:400};follow.locomotion[1].spots={beside:{x:510,y:400}};
  const removed=removeSceneEntity(follow,'actor','camper-3');assert.equal(removed.anchors.beside,undefined);

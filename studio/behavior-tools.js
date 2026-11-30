@@ -478,11 +478,14 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     const matchId=($('handler-new-match-id')?.value||'').trim();
     if(!event||!eventName.test(event))return notify('Enter a valid event name.');
     if(matchId&&!safeId.test(matchId))return notify('Match ID must start with a letter and use letters, digits, _ or -.');
-    const match=matchId?{id:matchId}:undefined;
-    const key=handlerKey(event,match,undefined);
-    if(handlers.some(h=>handlerKey(h.event,h.match,h.when)===key))return notify('This event already has a handler (supply a Match ID or conditions to filter another).');
+    const match=matchId?{id:matchId}:undefined,taken=when=>handlers.some(h=>handlerKey(h.event,h.match,h.when)===handlerKey(event,match,when));
+    // A second handler for the same event and filter starts with a condition (the first variable, else the first
+    // scene role) so it differs; the author then edits the condition in the handler's "Only when" list.
+    let when;if(taken(undefined)){const variable=Object.keys(g.variables||{})[0],role=owner()?undefined:Object.keys(sd.behaviorGraph?.roles||{})[0];when=variable!==undefined?{variable,op:'eq',value:g.variables[variable]}:role!==undefined?{role,op:'eq',value:null}:undefined;
+     if(!when||taken(when))return notify('This event already has a handler with that filter; supply a Match ID or edit the existing handler conditions.');}
     handlerIndex=handlers.length;
-    graph(g=>(g.handlers??=[]).push({event,...(match?{match}:{}),actions:[]}));
+    graph(g=>(g.handlers??=[]).push({event,...(match?{match}:{}),...(when?{when}:{}),actions:[]}));
+    if(when)notify('Added a second handler with a condition; edit "Only when" so it describes this case.');
    });
    click('handler-remove',()=>graph(g=>g.handlers.splice(handlerIndex,1)));
    if(cur)actions($('handler-actions'),cur.actions,fn=>graph(g=>fn(g.handlers[handlerIndex].actions)));

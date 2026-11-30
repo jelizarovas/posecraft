@@ -290,10 +290,11 @@ function socialCamper(scope,i,members){
   {event:'stargaze',when:focus(0),actions:[...attend(4),social('stars'),look({type:'point',...(starAt[i]||starAt[0])},{}),{type:'timer',id:'stars-done',event:'stars-done',after:{min:6,max:11}}]},
   {event:'stars-done',when:focus(4),actions:rest},
   // The noticer points for a moment and keeps tracking the streak; followers turn when the news reaches them.
-  {event:'meteor-notice',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('pointing'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor',duration:3.4}),{type:'timer',id:'point-down',event:'point-down',after:{min:1.5,max:1.5}}]},
+  // The watch is held by a named timer (not a timed look), so it stays on screen while reduced motion stops the clock.
+  {event:'meteor-notice',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('pointing'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor'}),{type:'timer',id:'point-down',event:'point-down',after:{min:1.5,max:1.5}},{type:'timer',id:'meteor-done',event:'meteor-done',after:{min:3.4,max:3.4}}]},
   {event:'point-down',when:focus(3),actions:[social('watching')]},
-  {event:'meteor-follow',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('watching'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor',duration:2.6})]},
-  {event:'actor.look.completed',match:{id:'meteor'},when:focus(3),actions:rest},
+  {event:'meteor-follow',when:{variable:'focus',op:'neq',value:2},actions:[...attend(3),social('watching'),look({type:'joint',actor:'night',joint:'meteor-0'},{id:'meteor'}),{type:'timer',id:'meteor-done',event:'meteor-done',after:{min:2.6,max:2.6}}]},
+  {event:'meteor-done',when:focus(3),actions:rest},
   {event:'actor.command.failed',match:{id:'meteor'},when:focus(3),actions:rest},
   {event:'glance',actions:[{type:'timer',id:'glance',event:'glance',after:{min:6,max:13}}]},
   ...(neighbor?[{event:'glance',when:focus(0),actions:[look({type:'joint',actor:neighbor,joint:'head'},{id:'glance',duration:1.6})]}]:[]),
@@ -306,7 +307,7 @@ function withCampfireSocial(scene){
  for(const id of members){const pack=scene.packs[scene.actors.find(a=>a.id===id).pack];pack.inputs.social??={type:'string',default:'none',options:[...SOCIAL]};}
  for(const [i,id] of members.entries()){const scope=scene.actorBehaviors.find(s=>s.actor===id);if(scope&&!Object.hasOwn(scope.graph.variables,'focus'))socialCamper(scope,i,members);}
  scene.anchors={...scene.anchors,flames:{type:'point',x:400,y:318}};
- scene.gaze=[...(scene.gaze||[]).filter(e=>!members.includes(e.actor)),...members.map(actor=>({actor,joint:'head',maxYaw:50,maxPitch:22,omega:6}))];
+ scene.gaze=[...(scene.gaze||[]).filter(e=>!members.includes(e.actor)),...members.map(actor=>({actor,joint:'head',maxYaw:24,maxPitch:9,omega:6}))];
  Object.assign(g.roles,{chatA:{candidates:[...members],initial:null},chatB:{candidates:[...members],initial:null},noticer:{candidates:[...members],initial:null}});
  g.variables.turns=0;g.variables.beats=0;g.variableBounds={...g.variableBounds,beats:{min:0,max:2}};
  const awake={variable:'focus',op:'neq',value:2},free=[{variable:'focus',op:'eq',value:0},{variable:'cooking',op:'eq',value:false},{variable:'busy',op:'eq',value:false}];
@@ -317,18 +318,20 @@ function withCampfireSocial(scene){
   chat:{actions:[{type:'reserve',id:'chat',roles:['chatA','chatB'],pool:[...members],where:free,order:'random',onSuccess:'chat-ready',onFailure:'chat-none'}]},
   // A turns to B and starts; B turns back. Turns alternate until one of them winds it down.
   'chat-open':{actions:[{type:'set',variable:'turns',value:0},{type:'broadcast',event:'chat-begin',target:[role('chatA'),role('chatB')]},{type:'lookAt',actor:role('chatA'),target:{type:'joint',actor:role('chatB'),joint:'head'}},input(role('chatA'),'talking'),input(role('chatB'),'listening')]},
-  'chat-a':{actions:[{type:'add',variable:'turns',value:1},{type:'lookAt',actor:role('chatB'),target:{type:'joint',actor:role('chatA'),joint:'head'}},input(role('chatA'),'talking'),input(role('chatB'),'listening')]},
-  'chat-b':{actions:[{type:'add',variable:'turns',value:1},input(role('chatB'),'talking'),input(role('chatA'),'listening')]},
+  // Each turn is held by the named 'turn' timer, so a conversation stays readable while reduced motion stops the clock.
+  'chat-a':{actions:[{type:'add',variable:'turns',value:1},{type:'timer',id:'turn',event:'turn',after:{min:2.4,max:4.2}},{type:'lookAt',actor:role('chatB'),target:{type:'joint',actor:role('chatA'),joint:'head'}},input(role('chatA'),'talking'),input(role('chatB'),'listening')]},
+  'chat-b':{actions:[{type:'add',variable:'turns',value:1},{type:'timer',id:'turn',event:'turn',after:{min:2.2,max:4}},input(role('chatB'),'talking'),input(role('chatA'),'listening')]},
   // Each partner's own graph ends its part (face, attention and look) when the farewell reaches it.
-  'chat-close':{actions:[input(role('chatA'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:.2,max:.6},stagger:{min:.2,max:.6}},{type:'release',id:'chat'}]},
+  'chat-close':{actions:[{type:'cancelTimer',id:'turn'},input(role('chatA'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:.2,max:.6},stagger:{min:.2,max:.6}},{type:'release',id:'chat'}]},
   // A startled partner ends the talk; the other keeps looking at them for a beat before turning back to the fire.
-  'chat-abort':{actions:[input(role('chatA'),'listening'),input(role('chatB'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:1.2,max:1.8}},{type:'release',id:'chat'}]},
+  'chat-abort':{actions:[{type:'cancelTimer',id:'turn'},input(role('chatA'),'listening'),input(role('chatB'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:1.2,max:1.8}},{type:'release',id:'chat'}]},
   // A meteor hushes the talk; the meteor broadcasts turn both heads. A partner the news does not reach ends its
   // part when the late farewell arrives (partners who looked up have moved on and ignore it).
-  'chat-hush':{actions:[input(role('chatA'),'listening'),input(role('chatB'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:4.2,max:4.8}},{type:'release',id:'chat'}]},
+  'chat-hush':{actions:[{type:'cancelTimer',id:'turn'},input(role('chatA'),'listening'),input(role('chatB'),'listening'),{type:'broadcast',event:'chat-end',target:[role('chatA'),role('chatB')],delay:{min:4.2,max:4.8}},{type:'release',id:'chat'}]},
   drowse:{actions:[{type:'broadcast',id:'drowse',event:'drowsy',target:'one',where:free}]},
   stargaze:{actions:[{type:'broadcast',id:'stargaze',event:'stargaze',target:'one',where:free}]}});
- g.states.cold.actions.push({type:'release',id:'chat'},{type:'broadcast',event:'chill',target:'all'});
+ // Every way out of a conversation releases it: losing the fire (doused or blocked) ends the talk and everyone huddles.
+ for(const id of ['cold','blocked'])g.states[id].actions.push({type:'cancelTimer',id:'turn'},{type:'release',id:'chat'},{type:'broadcast',event:'chill',target:'all'});
  g.states.approach.actions.push({type:'lookAt',actor:'$role.helper',target:{type:'anchor',name:'fire'}});
  g.handlers.push(
   {event:'social-beat',actions:[{type:'add',variable:'beats',value:1},{type:'timer',id:'social',event:'social-beat',after:{min:7,max:16}}]},
@@ -346,8 +349,8 @@ function withCampfireSocial(scene){
   on('beat-chat','warm','chat','social-beat',{weight:50}),...[['beat-doze','drowse',22],['beat-stars','stargaze',18],['beat-quiet','warm',10]].map(([id,to,weight])=>on(id,'warm',to,'social-beat',{weight,when:{variable:'beats',op:'gt',value:1}})),
   on('asked-chat','warm','chat','conversation'),on('chat-ready','chat','chat-open','chat-ready'),on('chat-none','chat','warm','chat-none'),
   after('first-turn','chat-open','chat-a',.5,.9),
-  after('a-to-b','chat-a','chat-b',2.4,4.2,{weight:4,when:{variable:'turns',op:'lt',value:6}}),after('a-winds-down','chat-a','chat-close',2.4,4.2,{when:{variable:'turns',op:'gt',value:1}}),
-  after('b-to-a','chat-b','chat-a',2.2,4,{weight:4,when:{variable:'turns',op:'lt',value:6}}),after('b-winds-down','chat-b','chat-close',2.2,4),
+  on('a-to-b','chat-a','chat-b','turn',{weight:4,when:{variable:'turns',op:'lt',value:6}}),on('a-winds-down','chat-a','chat-close','turn',{when:{variable:'turns',op:'gt',value:1}}),
+  on('b-to-a','chat-b','chat-a','turn',{weight:4,when:{variable:'turns',op:'lt',value:6}}),on('b-winds-down','chat-b','chat-close','turn'),
   after('chat-closed','chat-close','warm',0,0),after('chat-aborted','chat-abort','warm',0,0),after('chat-hushed','chat-hush','warm',0,0),
   after('dozed','drowse','warm',0,0),after('stargazed','stargaze','warm',0,0),
   ...chatting.flatMap(from=>[on('meteor-'+from,from,'chat-hush','meteor'),...['chatA','chatB'].map(r=>on('startled-'+r+'-'+from,from,'chat-abort','camper-startled',{when:{role:r,op:'eq',value:'$actor'}})),...(douse?[{...douse,id:'douse-'+from,from}]:[])]),

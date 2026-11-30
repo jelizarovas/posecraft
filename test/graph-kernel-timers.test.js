@@ -102,3 +102,16 @@ test('spatial gaze turns the face toward the target whether the body faces the c
    const up=forward(id,a.transform.x,a.transform.y-400);assert.ok(up[2]>5,`${id}: a target above raises the face (pitch ${up[2].toFixed(1)})`);}
  }finally{c.dispose();}
 });
+
+test('restored timers and deliveries keep (due, serial) order, and a frozen clock flushes an actor graph\'s pending deliveries',()=>{
+ const d=scene({requiredFeatures:['graph-timers'],behaviorGraph:graph({handlers:[{event:'go',actions:[{type:'timer',id:'late',event:'x',after:{min:2,max:2}},{type:'timer',id:'early',event:'x',after:{min:1,max:1}}]}]})});
+ const a=new SceneController(d);try{a.dispatch('go');const saved=captureGameState(a);assert.deepEqual(saved.behavior.timers.map(t=>t.id),['early','late']);saved.behavior.timers.reverse();
+  const b=new SceneController(d);try{restoreGameState(b,saved);assert.deepEqual(b.graph.timers.map(t=>t.id),['early','late'],'restore sorts by due time');}finally{b.dispose();}}finally{a.dispose();}
+ // An actor graph's own broadcast is pending when the clock freezes (reduced motion after a checkpoint restore).
+ const s=scene({requiredFeatures:['graph-broadcast','actor-behaviors'],behaviorGraph:graph(),actorBehaviors:['a','b'].map((actor,i)=>({id:'g-'+actor,actor,graph:{seed:5+i,variables:{heard:0},initial:'idle',states:{idle:{actions:[]}},edges:[],handlers:[
+  {event:'shout',actions:[{type:'broadcast',event:'hey',target:'others',delay:{min:.5,max:.5}}]},{event:'hey',actions:[{type:'add',variable:'heard',value:1}]}]}}))});
+ assert.equal(errors(s),'');
+ const live=new SceneController(s);try{live.dispatch('shout',{actor:'a'});const scope=live.actorBehaviors.scopes.find(v=>v.spec.actor==='a');assert.equal(scope.runtime.deliveries.length,1);const checkpoint=captureIllustrationState(live);
+  const frozen=new SceneController(s,{reducedMotion:true});try{restoreIllustrationState(frozen,checkpoint);frozen.step(.05);assert.equal(frozen.actorBehaviors.scopes.find(v=>v.spec.actor==='b').runtime.variables.heard,1,'delivered with no running clock');}finally{frozen.dispose();}
+ }finally{live.dispose();}
+});

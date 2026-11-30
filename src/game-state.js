@@ -46,7 +46,9 @@ function restoreGraph(runtime,state,time){
  // graph activities and queued events are deliberately not resumable promises.
  runtime.queue=[];runtime.activities.actions.clear();runtime.transitions=0;runtime.droppedEvents=0;
  if(runtime.roles)runtime.roles=state.roles?copy(state.roles):Object.fromEntries(Object.entries(runtime.graph.roles).map(([k,r])=>[k,r.initial??null]));
- if(runtime.deliveries){runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:Math.round((time+remaining)*1e6)}));runtime.timers=(state.timers||[]).map(({remaining,...t})=>({...copy(t),due:Math.round((time+remaining)*1e6)}));runtime.serial=state.serial||0;}
+ if(runtime.deliveries){runtime.reservations=copy(state.reservations||[]);runtime.deliveries=(state.deliveries||[]).map(({remaining,...d})=>({...copy(d),due:Math.round((time+remaining)*1e6)}));runtime.timers=(state.timers||[]).map(({remaining,...t})=>({...copy(t),due:Math.round((time+remaining)*1e6)}));runtime.serial=state.serial||0;
+  // Restored queues keep the runtime's (due, serial) order whatever order the save lists them in.
+  for(const list of [runtime.deliveries,runtime.timers])list.sort((x,y)=>x.due-y.due||x.serial-y.serial);}
 }
 const actorIds=document=>new Set(document.actors.map(a=>a.id)),eventName=/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/,idName=/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 // Roles, reservations and pending broadcast deliveries (relative to the save time).
