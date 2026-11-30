@@ -22,9 +22,9 @@ try{
   await page.locator('#toast').filter({hasText:'Poster exported'}).waitFor();
   const exporting=page.waitForEvent('download');await page.locator('#export').click();
   const saved=JSON.parse(await fs.readFile(await (await exporting).path(),'utf8'));
-  const expected=await exportScenePoster(saved,{idPrefix:'pc-'+saved.id});
+  const expected=await exportScenePoster(saved);assert.equal(expected.idPrefix,'pc-'+saved.id,'shared default prefix');
   assert.equal(expected.mode,'css');assert.equal(svg,expected.svg,'Studio and the Node API produce the same poster');
-  assert.doesNotMatch(svg,/<script|<animate|\son\w+=/i);assert.match(svg,/\[data-theme=dark\] \.pc-wwwzard-stories\{/);
+  assert.doesNotMatch(svg,/<script|<animate|\son\w+=/i);assert.match(svg,/<style>:root,\[data-theme=light\]\{--pc-wwwzard-stories-0:[^}]*\}\[data-theme=dark\]\{--pc-wwwzard-stories-0:/);
   // The poster renders as an image on its own, without the page's theme CSS.
   const size=await page.evaluate(async svg=>{const image=new Image();image.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));await image.decode();return [image.naturalWidth,image.naturalHeight];},svg);
   assert.ok(size[0]>0&&size[1]>0);

@@ -23,7 +23,7 @@ For 2D document edits, use `DocumentStore.transact` or `posecraft edit`. Transac
 
 The repository CLI exposes `capabilities`, `inspect`, `validate`, `preview` and `simulate` through `node tools/cli.mjs`. Use the commands relevant to the edit; these are not a mandatory sequence or a capability inventory for the native and map APIs. Director has separate episode commands documented in its guide.
 
-To give a website embed an instant placeholder, export the scene's first frame with `node tools/export-scene-poster.mjs <scene.json> --out <dir> --prefix <id>`, or use Studio's **Export poster**. The poster is the runtime's own first frame as static SVG, with light and dark paint switched by `[data-theme=dark]`. Inline it, give each poster a distinct prefix, and remove it when `mountIllustration` returns.
+To give a website embed an instant placeholder, export the scene's first frame with `node tools/export-scene-poster.mjs <scene.json> --out <dir>` (the prefix defaults to `pc-<scene id>`), or use Studio's **Export poster**. The poster is the runtime's own first frame as static SVG, with light and dark paint following the nearest `[data-theme=light]` or `[data-theme=dark]` ancestor. Inline it, give each poster a distinct prefix, and remove it right after `mountIllustration` returns and the host has set its theme input.
 
 Use the selected API's schema and affected runtime code to resolve stale documentation or unsupported fields. Preserve the distinction between authored poses, contact constraints and physical simulation when describing results.
 

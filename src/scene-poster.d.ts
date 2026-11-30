@@ -11,13 +11,17 @@ export interface PosterTheme {
   light?:number;
   /** Input value for the dark theme. Default 1. */
   dark?:number;
-  /** Ancestor selector that switches the poster to dark paint. Default "[data-theme=dark]". */
+  /** Selector for elements that set light paint for their descendants. Default "[data-theme=light]". */
+  lightSelector?:string;
+  /** Selector for elements that set dark paint for their descendants. Default "[data-theme=dark]".
+   * The nearest ancestor matching either selector decides; with neither, the poster is light. */
   darkSelector?:string;
 }
 export interface ScenePosterOptions {
   /** Feature providers mountIllustration needs for this scene. exportScenePoster loads them. */
   providers?:IllustrationProviders&Record<string,unknown>;
-  /** Prefix for every id and the root class. Letters, digits, - and _; starts with a letter. */
+  /** Prefix for every id and themed custom property. Letters, digits, - and _; starts with a
+   * letter. Defaults to scenePosterPrefix(document). */
   idPrefix?:string;
   /** Accessible name on the root. Defaults to the scene name. */
   label?:string;
@@ -35,9 +39,15 @@ export interface ScenePoster {
   variants:{light:string;dark?:string};
   /** Actors whose theme input the poster sets. */
   actors:string[];
+  idPrefix:string;
+  lightSelector?:string;
   darkSelector?:string;
   reason?:string;
 }
+/** The default idPrefix shared by the API, Studio and the CLI: "pc-" and the scene id. */
+export function scenePosterPrefix(document:{id?:string}):string;
+/** Merge light and dark renderSVG output for one scene into a themed poster. */
+export function mergeScenePosterThemes(lightMarkup:string,darkMarkup:string,options?:{idPrefix?:string;label?:string;lightSelector?:string;darkSelector?:string}):Omit<ScenePoster,'actors'|'idPrefix'>;
 /** The first frame mountIllustration paints, before any time advances. */
 export function scenePosterFrame(document:SceneDocument,options?:{providers?:ScenePosterOptions['providers'];inputs?:PosterInputs}):{document:SceneDocument;frame:Frame};
 /** Render a complete scene document's first frame as a static, script-free SVG poster. */

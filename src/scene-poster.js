@@ -73,23 +73,22 @@ function canonical(markup,{idPrefix,label}){
   renameIds(svg,idPrefix);return svg;
 }
 // Remove attributes that equal what the element would paint without them: initial values
-// of non-inherited properties, default gradient geometry, stroke settings of unstroked
-// leaves, and visibility="visible" under visible ancestors outside referenced subtrees.
+// of non-inherited properties, default gradient geometry and stroke settings of unstroked
+// leaves. visibility="visible" is kept: unlike inheriting, it shows through host CSS that
+// hides an ancestor, and the poster must react to host CSS exactly as the runtime does.
 function simplify(svg){
-  const used=references(svg),isLeaf=node=>!node.children.some(child=>child.tag);
+  const isLeaf=node=>!node.children.some(child=>child.tag);
   let inheritedStroke=false;walk(svg,node=>{if(node.attrs&&(!isLeaf(node)||node.tag==='use')&&(attr(node,'stroke')!==undefined||/stroke/.test(attr(node,'style')||'')))inheritedStroke=true;});
-  const visit=(node,visible,referenced)=>{
-    const id=attr(node,'id'),inside=referenced||(id!==undefined&&used.has(id)),leaf=isLeaf(node),unstroked=leaf&&attr(node,'stroke')==='none',ownVisibility=attr(node,'visibility'),styled=attr(node,'style')||'';
+  const visit=node=>{
+    const unstroked=isLeaf(node)&&attr(node,'stroke')==='none';
     node.attrs=node.attrs.filter(([key,value])=>!(
       key==='display'&&value==='inline'||key==='opacity'&&value==='1'||key==='transform'&&!value.trim()||key==='clipPathUnits'&&value==='userSpaceOnUse'
       ||node.tag==='linearGradient'&&attr(node,'gradientUnits')===undefined&&attr(node,'href')===undefined&&((key==='x1'||key==='y1'||key==='y2')&&value==='0'||key==='x2'&&value==='1')
       ||node.tag==='stop'&&key==='offset'&&value==='0'
-      ||unstroked&&(key==='stroke-width'||key==='stroke-linejoin'||key==='stroke-linecap'||key==='stroke'&&!inheritedStroke)
-      ||key==='visibility'&&value==='visible'&&visible&&!inside));
-    const next=/visibility/.test(styled)?false:ownVisibility===undefined?visible:ownVisibility==='visible';
-    for(const child of node.children)if(child.tag)visit(child,next,inside);
+      ||unstroked&&(key==='stroke-width'||key==='stroke-linejoin'||key==='stroke-linecap'||key==='stroke'&&!inheritedStroke)));
+    for(const child of node.children)if(child.tag)visit(child);
   };
-  visit(svg,true,false);
+  visit(svg);
 }
 // Pruning can orphan an id that only a hidden group referenced; repeat until stable.
 function finish(svg){for(let before='';;){simplify(svg);dropUnreferencedIds(svg);prune(svg);const after=serializePosterMarkup(svg);if(after===before)return svg;before=after;}}
@@ -100,6 +99,9 @@ export function canonicalPosterSVG(markup,{idPrefix='pc-poster',label,sorted=fal
   const svg=finish(canonical(markup,{idPrefix,label}));
   return serializePosterMarkup(sorted?sortAttributes(svg):svg);
 }
+
+/** The default idPrefix, shared by the API, Studio and the CLI: "pc-" and the scene id. */
+export const scenePosterPrefix=document=>('pc-'+String(document.id??'scene').replace(/[^\w-]+/g,'-')).slice(0,64);
 
 const themeActors=(document,input)=>document.actors.filter(actor=>document.packs[actor.pack]?.inputs?.[input]?.type==='number').map(actor=>actor.id);
 
@@ -117,25 +119,32 @@ function renderVariant(document,{providers,inputs,label}){
 }
 
 const CSS_PROPERTIES=new Set(['fill','stroke','opacity','fill-opacity','stroke-opacity','stop-color','stop-opacity','visibility','display']);
+// Elements that display:none removes from painting, so a per-theme copy can be toggled.
+const TOGGLEABLE=new Set(['path','rect','circle','ellipse','line','polyline','polygon','use','image','text']);
+// Content drawn through a reference. display does not remove a <stop>, and clip, mask and
+// filter content is not toggled here, so inside these only paint values may change.
+const REFERENCED_CONTENT=new Set(['linearGradient','radialGradient','pattern','filter','mask','clipPath','marker','symbol']);
+const PAINT=new Set(['fill','stroke','opacity','fill-opacity','stroke-opacity','stop-color','stop-opacity']);
 class PosterThemeError extends Error {}
 
-// Align the light and dark trees. Paint differences become custom properties; a leaf whose
-// geometry differs is emitted once per theme and the other copy is hidden.
-function mergeThemes(light,dark,vars){
-  const variable=(a,b)=>{const key=a+'\n'+b;if(!vars.has(key))vars.set(key,{name:`--p${vars.size.toString(36)}`,light:a,dark:b});return `var(${vars.get(key).name})`;};
-  const merge=(a,b)=>{
+// Align the light and dark trees. Paint differences become custom properties; a leaf shape
+// whose geometry differs is emitted once per theme and the other copy is hidden.
+function mergeThemes(light,dark,vars,idPrefix){
+  const variable=(a,b)=>{const key=a+'\n'+b;if(!vars.has(key))vars.set(key,{name:`--${idPrefix}-${vars.size.toString(36)}`,light:a,dark:b});return `var(${vars.get(key).name})`;};
+  const merge=(a,b,referenced)=>{
     if(a.text!==undefined||b.text!==undefined){if(a.text!==b.text)throw new PosterThemeError('Text differs between themes.');return [a];}
     if(a.tag!==b.tag||a.children.length!==b.children.length||a.attrs.length!==b.attrs.length||a.attrs.some(([key],i)=>b.attrs[i][0]!==key))throw new PosterThemeError(`Theme changes the structure of <${a.tag}>.`);
     if(attr(a,'style')!==undefined)throw new PosterThemeError('Rendered SVG already uses inline styles.');
     const changed=a.attrs.filter(([key,value],i)=>b.attrs[i][1]!==value).map(([key])=>key);
+    if(referenced&&changed.some(key=>!PAINT.has(key)))throw new PosterThemeError(`Theme changes ${changed.join(', ')} of <${a.tag}> inside a gradient, pattern, filter, mask or clip; emit theme variants instead.`);
     if(changed.some(key=>!CSS_PROPERTIES.has(key))){
-      if(a.children.length||attr(a,'id'))throw new PosterThemeError(`Theme changes ${changed.join(', ')} of <${a.tag}>; emit theme variants instead.`);
+      if(a.children.length||attr(a,'id')||!TOGGLEABLE.has(a.tag))throw new PosterThemeError(`Theme changes ${changed.join(', ')} of <${a.tag}>; emit theme variants instead.`);
       return [[a,'inline','none'],[b,'none','inline']].filter(([node])=>attr(node,'display')!=='none').map(([node,shown,hidden])=>({tag:node.tag,attrs:[...node.attrs.filter(([key])=>key!=='display'),['style',`display:${variable(shown,hidden)}`]],children:[]}));
     }
-    const styles=changed.map(key=>`${key}:${variable(attr(a,key),attr(b,key))}`);
-    return [{tag:a.tag,attrs:[...a.attrs.filter(([key])=>!changed.includes(key)),...(styles.length?[['style',styles.join(';')]]:[])],children:a.children.flatMap((child,i)=>merge(child,b.children[i]))}];
+    const styles=changed.map(key=>`${key}:${variable(attr(a,key),attr(b,key))}`),inside=referenced||REFERENCED_CONTENT.has(a.tag);
+    return [{tag:a.tag,attrs:[...a.attrs.filter(([key])=>!changed.includes(key)),...(styles.length?[['style',styles.join(';')]]:[])],children:a.children.flatMap((child,i)=>merge(child,b.children[i],inside))}];
   };
-  return merge(light,dark)[0];
+  return merge(light,dark,false)[0];
 }
 
 /** Resolve a theme-merged poster to the static SVG one theme displays. Used to verify
@@ -153,25 +162,35 @@ export function resolvePosterTheme(markup,theme,{sorted=false}={}){
  * Render a scene's first frame as a static, script-free SVG poster.
  * `providers` are the feature providers mountIllustration needs (see illustrationProviders
  * in illustration-entry.js). `theme.input` names a numeric actor input; when the scene has
- * one, the light and dark values are merged into one SVG whose themed paint is switched by
- * `theme.darkSelector` on an ancestor. When a theme changes more than paint, only the two
- * static variants are returned.
+ * one, the light and dark values are merged into one SVG whose themed paint follows the
+ * nearest ancestor matching `theme.lightSelector` or `theme.darkSelector`. When a theme
+ * changes more than paint, only the two static variants are returned.
  */
-export function renderScenePoster(document,{providers={},idPrefix='pc-poster',label,inputs={},theme={}}={}){
-  if(!/^[a-zA-Z][\w-]{0,63}$/.test(idPrefix))throw new Error('idPrefix must start with a letter and use letters, digits, - or _.');
-  const {input='night',light=0,dark=1,darkSelector='[data-theme=dark]'}=theme===false?{}:theme;
-  if(/[{}<]/.test(darkSelector))throw new Error('darkSelector must be a plain CSS selector.');
+export function renderScenePoster(document,{providers={},idPrefix=scenePosterPrefix(document),label,inputs={},theme={}}={}){
+  const {input='night',light=0,dark=1,...selectors}=theme===false?{}:theme;
   const themed=theme===false?[]:themeActors(document,input);
   const withTheme=value=>{const merged=structuredClone(inputs);for(const actor of themed)merged[actor]={...merged[actor],[input]:value};return merged;};
-  const render=value=>{return canonical(renderVariant(document,{providers,inputs:withTheme(value),label}),{idPrefix,label});};
-  if(!themed.length){const svg=serializePosterMarkup(finish(render(undefined)));return {mode:'static',svg,variants:{light:svg},actors:[]};}
-  const lightTree=render(light),darkTree=render(dark),variants={light:serializePosterMarkup(finish(structuredClone(lightTree))),dark:serializePosterMarkup(finish(structuredClone(darkTree)))};
-  if(variants.light===variants.dark)return {mode:'static',svg:variants.light,variants,actors:themed};
+  const render=value=>renderVariant(document,{providers,inputs:withTheme(value),label});
+  if(!themed.length){const svg=serializePosterMarkup(finish(canonical(render(undefined),{idPrefix:checkPrefix(idPrefix),label})));return {mode:'static',svg,variants:{light:svg},actors:[],idPrefix};}
+  return {...mergeScenePosterThemes(render(light),render(dark),{idPrefix,label,...selectors}),actors:themed,idPrefix};
+}
+
+const checkPrefix=idPrefix=>{if(!/^[a-zA-Z][\w-]{0,63}$/.test(idPrefix))throw new Error('idPrefix must start with a letter and use letters, digits, - or _.');return idPrefix;};
+
+/** Merge a scene's light and dark renderSVG output into one poster. Themed paint becomes
+ * custom properties named --<idPrefix>-N, set on the root and on every element matching
+ * the light or dark selector, so the nearest such ancestor decides by inheritance. */
+export function mergeScenePosterThemes(lightMarkup,darkMarkup,{idPrefix='pc-poster',label,lightSelector='[data-theme=light]',darkSelector='[data-theme=dark]'}={}){
+  checkPrefix(idPrefix);
+  for(const selector of [lightSelector,darkSelector])if(typeof selector!=='string'||!selector.trim()||/[{}<;]/.test(selector))throw new Error('lightSelector and darkSelector must be plain CSS selectors.');
+  const lightTree=canonical(lightMarkup,{idPrefix,label}),darkTree=canonical(darkMarkup,{idPrefix,label});
+  const variants={light:serializePosterMarkup(finish(structuredClone(lightTree))),dark:serializePosterMarkup(finish(structuredClone(darkTree)))};
+  if(variants.light===variants.dark)return {mode:'static',svg:variants.light,variants};
   const vars=new Map();let merged;
-  try{merged=mergeThemes(lightTree,darkTree,vars);}catch(error){if(error instanceof PosterThemeError)return {mode:'variants',svg:null,variants,actors:themed,reason:error.message};throw error;}
-  const entries=[...vars.values()],css=`.${idPrefix}{${entries.map(v=>`${v.name}:${v.light}`).join(';')}}${darkSelector} .${idPrefix}{${entries.map(v=>`${v.name}:${v.dark}`).join(';')}}`;
-  merged.attrs.push(['class',idPrefix]);merged.children.unshift({tag:'style',attrs:[],children:[{text:css}]});
-  return {mode:'css',svg:serializePosterMarkup(finish(merged)),variants,actors:themed,darkSelector};
+  try{merged=mergeThemes(lightTree,darkTree,vars,idPrefix);}catch(error){if(error instanceof PosterThemeError)return {mode:'variants',svg:null,variants,reason:error.message};throw error;}
+  const entries=[...vars.values()],css=`:root,${lightSelector}{${entries.map(v=>`${v.name}:${v.light}`).join(';')}}${darkSelector}{${entries.map(v=>`${v.name}:${v.dark}`).join(';')}}`;
+  merged.children.unshift({tag:'style',attrs:[],children:[{text:css}]});
+  return {mode:'css',svg:serializePosterMarkup(finish(merged)),variants,lightSelector,darkSelector};
 }
 
 /** renderScenePoster with the scene's optional feature providers loaded on demand. */
