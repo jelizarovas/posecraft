@@ -37,18 +37,22 @@ function face(add,t,{blink=false,worried=false,smile=true,oh=false,chew=null,dis
  for(const [id,v] of [['camp-original',0],['camp-point',0],['camp-eyes',blink?0:1],['camp-eye-shine',blink?0:1],['camp-blink',blink?1:0],['camp-brows',worried?0:1],['camp-worried',worried?1:0],['camp-smile',smile&&!oh&&!chewing?1:0],['camp-oh',oh?1:0],['camp-blow',0],['camp-chew-open',chewing?chew:0],['camp-chew-closed',chewing?1-chew:0],['camp-cheeks',chewing?.45:cheeks],['camp-cold',0],['camp-chatter',0],['camp-angry',0],['camp-startle',0],['camp-sweat',0],['camp-disappointed',disappointed],['camp-shout',0],['camp-notice',notice]])add(id+'.opacity',t,v,'step');
 }
 function bake(c,duration,spec){
- const tracks={},add=(k,t,v,e='linear')=>{(tracks[k]??=[]).push([t,Math.round(v*1e4)/1e4||0,e]);},n=Math.round(duration*24);
+ const tracks={},add=(k,t,v,e='linear')=>{(tracks[k]??=[]).push([time(t),Math.round(v*1e4)/1e4||0,e]);},n=Math.round(duration*24);
  for(let f=0;f<=n;f++){const t=f/24,s=spec(t),depth=Math.cos(s.yaw*rad)<0?-1:1;
   add('root.yaw',t,s.yaw);add('root.x',t,0);add('root.y',t,s.rootY||0);add('root.rotation',t,s.lean||0);add('root.pitch',t,0);
   for(const foot of ['leftFoot','rightFoot']){add(foot+'.y',t,0);add(foot+'.rotation',t,0);}
   for(const [name,side,hand,bend] of [['hold',c.sign,s.hold,-c.sign],['take',-c.sign,s.take,c.sign]]){const a=armPose({x:side*27,y:0},hand,bend);add(name+'-upper.rotation',t,a.upper);add(name+'-elbow.rotation',t,a.lower);add(name+'-hand.rotation',t,a.hand);add(name+'-upper.z',t,42*depth);}
   const k=s.stick;add('skewer.opacity',t,1);add('skewer.x',t,k.base.x);add('skewer.y',t,k.base.y);add('skewer.rotation',t,k.rotation);add('skewer.bend',t,k.bend||0);add('skewer.z',t,43*depth);
-  const d=s.food;add('food.x',t,d.x);add('food.y',t,d.y);add('food.z',t,44*depth);add('food.rotation',t,d.rotation||0);add('food.bend',t,0);add('food.opacity',t,d.opacity??1,'step');add('toast.opacity',t,s.toast??.3);add('snack-flame.opacity',t,s.flame||0);add('snack-flame.rotation',t,Math.sin(t*12)*12);
+  const d=s.food;add('food.x',t,d.x);add('food.y',t,d.y);add('food.z',t,44*depth);add('food.rotation',t,d.rotation||0);add('food.bend',t,0);add('food.opacity',t,d.opacity??1,'step');add('toast.opacity',t,s.toast??.3);add('snack-flame.opacity',t,s.flame||0);add('snack-flame.rotation',t,s.flame?Math.sin(t*12)*12:0);
   add('head.rotation',t,s.roll||0);add('head.yaw',t,0);add('head.pitch',t,s.pitch||0);
   face(add,t,{blink:(t+c.i*1.1)%3.1<.12,...s.face});
  }
- return {duration:n/24,loop:false,tracks:simplify(prune(tracks))};
+ return {duration:time(n/24),loop:false,tracks:compact(simplify(prune(tracks)))};
 }
+// Key times at 0.1 ms. A constant track keeps one key. An easing only matters on a key that starts a segment
+// between different values, so it is dropped elsewhere (the last key, and keys followed by the same value).
+const time=t=>Math.round(t*1e4)/1e4;
+function compact(tracks){for(const [key,keys] of Object.entries(tracks)){const out=keys.every(k=>k[1]===keys[0][1])?[keys[0]]:keys;tracks[key]=out.map((k,i)=>{const next=out[i+1];return next&&next[1]!==k[1]?[k[0],k[1],k[2]]:[k[0],k[1]];});}return tracks;}
 // Drops keys that linear interpolation of their neighbours reproduces within 0.01 (stepped keys are kept).
 function simplify(tracks){for(const [key,keys] of Object.entries(tracks)){const out=[keys[0]];for(let i=1;i<keys.length-1;i++){const a=out.at(-1),b=keys[i],c=keys[i+1];if(a[2]!=='linear'||b[2]!=='linear'){out.push(b);continue;}const v=a[1]+(c[1]-a[1])*(b[0]-a[0])/(c[0]-a[0]);if(Math.abs(v-b[1])>.01)out.push(b);else{let ok=true;for(let j=out.length&&keys.indexOf(a)+1;j<=i;j++){const w=a[1]+(c[1]-a[1])*(keys[j][0]-a[0])/(c[0]-a[0]);if(Math.abs(w-keys[j][1])>.01){ok=false;break;}}if(!ok)out.push(b);}}if(keys.length>1)out.push(keys.at(-1));tracks[key]=out;}return tracks;}
 const stickOf=p=>({base:p.base,rotation:p.stickRotation,bend:Math.max(0,1-p.projected/p.length)});
@@ -170,7 +174,7 @@ export function withCampfireSharing(scene){
  Object.assign(g.roles,{giver:{candidates:[...members],initial:null},receiver:{candidates:[...members],initial:null},caller:{candidates:[...members],initial:null}});
  Object.assign(g.variables,{sharing:0,shareAttend:0,shareHelp:0});
  const idle={variable:'sharing',op:'eq',value:0},free=[{variable:'focus',op:'eq',value:0},{variable:'cooking',op:'eq',value:false},{variable:'busy',op:'eq',value:false}];
- const stop=['give-up','share-stuck','help-check','let-go'].map(id=>({type:'cancelTimer',id})),endShare=[...stop,object({type:'enable',enabled:false}),{type:'broadcast',event:'share-over',target:'all',where:{variable:'focus',op:'eq',value:5}},{type:'release',id:'share'},{type:'release',id:'share-to'},set('sharing',0)];
+ const stop=['give-up','share-stuck','help-check','let-go'].map(id=>({type:'cancelTimer',id})),endShare=[...stop,object({type:'enable',enabled:false}),{type:'broadcast',event:'share-over',target:'all',where:{variable:'focus',op:'eq',value:5}},{type:'release',id:'share'},{type:'release',id:'share-to'},{type:'role',role:'caller',actor:null},set('sharing',0)];
  g.states.warm.actions.push({type:'timer',id:'share-clock',event:'share-beat',after:{min:30,max:50},keep:true});
  Object.assign(g.states,{
   'share-pick':{actions:[{type:'reserve',id:'share',roles:['giver'],pool:[...members],where:free,order:'random',onSuccess:'share-giver',onFailure:'share-none'}]},
@@ -225,5 +229,7 @@ export function withCampfireSharing(scene){
  * moves from the ensemble into clips, recipes, contacts, a snack object and graph states. */
 export function convertCampfireSharing(document){
  if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.chatA||document.ensemble.members.some(id=>document.actorBehaviors?.find(s=>s.actor===id)?.graph.variables?.focus===undefined))throw Error('Convert the campfire conversations, dozing and meteors first.');
+ // Already converted: nothing to add, and the revision stays.
+ if(document.behaviorGraph.roles.giver)return document;
  const scene=withCampfireSharing(structuredClone(document));scene.revision++;return scene;
 }
