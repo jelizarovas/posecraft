@@ -22,8 +22,8 @@ try {
   await page.locator('[data-select-joint="leftHand"]').click();
   // The cast pack's wrist drivers are listed with their channels and stops.
   await page.locator('.joint-drivers .driver').first().waitFor();
-  assert.equal(await page.locator('.joint-drivers .driver').count(), 3);
-  assert.deepEqual(await page.locator('[data-driver-channel]').evaluateAll(s => s.map(e => e.value)), ['leftGrip.bend', 'nearRetract.bend', 'waveNear.bend']);
+  assert.equal(await page.locator('.joint-drivers .driver').count(), 5);
+  assert.deepEqual(await page.locator('[data-driver-channel]').evaluateAll(s => s.map(e => e.value)), ['leftGrip.bend', 'nearRetract.bend', 'waveNear.bend', 'clutchNear.bend', 'heartNear.bend']);
   const original = joint(await saved(page) || {packs: {wwzard: {joints: []}}}, 'wwzard', 'leftHand')?.drivers ?? null;
   // Edit the retract driver's last stop.
   const stop = page.locator('[data-stop="1.2.1"]');
@@ -33,6 +33,9 @@ try {
   // An invalid edit (stop values out of order) is rejected by the schema.
   await page.locator('[data-stop="1.1.0"]').fill('5'); await page.locator('[data-stop="1.1.0"]').press('Tab');
   assert.equal(joint(await saved(page), 'wwzard', 'leftHand').drivers[1].stops[1][0], .5, 'out-of-order stop rejected');
+  // The inspector shows the kept value again and the message names the problem.
+  await page.waitForFunction(() => document.querySelector('[data-stop="1.1.0"]')?.value === '0.5');
+  assert.match(await page.locator('#toast').textContent(), /Driver 2 stop values must increase: stop 3 \(1\) is not above stop 2 \(5\)/);
   // Undo restores the authored stop; redo reapplies it.
   await page.locator('#undo').click();
   assert.equal(joint(await saved(page), 'wwzard', 'leftHand').drivers[1].stops[2][1], -48);
@@ -40,6 +43,20 @@ try {
   await page.locator('#redo').click();
   assert.equal(joint(await saved(page), 'wwzard', 'leftHand').drivers[1].stops[2][1], -50);
   await page.locator('#undo').click();
+
+  // The pack's expression crossfade is a Motion inspector setting with undo.
+  await page.locator('[data-panel="motion"]').click();
+  assert.equal(await page.locator('#expression-blend').inputValue(), '0.45');
+  await page.locator('#expression-blend').fill('0.8'); await page.locator('#expression-blend').press('Tab');
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.packs.wwzard.expressionBlend === .8, key);
+  await page.locator('#expression-blend').fill('9'); await page.locator('#expression-blend').press('Tab');
+  await page.waitForFunction(() => document.querySelector('#expression-blend')?.value === '0.8');
+  assert.equal((await saved(page)).packs.wwzard.expressionBlend, .8, 'out-of-range blend rejected');
+  await page.locator('#undo').click();
+  assert.equal((await saved(page)).packs.wwzard.expressionBlend, .45);
+  await page.locator('#redo').click();
+  assert.equal((await saved(page)).packs.wwzard.expressionBlend, .8);
+  await page.locator('[data-panel="pose"]').click();
 
   // Second rig: Ona's head gains a driver authored entirely in Studio.
   await page.locator('#actors').selectOption('ona');
@@ -77,9 +94,14 @@ try {
   await fresh.locator('.joint-drivers .driver').first().waitFor();
   assert.equal(await fresh.locator('[data-driver-channel="0"]').inputValue(), 'leftArm.rotation');
   assert.equal(await fresh.locator('[data-stop="0.2.1"]').inputValue(), '14');
+  // The blend setting reopened with the project.
+  assert.equal(project.packs.wwzard.expressionBlend, .8);
+  await fresh.locator('#actors').selectOption('wwzard'); await fresh.locator('[data-panel="motion"]').click();
+  assert.equal(await fresh.locator('#expression-blend').inputValue(), '0.8');
+  await fresh.locator('[data-panel="pose"]').click(); await fresh.locator('#actors').selectOption('ona'); await fresh.locator('[data-select-joint="head"]').click();
   // Removing the only driver deletes the field.
   await fresh.locator('[data-remove-driver="0"]').click();
   await fresh.waitForFunction(() => !document.querySelector('.joint-drivers .driver'));
   assert.equal(errors.length, 0, errors.join('\n'));
-  console.log('Joint driver editor: listed, edited, validated, undone, authored on a second rig, saved and reopened.');
+  console.log('Joint driver editor and expression blend: listed, edited, validated, undone, authored on a second rig, saved and reopened.');
 } finally { await browser.close(); }

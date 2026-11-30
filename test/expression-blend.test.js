@@ -7,7 +7,9 @@ import {wwzardEmotions} from '../examples/wwzard-cast.js';
 import {SceneController, STEP} from '../src/scene.js';
 import {IllustrationController} from '../src/illustration-core.js';
 import {captureIllustrationState} from '../src/illustration-checkpoint.js';
-import {expressionOffsets, stepExpression} from '../src/expression-blend.js';
+import {expressionOffsets, keyedExpressionOffsets, stepExpression} from '../src/expression-blend.js';
+import {EpisodeController} from '../src/episode.js';
+import {createAnimationPreview} from '../src/animation-preview.js';
 import {validateDocument} from '../src/schema.js';
 import {spatialKinematics} from '../src/spatial.js';
 import {drawnShape} from './helpers/wwzard-geometry.js';
@@ -156,4 +158,76 @@ test('every emotion pair changes without a pop: bounded per-frame displacement a
   // The fastest legitimate move is the raised hand dropping back to the keys
   // over the 0.45 s state blend.
   assert.ok(worst[0] <= 6, `per-frame displacement ${worst[0].toFixed(2)} px (${worst[1]})`);
+});
+
+test('keyed expression history is the live blend as a pure function of time', () => {
+  const pack = {expressions: {a: {x: 0}, b: {x: 10, y: 4}, c: {x: -10}}, expressionBlend: .4};
+  const keys = [[0, 'a'], [1, 'b'], [1.2, 'b'], [1.3, 'c'], [3, 'c']];
+  // The same history stepped live at 120 Hz.
+  const state = {emotion: 'a', from: null, elapsed: 0}, dt = 1 / 120;
+  for (let i = 1; i <= 360; i++) {
+    const time = i * dt, emotion = [...keys].reverse().find(k => k[0] <= time + 1e-9)[1];
+    stepExpression(pack, state, emotion, dt);
+    // Live stepping samples an interrupted blend's start one tick late; the
+    // keyed history samples it at the key. They agree within one tick of motion
+    // (x moves at most 1.5 * 20 / 0.4 units per second here), exactly otherwise.
+    const tolerance = Math.abs(time - 1.3) < .41 ? 1.5 * 20 / .4 * dt : 1e-6;
+    near(keyedExpressionOffsets(pack, 'a', keys, time), {x: 0, y: 0, ...expressionOffsets(pack, state)}, `t=${time.toFixed(3)}`, tolerance);
+  }
+  // Before a key, at it and after the blend; a repeated emotion is not a new blend.
+  assert.deepEqual(keyedExpressionOffsets(pack, 'a', keys, .99), {x: 0});
+  assert.deepEqual(keyedExpressionOffsets(pack, 'a', keys, 1), {x: 0, y: 0});
+  assert.deepEqual(keyedExpressionOffsets(pack, 'a', [[1, 'b'], [1.2, 'b']], 1.4), {x: 10, y: 4});
+  assert.deepEqual(keyedExpressionOffsets({...pack, expressionBlend: 0}, 'a', keys, 1), {x: 10, y: 4}, 'zero duration switches at once');
+  assert.deepEqual(keyedExpressionOffsets(pack, 'b', undefined, 5), {x: 10, y: 4});
+});
+
+test('Director episodes crossfade keyed expressions and stay deterministic under seek', () => {
+  const project = createDemo('www-after-hours'), start = 8, key = 1.1; // goodnight: surprised -> relieved at 1.1 s
+  const pack = project.scenes[project.shots.find(s => s.id === 'goodnight').scene].packs.wwzard;
+  assert.ok(Math.abs(pack.expressions.surprised['hat.rotation'] - pack.expressions.relieved['hat.rotation']) > 5, 'the key changes the hat');
+  const controller = new EpisodeController(project), wizardAt = (c, t) => c.frame(start + t).actors.find(a => a.id === 'wwzard');
+  // The brim (hat joint) moves continuously through the key instead of jumping.
+  const hat = t => wizardAt(controller, t).world.hat;
+  const jump = Math.hypot(hat(key + 1e-6).x - hat(key - 1e-6).x, hat(key + 1e-6).y - hat(key - 1e-6).y);
+  assert.ok(jump < .01, `hat jumps ${jump.toFixed(3)} units at the key`);
+  let largest = 0;
+  for (let t = key - .1; t < key + .6; t += 1 / 60) { const a = hat(t), b = hat(t + 1 / 60); largest = Math.max(largest, Math.hypot(b.x - a.x, b.y - a.y)); }
+  const settled = wizardAt(controller, key + .5), keyed = wizardAt(controller, key - .01);
+  const zero = Object.fromEntries([...Object.keys(pack.expressions.surprised), ...Object.keys(pack.expressions.relieved)].map(k => [k, 0]));
+  near({...zero, ...settled.expression}, {...zero, ...pack.expressions.relieved}, 'settled on relieved', 1e-9);
+  near({...zero, ...keyed.expression}, {...zero, ...pack.expressions.surprised}, 'surprised before the key', 1e-9);
+  // Seeking: any order of sampling gives identical frames.
+  const fresh = new EpisodeController(project), times = [key + .2, key - .3, key + .05, 3, key + .2];
+  for (const t of [...times].reverse()) controller.frame(start + t);
+  for (const t of times) assert.deepEqual(wizardAt(fresh, t).pose, wizardAt(controller, t).pose, `seek to ${t}`);
+  assert.ok(largest < 3, `hat moves at most ${largest.toFixed(2)} units per 60 Hz frame through the blend`);
+});
+
+test('clip preview guides use the live blend state, matching the paused controller mid-blend', () => {
+  const doc = soloWizard(), c = new SceneController(structuredClone(doc));
+  c.setInput('wwzard', 'emotion', 'surprised'); advance(c, 1.5);
+  c.setInput('wwzard', 'emotion', 'sad'); advance(c, .2);
+  const a = c.actors.find(x => x.actor.id === 'wwzard');
+  assert.ok(a.expression.from, 'paused mid-blend');
+  const studio = c.previewClip('wwzard', 'greet', .9).actors.find(x => x.id === 'wwzard').pose;
+  const guided = createAnimationPreview(doc, c.frame(), {actor: 'wwzard', clip: 'greet', expression: a.expression}).sample(.9).actors.find(x => x.id === 'wwzard').pose;
+  near(guided, studio, 'mid-blend guide', 1e-9);
+  const settled = createAnimationPreview(doc, c.frame(), {actor: 'wwzard', clip: 'greet'}).sample(.9).actors.find(x => x.id === 'wwzard').pose;
+  assert.ok(Math.abs(settled['hat.rotation'] - studio['hat.rotation']) > .5, 'without the state the guide would pop to the settled offsets');
+});
+
+test('a sleeping actor holds its blend with its clip time and resumes it without a pop', () => {
+  const c = new SceneController(soloWizard());
+  c.setInput('wwzard', 'emotion', 'surprised'); advance(c, 1.5);
+  c.setInput('wwzard', 'emotion', 'sad'); advance(c, .15);
+  const a = c.actors.find(x => x.actor.id === 'wwzard'), held = structuredClone(a.expression), clipTime = a.runtime.layers[0].time;
+  const before = wizard(c).pose;
+  c.setActorSleeping('wwzard', true); advance(c, 3);
+  assert.deepEqual(a.expression, held, 'asleep, the blend is frozen like the clip it colors');
+  assert.equal(a.runtime.layers[0].time, clipTime);
+  c.setActorSleeping('wwzard', false);
+  near(wizard(c).pose, before, 'woken frame continues the frozen one', 1e-9);
+  advance(c, (c.document.packs.wwzard.expressionBlend ?? .25) - .15 + STEP);
+  assert.equal(a.expression.from, null, 'the remaining blend completes after waking');
 });

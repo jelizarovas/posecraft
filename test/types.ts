@@ -277,7 +277,7 @@ void kernelActionTypes; void senseActors;
 
 // Driver-aware joint offsets and expression crossfades are typed exports.
 import {drivenOffset as typedDriven, jointOffset as typedJointOffset} from 'posecraft';
-import {expressionOffsets as typedExpressionOffsets, stepExpression as typedStepExpression, type ExpressionState} from 'posecraft/expression-blend';
+import {expressionOffsets as typedExpressionOffsets, keyedExpressionOffsets as typedKeyedOffsets, stepExpression as typedStepExpression, type ExpressionState} from 'posecraft/expression-blend';
 import type {CharacterPack as TypedPack} from 'posecraft/schema';
 const drivenJoint={id:'hand',x:1,y:2,drivers:[{channel:'arm.rotation',stops:[[0,0,0],[90,4,-2]] as [number,number,number][]}]};
 const drivenAt:[number,number]=typedDriven(drivenJoint,{},[{id:'arm',rotation:45}]);
@@ -285,4 +285,6 @@ const offsetAt:[number,number]=typedJointOffset(drivenJoint,{'hand.x':1});
 const blendPack:Pick<TypedPack,'expressions'|'expressionBlend'>={expressions:{happy:{'head.rotation':-3}},expressionBlend:.4};
 const blendState:ExpressionState={emotion:'neutral',from:null,elapsed:0};
 const shown:Record<string,number>=typedExpressionOffsets(blendPack,typedStepExpression(blendPack,blendState,'happy',1/120),undefined,false);
-void drivenAt;void offsetAt;void shown;
+const keyedShown:Record<string,number>=typedKeyedOffsets(blendPack,'neutral',[[1.1,'happy']],1.3);
+const blendGuides=createAnimationPreview(scene,player.frame(),{actor:scene.actors[0].id,clip:"idle",expression:blendState});
+void drivenAt;void offsetAt;void shown;void keyedShown;void blendGuides;

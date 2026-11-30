@@ -27,10 +27,26 @@ export function addStop(stops) {
   return [...stops.slice(0, -1), [fixed((a[0] + b[0]) / 2), fixed((a[1] + b[1]) / 2), fixed((a[2] + b[2]) / 2)], b];
 }
 
+/** Why a driver list cannot be saved, naming the driver and stop, or null.
+ * Studio checks this before committing so the message is specific; the
+ * shared schema keeps only a short generic error for the website bundle. */
+export function driverProblem(drivers) {
+  for (const [d, driver] of drivers.entries()) {
+    const name = `Driver ${d + 1}`;
+    if (driver.stops.length < 2) return `${name} needs at least two stops.`;
+    for (const [s, stop] of driver.stops.entries()) {
+      if (!stop.every(Number.isFinite)) return `${name} stop ${s + 1} needs finite numbers.`;
+      if (s && stop[0] <= driver.stops[s - 1][0]) return `${name} stop values must increase: stop ${s + 1} (${stop[0]}) is not above stop ${s} (${driver.stops[s - 1][0]}).`;
+    }
+  }
+  return null;
+}
+
 /** Append the drivers section to `container` for `joint` of `packId`. */
-export function renderJointDrivers(container, {pack, packId, joint, transact, set, esc}) {
+export function renderJointDrivers(container, {pack, packId, joint, transact, set, esc, reject}) {
   const index = pack.joints.indexOf(joint), drivers = joint.drivers || [], path = ['packs', packId, 'joints', index, 'drivers'];
-  const commit = (next, message) => transact([next.length ? set(path, next) : {op: 'delete', path}], message);
+  // A refused edit restores the inspector (reject rebuilds it) and says what is wrong.
+  const commit = (next, message) => { const problem = driverProblem(next); if (problem) return reject ? reject(problem) : transact([], problem); transact([next.length ? set(path, next) : {op: 'delete', path}], message); };
   const options = selected => driverChannels(pack).filter(channel => !channel.startsWith(joint.id + '.')).map(channel => `<option value="${esc(channel)}" ${channel === selected ? 'selected' : ''}>${esc(channel)}</option>`).join('');
   const section = document.createElement('div');
   section.className = 'joint-drivers';
@@ -43,8 +59,8 @@ ${joint.parent ? `<button id="driver-add" class="text-button" ${drivers.length >
   section.querySelector('#driver-add')?.addEventListener('click', () => commit([...drivers, newDriver(pack, joint.id)], 'Driver added.'));
   for (const select of section.querySelectorAll('[data-driver-channel]')) select.onchange = e => commit(edit(next => { next[+select.dataset.driverChannel].channel = e.target.value; }), 'Driver channel changed.');
   for (const input of section.querySelectorAll('[data-stop]')) input.onchange = e => {
-    const [d, s, k] = input.dataset.stop.split('.').map(Number), value = Number(e.target.value);
-    if (!Number.isFinite(value)) return;
+    const [d, s, k] = input.dataset.stop.split('.').map(Number), value = e.target.value === '' ? NaN : Number(e.target.value);
+    if (!Number.isFinite(value)) return reject?.(`Driver ${d + 1} stop ${s + 1} needs a number.`);
     commit(edit(next => { next[d].stops[s][k] = value; }), 'Driver stop changed.');
   };
   for (const button of section.querySelectorAll('[data-add-stop]')) button.onclick = () => commit(edit(next => { const d = +button.dataset.addStop; next[d].stops = addStop(next[d].stops); }), 'Stop added.');

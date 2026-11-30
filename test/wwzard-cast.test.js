@@ -6,7 +6,8 @@ import {assertDocument, validateDocument} from '../src/schema.js';
 import {SceneController, STEP} from '../src/scene.js';
 import {EpisodeController} from '../src/episode.js';
 import {armGaps, clampedChannels, drawnShape, wristDrift, wristSlip} from './helpers/wwzard-geometry.js';
-import {poseDefaults} from '../src/spatial.js';
+import {poseDefaults, spatialKinematics} from '../src/spatial.js';
+import {interpolate} from '../src/index.js';
 
 const advance = (c, seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) c.step(STEP); };
 const wizard = c => c.frame().actors.find(a => a.id === 'wwzard');
@@ -252,6 +253,20 @@ test('quiet emotions use their own hand shapes and silhouettes', () => {
   // Hurt clutches low on the near side and leans the other way.
   const hurt = settled('hurt');
   assert.ok(hurt['waveNear.bend'] < .3 && hurt['torso.rotation'] > 3 && hurt['head.rotation'] < -6, 'hurt guards asymmetrically');
+  // Hurt and relieved hold the near arm in their own sleeve drawings (a belly
+  // clutch, a hand over the heart), not parked on the wave path, with the lit
+  // forearm facet showing and clipped to the sleeve.
+  const relieved = settled('relieved'), world = pose => spatialKinematics(pack, pose).leftHand;
+  assert.ok(hurt['clutchNear.bend'] > .99 && hurt['waveNear.bend'] < .01 && hurt['waveNear.opacity'] > .99, 'hurt clutches');
+  assert.ok(relieved['heartNear.bend'] > .99 && relieved['waveNear.bend'] < .01 && relieved['waveNear.opacity'] > .99, 'relieved lays a hand on the heart');
+  assert.ok(world(relieved).y < world(hurt).y - 15, 'the heart hand sits clearly above the clutching fist');
+  assert.equal(pack.parts.find(p => p.id === 'left-forearm-lit').spatial.mask, 'left-sleeve');
+  assert.ok(!pack.parts.find(p => p.id === 'left-forearm-lit').stroke, 'the lit facet has no outline');
+  // The wink's pinch forms only near the brim, never beside the chest.
+  for (const [time, value] of pack.clips['feel-wink'].tracks['nearPinch.bend']) {
+    const bend = interpolate(pack.clips['feel-wink'].tracks['waveNear.bend'], time);
+    if (bend < .42) assert.equal(value, 0, `pinch at bend ${bend.toFixed(2)} (${time} s)`);
+  }
   // The scared shiver moves the brim tip at least 2 px at 164 px wide and
   // never jumps by more than 0.8 px in a 60 Hz frame (the flinch is the fastest beat).
   const hatTip = pose => drawnShape(pack, pose, 'hat-front-brim').flat().reduce((best, p) => p[0] > best[0] ? p : best);

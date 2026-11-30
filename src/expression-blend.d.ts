@@ -4,3 +4,5 @@ export interface ExpressionState {emotion:string|undefined;from:Record<string,nu
 export function expressionOffsets(pack:{expressions?:Record<string,Record<string,number>>;expressionBlend?:number},state:ExpressionState,emotion?:string,snap?:boolean):Record<string,number>;
 /** Advance an expression blend; a changed emotion restarts it from the offsets showing now. */
 export function stepExpression(pack:{expressions?:Record<string,Record<string,number>>;expressionBlend?:number},state:ExpressionState,emotion:string|undefined,dt:number,snap?:boolean):ExpressionState;
+/** Offsets at `time` for `base` then ascending [time, emotion] keys, crossfaded like `stepExpression`; a pure function of time for seeking. */
+export function keyedExpressionOffsets(pack:{expressions?:Record<string,Record<string,number>>;expressionBlend?:number},base:string|undefined,keys:ReadonlyArray<readonly [number,string]>|undefined,time:number):Record<string,number>;

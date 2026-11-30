@@ -88,9 +88,11 @@ export function armGaps(pack, pose) {
   if ((pose['waveNear.opacity'] ?? 1) >= .2 && pack.parts.some(p => p.id === 'left-forearm-lit')) {
     // The lit overlay carries the sleeve's contour: its wrist edge is the same
     // 8th and 9th points, and every drawn point must stay on the sleeve.
-    const lit = shape('left-forearm-lit'), sleeve = shape('left-sleeve');
+    // A facet clipped to the sleeve (spatial.mask) cannot draw outside it,
+    // however its own contour blends; only an unclipped one is measured.
+    const lit = shape('left-forearm-lit'), sleeve = shape('left-sleeve'), clipped = pack.parts.find(p => p.id === 'left-forearm-lit').spatial?.mask === 'left-sleeve';
     result.lit = pointToShape(mid(point('left-forearm-lit', 7), point('left-forearm-lit', 8)), hand);
-    result.litSleeve = Math.max(...lit.flat().map(corner => pointToShape(corner, sleeve)));
+    result.litSleeve = clipped ? 0 : Math.max(...lit.flat().map(corner => pointToShape(corner, sleeve)));
   }
   return result;
 }

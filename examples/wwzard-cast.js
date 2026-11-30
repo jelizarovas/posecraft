@@ -79,6 +79,9 @@ function shiver(duration, amplitude, calm, phase = 0) {
     return [duration * t, (calm + (amplitude - calm) * burst) * Math.sin(Math.PI * 2 * cycles * t + phase)];
   });
 }
+// The near arm held against the body in one of its own authored sleeve poses
+// (see heldArms below); the hand joint's drivers place the wrist.
+const heldArm = channel => ({[channel + '.bend']: 1, 'waveNear.bend': 0, 'waveNear.z': 0, 'leftArm.bend': 0, 'leftArm.rotation': 0, 'leftGrip.bend': 0});
 // The near hand held in front of the body on the wave sleeve's own path
 // (0.3 is its halfway contour, at the chest). The hand joint's drivers place it.
 const chestHand = bend => ({'waveNear.bend': bend, 'waveNear.z': 0, 'leftArm.bend': 0, 'leftArm.rotation': 0, 'leftGrip.bend': 0});
@@ -128,11 +131,14 @@ function raiseHoldLower(greet, duration, down, swings, accents) {
   return loop(duration, {...arm, ...accents(up, down)});
 }
 
-// A raised clip whose hand takes `shape` instead of the wave's open palm,
-// forming as the wrist rises (full by the folded 0.6 contour).
-function shapeFromBend(clip, shape) {
+// A raised clip whose hand takes `shape` instead of the wave's open palm.
+// The shape forms only over the last stretch of the rise, from `from` to the
+// folded 0.6 contour, so a pinch's finger cannot sprout beside the chest
+// while the wrist is still low (or while another emotion's hand fades out).
+function shapeFromBend(clip, shape, from = .42) {
   const bend = clip.tracks['waveNear.bend'], steps = Math.ceil(clip.duration * 30);
-  clip.tracks[shape + '.bend'] = Array.from({length: steps + 1}, (_, i) => { const time = round(clip.duration * i / steps); return [time, round(Math.min(1, interpolate(bend, time) / .6)), 'linear']; });
+  const amount = value => { const t = Math.max(0, Math.min(1, (value - from) / (.6 - from))); return t * t * (3 - 2 * t); };
+  clip.tracks[shape + '.bend'] = Array.from({length: steps + 1}, (_, i) => { const time = round(clip.duration * i / steps); return [time, round(amount(interpolate(bend, time))), 'linear']; });
   clip.tracks['nearOpen.bend'] = [[0, 0]];
   return clip;
 }
@@ -236,7 +242,7 @@ function feelingClips(clips) {
     // keyboard. He leans onto the brace while his head and hat tilt back
     // toward the hurt side. Shallow breaths, then a wince that squeezes the
     // fist and curls him over it, and a slow, careful recovery.
-    'feel-hurt': poseLoop(6, {...chestHand(.28), 'nearFist.bend': 1, 'leftArm.rotation': 18, 'leftHand.rotation': 10, 'rightArm.rotation': 16, 'torso.rotation': 3, 'torso.bend': .4, 'torso.x': 2, 'torso.y': 3, 'head.rotation': -6, 'hat.rotation': -6, 'hatTip.bend': .12}, {
+    'feel-hurt': poseLoop(6, {...heldArm('clutchNear'), 'nearFist.bend': 1, 'leftHand.rotation': 4, 'rightArm.rotation': 16, 'torso.rotation': 3, 'torso.bend': .4, 'torso.x': 2, 'torso.y': 4, 'head.rotation': -6, 'hat.rotation': -6, 'hat.y': 1.5, 'hatTip.bend': .12}, {
       'torso.y': [[0, 0], [.7, .6], [1.4, 0], [2.1, .6], [2.8, 0], [3.6, 0], [3.72, 2.5], [4.3, 1.8], [6, 0]],
       'torso.bend': [[0, 0], [3.6, 0], [3.72, .1], [4.5, .06], [6, 0]],
       'torso.rotation': [[0, 0], [3.6, 0], [3.74, 2.5], [4.4, 1.6], [6, 0]],
@@ -263,7 +269,7 @@ function feelingClips(clips) {
     // that lifts them and tips the head back, then a long exhale that sinks
     // him, bows the head and lets the crown droop over the brim. Settled, he
     // is lower and softer than neutral, never thrown back like surprise.
-    'feel-relieved': poseLoop(4.8, {...chestHand(.3), 'nearFlat.bend': 1, 'leftHand.rotation': -4, 'rightArm.rotation': 6, 'torso.rotation': -2, 'torso.y': 2, 'head.rotation': 5, 'hat.rotation': 3, 'hatTip.bend': .45}, {
+    'feel-relieved': poseLoop(4.8, {...heldArm('heartNear'), 'nearFlat.bend': 1, 'leftHand.rotation': -4, 'rightArm.rotation': 6, 'torso.rotation': -2, 'torso.y': 2, 'head.rotation': 5, 'hat.rotation': 3, 'hatTip.bend': .45}, {
       'torso.y': [[0, 0], [1.1, -3], [1.6, -3], [3, 2], [3.8, 1], [4.8, 0]],
       'torso.rotation': [[0, 0], [1.1, 1], [3, -2], [4.8, 0]],
       'rightArm.rotation': [[0, 0], [1.1, -1], [3, 2], [4.8, 0]],
@@ -387,6 +393,26 @@ function residualTracks(clip, joint) {
   }
 }
 
+// Held near-arm drawings in pack space (sleeve joint at rest). `sleeve` and
+// `shadow` keep the topology of the resting sleeve and its underside facet;
+// `lit` is the forearm alone, so it reads as the nearer, lit segment over the
+// upper arm instead of one bright shape from the shoulder. `wrist` is where the
+// hand's wrist sits, inside the cuff edge (the two L points).
+const heldArms = {
+  clutchNear: {
+    wrist: [208, 296],
+    sleeve: 'M181 244Q197 232 207 247Q206 268 194 283Q199 286 203 286L213 287L211 306Q190 313 165 310Q151 302 158 281Q164 255 181 244Z',
+    shadow: 'M160 286Q178 284 194 284L203 287L203 291L194 290Q178 291 161 292Z',
+    lit: 'M168 291Q172 289 176 288Q185 286 194 285Q199 285 203 286L213 287L211 306Q190 313 165 310Q154 306 158 297Q162 292 168 291Z',
+  },
+  heartNear: {
+    wrist: [194, 272],
+    sleeve: 'M181 244Q197 232 207 247Q201 263 186 277Q187 271 188 266L190 264L201 279Q181 297 160 308Q146 302 155 283Q163 258 181 244Z',
+    shadow: 'M157 291Q171 283 185 270L190 265L191 269L186 274Q173 287 159 296Z',
+    lit: 'M156 296Q160 293 164 291Q171 285 178 278Q183 272 188 266L190 264L201 279Q181 297 160 308Q153 307 152 302Q153 298 156 296Z',
+  },
+};
+
 /** One self-contained pack: the seated wizard plus his desk, keyboard and laptop. */
 export function createWwzardCastPack() {
   const scene = createWwzardIllustration();
@@ -436,17 +462,33 @@ export function createWwzardCastPack() {
     {channel: 'rightArm.bend', stops: [[0, 0, 0], [.25, 0, -10], [.5, 7, 14], [1, -40, 98]]},
     {channel: 'farRetract.bend', stops: [[0, 0, 0], [.5, -60, -32], [1, -65, 48]]},
   ];
-  // Raised in front of the chest, the sleeve shares the robe's magenta and
-  // most of its foreshortened forearm hides behind the hand, so the hand
-  // reads as a blob floating on the robe. A lit copy of the sleeve, outlined
-  // and lighter, draws the whole raised arm from shoulder to wrist. It is the
-  // sleeve's own contour with every morph frame and layer, so no combination
-  // of sleeve channels can split it from the sleeve or the driven hand.
-  // Opacity follows waveNear.bend, full from 0.12; at the keys it is invisible.
+  // Two held near-arm poses drawn as sleeve morph layers of their own, each
+  // with its wrist driver: a clutch across the belly (upper arm pressed to
+  // the side, forearm wrapped under the chest, fist at its end) and a hand
+  // over the heart (elbow out past the silhouette, forearm rising across the
+  // chest). Each layer keeps the sleeve's contour topology; the cuff edge is
+  // still its 8th and 9th points, so the hand covers it in every blend.
+  const numbers = d => d.match(/[-+]?\d*\.?\d+/g).length;
+  for (const [channel, arm] of Object.entries(heldArms)) {
+    for (const key of ['sleeve', 'lit']) if (numbers(arm[key]) !== numbers(sleeve.d)) throw new Error(`${channel} ${key} must keep the sleeve's contour topology`);
+    for (const id of ['left-sleeve', 'left-sleeve-shadow']) hero.parts.find(part => part.id === id).spatial.morph.layers.push({channel: channel + '.bend', target: id.endsWith('shadow') ? arm.shadow : arm.sleeve});
+    nearDrivers.push({channel: channel + '.bend', stops: [[0, 0, 0], [1, ...offsetOf(arm.wrist)]]});
+  }
+  hero.joints.push(...Object.keys(heldArms).map(id => ({id, parent: 'root', x: 0, y: 0, rotation: 0, min: -180, max: 180, length: 0})));
+  // In front of the chest the sleeve shares the robe's magenta, so a raised
+  // or held arm melts into the body. A lit facet one step lighter than the
+  // robe's own lit planes (no outline, matching the faceted style) draws the
+  // raised arm from shoulder to wrist with the sleeve's own contour and every
+  // morph frame, and only the forearm in the held poses, so the nearer segment
+  // reads over the upper arm. It is clipped to the sleeve (spatial.mask): no
+  // blend of sleeve channels can carry it off the arm. Opacity follows the
+  // raise (waveNear.bend, full from 0.12) or a held pose; at the keys it is 0.
   const sleeveMorph = sleeve.spatial.morph;
-  hero.parts.splice(sleeveIndex + 1, 0, {id: 'left-forearm-lit', joint: sleeve.joint, transform: sleeve.transform, d: sleeve.d, fill: '#c25aa3', stroke: '#4a1840', strokeWidth: 1.2,
-    gradient: {...structuredClone(sleeve.gradient), stops: [[0, '#8f3a80'], [1, '#e58ac6']]}, opacityChannel: 'waveNear.opacity',
-    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, morph: structuredClone(sleeveMorph)}});
+  const lit = {id: 'left-forearm-lit', joint: sleeve.joint, transform: sleeve.transform, d: sleeve.d, fill: '#a33a88',
+    gradient: {...structuredClone(sleeve.gradient), stops: [[0, '#742b6b'], [1, '#bc4c9f']]}, opacityChannel: 'waveNear.opacity',
+    spatial: {sceneDepth: {value: 40, channel: 'leftArm.z'}, mask: 'left-sleeve', morph: structuredClone(sleeveMorph)}};
+  for (const layer of lit.spatial.morph.layers) if (heldArms[layer.channel.split('.')[0]]) layer.target = heldArms[layer.channel.split('.')[0]].lit;
+  hero.parts.splice(sleeveIndex + 1, 0, lit);
   // The wave's open palm becomes its own shape channel. Where the wrist is
   // (drivers) and what the hand does (shape layers) are independent, so a
   // raised hand can be open, flat, guarding, pinching or a fist.
@@ -466,8 +508,11 @@ export function createWwzardCastPack() {
   for (const clip of Object.values(clips)) for (const joint of hero.joints.filter(item => item.drivers)) if (joint.id !== 'leftHand' || !raised(clip)) residualTracks(clip, joint);
   for (const clip of Object.values(clips)) {
     const bend = clip.tracks['waveNear.bend'], steps = Math.ceil(clip.duration * 30);
-    const sampled = map => Array.from({length: steps + 1}, (_, i) => { const time = round(clip.duration * i / steps); return [time, round(map(interpolate(bend, time))), 'linear']; });
-    if (!raised(clip)) clip.tracks['waveNear.opacity'] = [[0, 0], [clip.duration, 0]];
+    const timed = map => Array.from({length: steps + 1}, (_, i) => { const time = round(clip.duration * i / steps); return [time, round(map(time)), 'linear']; });
+    const sampled = map => timed(time => map(interpolate(bend, time)));
+    // A held arm (clutch, heart) shows its lit forearm like a raised one.
+    const held = Object.keys(heldArms).map(id => clip.tracks[id + '.bend']).filter(Boolean);
+    if (!raised(clip)) clip.tracks['waveNear.opacity'] = held.length ? timed(time => Math.min(1, Math.max(...held.map(track => interpolate(track, time))) / .12)) : [[0, 0], [clip.duration, 0]];
     else {
       // The driver places the raised hand; authored wrist turns (the greet
       // wave, a shiver, a wince) stay, pivoting at the driven wrist.

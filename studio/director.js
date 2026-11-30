@@ -6,6 +6,7 @@ import {assertEpisode,episodeDuration,shotAt} from '../src/episode.js';
 import {assertDocument} from '../src/schema.js';
 import {interpolate,clamp,constrainPose,forwardKinematics} from '../src/index.js';
 import {PerformanceCapture} from './performance-capture.js';
+import {keyedExpressionOffsets,stepExpression,expressionOffsets} from '../src/expression-blend.js';
 import {mountSVG,renderSVG} from '../src/svg.js';
 import {saveReference,loadReference,captureVideo,validateReferenceImage,installProjectReferences} from './reference.js';
 import {createProjectBundle,readProjectBundle,projectBundleLimits} from '../src/project-bundle.js';
@@ -32,8 +33,17 @@ $('app').innerHTML=`<header class="topbar">${siteNavHTML('director')}<input id="
 <section class="director-view"><div id="film" class="film-frame"><div id="film-art" class="film-art"></div><img id="reference-overlay" class="reference-overlay hidden" alt="Reference frame"></div><div id="film-caption" class="film-caption"></div></section>
 <aside class="director-right"><nav class="director-panel-tabs">${['shot','camera','motion','place','reference','perform'].map(p=>`<button data-panel="${p}">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')}</nav><div id="settings"></div></aside></main>
 <section class="director-timeline"><div class="director-playback">${button('start','skip_previous','Start of episode')}${button('back-frame','arrow_back','Previous frame')}${button('play','play_arrow','Play episode')}${button('next-frame','open_in_new','Next frame')}<input id="frame-number" type="number" min="0" aria-label="Frame number"><span id="timecode"></span><span id="duration" class="duration"></span></div><input id="scrubber" class="director-scrub" type="range" min="0" step="1" aria-label="Episode timeline"><div id="ruler" class="director-ruler"></div></section><footer class="footer"><span id="status" class="director-status">Preparing episode...</span><span>Local project · MIT</span></footer><div id="toast" class="director-toast hidden" role="status"></div>`;
-let performancePreview=null,performanceTarget=null;
-const capture=new PerformanceCapture({preview:sample=>{performancePreview=sample;if(current)showFrame(current);},notify:toast,apply:take=>{if(!ready)return toast('Wait for the episode to load.');playing=false;performanceTarget={id:unique('take'),shot:selected,actor:actor().id,start:localTime()};capture.$('take-apply').disabled=true;worker.postMessage({type:'performance',...performanceTarget,take});}});
+let performancePreview=null,performanceTarget=null,performanceBlend=null;
+// Expression offsets for the performance preview, crossfaded like playback:
+// a reviewed take blends over its own emotion keys (a pure function of take
+// time, so scrubbing agrees with the applied take); a live capture steps one
+// blend state in wall time, starting from the emotion the episode shows.
+function performanceOffsets(p,sample,shown){
+ if(sample.takeTime!==undefined&&capture.take){const frames=capture.take.frames;return keyedExpressionOffsets(p,frames[0].emotion,frames.map(f=>[f.time,f.emotion]),sample.takeTime);}
+ const now=performance.now();if(!performanceBlend)performanceBlend={emotion:shown,from:null,elapsed:0,at:now};
+ stepExpression(p,performanceBlend,sample.emotion,(now-performanceBlend.at)/1000);performanceBlend.at=now;return expressionOffsets(p,performanceBlend);
+}
+const capture=new PerformanceCapture({preview:sample=>{performancePreview=sample;if(!sample)performanceBlend=null;if(current)showFrame(current);},notify:toast,apply:take=>{if(!ready)return toast('Wait for the episode to load.');playing=false;performanceTarget={id:unique('take'),shot:selected,actor:actor().id,start:localTime()};capture.$('take-apply').disabled=true;worker.postMessage({type:'performance',...performanceTarget,take});}});
 function toast(message){$('toast').textContent=message;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),5500);}
 function persist(){try{localStorage.setItem(key,JSON.stringify(project));}catch{toast('Local storage is full. Save the episode to a file.');}}
 function commit(fn){try{const next=structuredClone(project);fn(next);next.revision++;assertEpisode(next);past.push(project);if(past.length>10)past.shift();future=[];project=next;camDraft=null;persist();rebuild();return true;}catch(e){toast(e.message);return false;}}
@@ -52,7 +62,7 @@ function startWorker(){
 function send(){if(!ready||inFlight||pendingTime===null)return;inFlight=true;worker.postMessage({type:'frame',time:pendingTime});pendingTime=null;}
 function requestFrame(){pendingTime=time;send();}
 function showFrame(frame){
- if(performancePreview){const a=actor(),p=pack(),sample=performancePreview;frame={...frame,actors:frame.actors.map(f=>{if(f.id!==a?.id)return f;const basePose={...f.pose};for(const [key,value] of Object.entries(p.expressions?.[f.inputs.emotion]||{}))basePose[key]-=value;for(const [key,value] of Object.entries(p.expressions?.[sample.emotion]||{}))basePose[key]+=value;const pose=constrainPose(p.joints,{...basePose,...sample.pose});return {...f,pose,world:forwardKinematics(p.joints,pose),inputs:{...f.inputs,emotion:sample.emotion}};})};}
+ if(performancePreview){const a=actor(),p=pack(),sample=performancePreview;frame={...frame,actors:frame.actors.map(f=>{if(f.id!==a?.id)return f;const basePose={...f.pose};for(const [key,value] of Object.entries(f.expression||{}))basePose[key]-=value;for(const [key,value] of Object.entries(performanceOffsets(p,sample,f.inputs.emotion)))basePose[key]+=value;const pose=constrainPose(p.joints,{...basePose,...sample.pose});return {...f,pose,world:forwardKinematics(p.joints,pose),inputs:{...f.inputs,emotion:sample.emotion}};})};}
  const displayed=camDraft&&frame.shot===selected?{...frame,camera:{...frame.camera,...camDraft}}:frame;
  if(renderedScene!==frame.scene){renderer=mountSVG($('film-art'),project.scenes[frame.scene],displayed);renderedScene=frame.scene;}else renderer.update(displayed);
  $('film-caption').textContent=`${project.shots[frame.shotIndex].name} · ${frame.localTime.toFixed(2)} s`;

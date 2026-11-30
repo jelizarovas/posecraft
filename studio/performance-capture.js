@@ -74,6 +74,6 @@ export class PerformanceCapture{
   this.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});this.stream=null;this.video.pause();this.video.srcObject=null;this.$('camera-start').disabled=false;this.$('camera-stop').disabled=true;this.$('capture-calibrate').disabled=true;this.$('capture-record').disabled=true;this.features=null;this.preview(null);this.status(this.take?`Camera off · ${this.take.duration.toFixed(2)} s take ready.`:'Camera off. Frames stay on this device.');
  }
  fail(message){this.stop();this.status(message);this.notify(message);}
- review(t){if(!this.take)return;this.$('take-scrub').value=t;this.preview(sampleTake(this.take,t));this.status(`Review · ${t.toFixed(2)} / ${this.take.duration.toFixed(2)} s`);}
+ review(t){if(!this.take)return;this.$('take-scrub').value=t;this.preview({...sampleTake(this.take,t),takeTime:t});this.status(`Review · ${t.toFixed(2)} / ${this.take.duration.toFixed(2)} s`);}
  stopReview(){this.reviewing=false;cancelAnimationFrame(this.reviewRAF);this.$('take-play').textContent='Play take';}
 }

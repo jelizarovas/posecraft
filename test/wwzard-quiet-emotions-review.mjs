@@ -8,6 +8,7 @@ import {chromium} from '@playwright/test';
 import {createDemo} from '../examples/showcase.js';
 import {wwzardEmotions} from '../examples/wwzard-cast.js';
 import {SceneController, STEP} from '../src/scene.js';
+import {EpisodeController} from '../src/episode.js';
 import {renderSVG} from '../src/svg.js';
 
 const base = process.env.POSECRAFT_URL || 'http://127.0.0.1:5408';
@@ -73,7 +74,7 @@ try {
 
   // Frames 0-6 (60 Hz) after switching, for the pairs that popped worst
   // before expression offsets crossfaded, at the real embed widths.
-  const pairs = (process.env.SWITCH_PAIRS || 'sad>surprised,relieved>sad,surprised>sad,excited>focused,curious>scared,scared>hurt,relieved>wink,excited>sad,sleepy>angry').split(',');
+  const pairs = (process.env.SWITCH_PAIRS || 'sad>surprised,relieved>sad,surprised>sad,excited>focused,curious>scared,scared>hurt,relieved>wink,hurt>relieved,relieved>hurt,excited>sad,sleepy>angry').split(',');
   for (const w of [164, 99]) {
     const sections = pairs.map(pair => {
       const [from, to] = pair.split('>'), {doc, c} = fresh(from, 1.7), cells = [{svg: draw(doc, c), caption: `${from} before`}];
@@ -84,6 +85,22 @@ try {
     await page.setViewportSize({width: 8 * (w + 4) + 20, height: 900});
     await page.setContent(sheet(`Expression switch frames 0-6 at 60 Hz (${label}), ${w} px`, sections));
     await page.screenshot({path: `${out}/expression-switch-${w}.png`, fullPage: true});
+  }
+
+  // Director: www-after-hours "goodnight" keys surprised -> relieved at 1.1 s.
+  // Episode frames are sampled by time, so each cell is an independent seek.
+  {
+    const project = createDemo('www-after-hours'), episode = new EpisodeController(project), start = 8;
+    const shotScene = project.scenes[project.shots.find(s => s.id === 'goodnight').scene];
+    const cells = [];
+    for (let t = .9; t <= 1.71; t += .1) {
+      // The shot's camera is on Ona and Rusty here; frame the wizard instead.
+      const shotFrame = episode.frame(start + t), frame = {...shotFrame, camera: {...shotFrame.camera, x: 190, y: 220, zoom: 2.2}}, svg = renderSVG(shotScene, frame, {idPrefix: 'e' + serial++}).replace(/<svg([^>]*?)\swidth="[^"]*"/, '<svg$1').replace(/<svg([^>]*?)\sheight="[^"]*"/, '<svg$1');
+      cells.push({svg: svg.replace('<svg', '<svg style="width:300px;height:auto"'), caption: `goodnight ${t.toFixed(2)} s${Math.abs(t - 1.1) < .01 ? ' (key)' : ''}`});
+    }
+    await page.setViewportSize({width: 5 * 306 + 20, height: 900});
+    await page.setContent(sheet(`Director www-after-hours, goodnight surprised→relieved key at 1.1 s (${label})`, [{title: '', cells: cells.slice(0, 5)}, {title: '', cells: cells.slice(5)}]).replace(/svg\{display:block;width:[^}]*\}/, 'svg{display:block}'));
+    await page.screenshot({path: `${out}/director-goodnight.png`, fullPage: true});
   }
 
   // The live lineup page, as a visitor sees it: the wizard's region of the
