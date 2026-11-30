@@ -48,13 +48,16 @@ const routedDemo=demo?.id==='game-of-catch'&&new URLSearchParams(location.search
 const freshDemo=async()=>routedDemo?(await import('../examples/catch.js')).createCatchNavigation():loadDemo(demo.id);
 // Only a requested demo without a saved draft loads its scene data.
 const initialScene=async()=>demo?freshDemo():starter;
+// A demo that cannot load (an uncached demo while offline) opens the starter scene and says so.
+let startupNotice='';
+const openInitialScene=async()=>{try{return await initialScene();}catch(error){console.warn('Demo was not loaded:',error);startupNotice=`${demo.title} could not load${navigator.onLine===false?' while offline':''}, so a new scene opened instead. Use More › Reload current demo to try again.`;return starter;}};
 const fromDraw=new URLSearchParams(location.search).get('from')==='draw';
 const key = 'posecraft.studio.v2'+(fromDraw?'.draw':demo?'.demo.'+demo.id+(routedDemo?'.obstacles':''):'');
 const sound=new SoundEffects();
 document.body.classList.add('studio-app');
 const media = matchMedia('(prefers-reduced-motion: reduce)');
 let store;
-try {const raw=localStorage.getItem(key),old=JSON.parse(raw)||await initialScene(),upgrade=upgradeLibraryDocument(old);store=new DocumentStore(upgrade.document);if(upgrade.changed){localStorage.setItem(key+'.before-responses',raw);localStorage.setItem(key,JSON.stringify(store.document));}}catch{store=new DocumentStore(await initialScene());}
+try {const raw=localStorage.getItem(key),old=JSON.parse(raw)||await openInitialScene(),upgrade=upgradeLibraryDocument(old);store=new DocumentStore(upgrade.document);if(upgrade.changed){localStorage.setItem(key+'.before-responses',raw);localStorage.setItem(key,JSON.stringify(store.document));}}catch{store=new DocumentStore(await openInitialScene());}
 if(fromDraw){try{const raw=localStorage.getItem('posecraft.studio-transfer.v1');if(raw){const incoming=new DocumentStore(JSON.parse(raw));localStorage.setItem(key,JSON.stringify(incoming.document));store=incoming;localStorage.removeItem('posecraft.studio-transfer.v1');}}catch(error){console.warn('Draw transfer was not opened:',error.message);}}
 let pointers,bottleControls,projectFiles;
 let selected=(store.document.actors.find(a=>!a.layer||a.layer==='characters')||store.document.actors[0])?.id, joint='head', clip='idle', controller, renderer, playing=!media.matches;
@@ -355,10 +358,13 @@ installStudioPWA({button:$('install-studio'),notify:toast});
 $('svg-export').onclick=()=>{const f=frame();if(!f)return toast('Scene runtime is still preparing…');download(store.document.id+'.svg',renderSVG(store.document,f),'image/svg+xml');};
 $('import').onclick=()=>projectFiles.open();$('file').onchange=async e=>{const file=e.target.files[0];if(file)await projectFiles.importFile(file);e.target.value='';};
 $('upgrade-rig').onclick=()=>{const p=pack(),type=['ona','dummy'].find(id=>library[id].packs[id].provenance?.source===p?.provenance?.source);if(!type||p.spatial){toast('This character already has a depth rig, or uses custom artwork.');return;}const next=addSpatialRig(structuredClone(p),type,{studies:false});if(type==='ona')addOnaArmJoints(next);transact([set(['packs',actor().pack],next),set(['requiredFeatures'],[...new Set([...(store.document.requiredFeatures||[]),'spatial-rig','hair-shell'])])],'Depth artwork added. Your existing clips remain editable; Undo restores the earlier rig.');};
-$('reload-demo').onclick=async()=>{if(!demo)return;const fresh=await freshDemo();download(store.document.id+'-before-demo-reload.json',JSON.stringify(store.document,null,2));load(fresh);toast('Current demo loaded. Previous draft downloaded as a backup.');};
+// One reload at a time: a second click while the demo downloads would save a second backup.
+let reloadingDemo=false;
+$('reload-demo').onclick=async()=>{if(!demo||reloadingDemo)return;reloadingDemo=true;$('reload-demo').disabled=true;try{const fresh=await freshDemo();download(store.document.id+'-before-demo-reload.json',JSON.stringify(store.document,null,2));load(fresh);toast('Current demo loaded. Previous draft downloaded as a backup.');}catch(error){toast(`${demo.title} could not load${navigator.onLine===false?' while offline':''}: ${error.message}. Your draft is unchanged.`);}finally{reloadingDemo=false;$('reload-demo').disabled=false;}};
+if(startupNotice)toast(startupNotice);
 $('website-export').onclick=()=>behaviorTools.exportWebsite();
 $('poster-export').onclick=async()=>{const {exportScenePosterFile}=await import('./poster-export.js');await exportScenePosterFile(store.document,{download,notify:toast});};
-$('convert-campfire').onclick=async()=>{try{const {convertCampfireEffects}=await import('../examples/campfire.js'),next=convertCampfireEffects(store.document);transact(['packs','actors','groups','emitters','lighting','requiredFeatures'].map(k=>set([k],next[k])),'Campfire effects converted. Undo restores the previous draft.');sidebarView='scene';if(store.document.emitters?.length)selectSceneItem({kind:'emitter',id:(store.document.emitters.find(e=>e.type==='flame')||store.document.emitters[0]).id});else drawSceneSidebar();}catch(e){toast(e.message);}};
+$('convert-campfire').onclick=async()=>{const button=$('convert-campfire');if(button.disabled)return;button.disabled=true;try{const {convertCampfireEffects}=await import('../examples/campfire.js'),next=convertCampfireEffects(store.document);transact(['packs','actors','groups','emitters','lighting','requiredFeatures'].map(k=>set([k],next[k])),'Campfire effects converted. Undo restores the previous draft.');sidebarView='scene';if(store.document.emitters?.length)selectSceneItem({kind:'emitter',id:(store.document.emitters.find(e=>e.type==='flame')||store.document.emitters[0]).id});else drawSceneSidebar();}catch(e){toast(e.message);}finally{button.disabled=false;}};
 $('new').onclick=()=>{download(store.document.id+'-backup.json',JSON.stringify(store.document,null,2));load(starter);toast('Previous project downloaded as a backup.');};
 $('legacy').onclick=()=>{try{const old=localStorage.getItem('posecraft.studio.v1');if(!old)return toast('No previous studio draft on this device.');download('current-scene-backup.json',JSON.stringify(store.document,null,2));load(JSON.parse(old));}catch(e){toast(e.message);}};
 $('reset').onclick=reset;$('shake').onclick=shake;

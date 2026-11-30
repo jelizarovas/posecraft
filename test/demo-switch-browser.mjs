@@ -59,6 +59,29 @@ try{
  const recovered=await page.locator('#handoff-live').waitFor({timeout:8000}).then(()=>true,()=>false);
  if(recovered)assert.equal(await page.locator('#demo-player').getAttribute('data-state'),null,'retry clears the error state');
  else console.log('Note: this browser caches the failed module import; retry shows the error again until reload.');
+ // 4. Studio: a demo that cannot load opens the starter scene with a notice instead of failing startup.
+ const studio=await browser.newPage({viewport:{width:1366,height:768},acceptDownloads:true});
+ studio.on('pageerror',e=>errors.push('studio: '+e.message));
+ await studio.route(/\/examples\/loveseat\.js/,route=>route.abort('failed'));
+ await studio.goto(base+'/?demo=loveseat-stairs');
+ await studio.waitForFunction(()=>/could not load/.test(document.querySelector('#toast')?.textContent||''));
+ assert.ok(await studio.locator('#actors option, #stage svg').count()>0,'the starter scene opened');
+ // Reload current demo: one backup per reload, however often it is clicked while loading.
+ await studio.unroute(/\/examples\/loveseat\.js/);
+ let releaseReload;const reloadGate=new Promise(resolve=>releaseReload=resolve);
+ await studio.route(/\/examples\/loveseat\.js/,async route=>{await reloadGate;await route.continue();});
+ const downloads=[];studio.on('download',d=>downloads.push(d.suggestedFilename()));
+ await studio.locator('details.more summary').click();
+ await studio.locator('#reload-demo').click();
+ assert.equal(await studio.locator('#reload-demo').isDisabled(),true,'reload is busy');
+ await studio.evaluate(()=>{document.querySelector('#reload-demo').click();document.querySelector('#reload-demo').onclick();});
+ releaseReload();
+ await studio.waitForFunction(()=>/Current demo loaded/.test(document.querySelector('#toast')?.textContent||''));
+ await studio.waitForTimeout(300);
+ assert.equal(downloads.length,1,'one backup download for one reload');
+ assert.equal(await studio.locator('#reload-demo').isDisabled(),false);
+ await studio.close();
+
  assert.deepEqual(errors,[]);
- console.log(`Demo switch checks passed: no stale controls while loading, the latest choice wins, failed loads show an error${recovered?' and retry recovers':''}.`);
+ console.log(`Demo switch checks passed: no stale controls while loading, the latest choice wins, failed loads show an error${recovered?' and retry recovers':''}; Studio opens the starter when a demo cannot load and reloads a demo once per click burst.`);
 }finally{await browser.close();}
