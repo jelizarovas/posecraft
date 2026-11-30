@@ -2,13 +2,14 @@
 // both controllers, through checkpoints and seeks, and snap under reduced motion.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDemo} from '../examples/showcase.js';
+import {createDemo, demoCatalog} from '../examples/showcase.js';
 import {wwzardEmotions} from '../examples/wwzard-cast.js';
 import {SceneController, STEP} from '../src/scene.js';
 import {IllustrationController} from '../src/illustration-core.js';
 import {captureIllustrationState} from '../src/illustration-checkpoint.js';
 import {expressionOffsets, keyedExpressionOffsets, stepExpression} from '../src/expression-blend.js';
 import {EpisodeController} from '../src/episode.js';
+import {applyTake, takeReviewOffsets} from '../src/performance.js';
 import {createAnimationPreview} from '../src/animation-preview.js';
 import {validateDocument} from '../src/schema.js';
 import {spatialKinematics} from '../src/spatial.js';
@@ -230,4 +231,64 @@ test('a sleeping actor holds its blend with its clip time and resumes it without
   near(wizard(c).pose, before, 'woken frame continues the frozen one', 1e-9);
   advance(c, (c.document.packs.wwzard.expressionBlend ?? .25) - .15 + STEP);
   assert.equal(a.expression.from, null, 'the remaining blend completes after waking');
+});
+
+test('a key at the start of a shot applies at once instead of blending from the base', () => {
+  const pack = {expressions: {a: {x: 0}, b: {x: 10, y: 4}, c: {x: -10}}, expressionBlend: .4};
+  // Nothing precedes time 0, so there is nothing to crossfade from.
+  for (const time of [0, .1, .39]) assert.deepEqual(keyedExpressionOffsets(pack, 'a', [[0, 'b']], time), {x: 10, y: 4}, `t=${time}`);
+  // A later key still blends from the start key's offsets, not from the base.
+  near(keyedExpressionOffsets(pack, 'a', [[0, 'b'], [1, 'c']], 1.2), {x: 0, y: 2}, 'from b to c', 1e-9);
+  // Frame-0 keying in Director replaces the cue's emotion from the first frame.
+  const project = createDemo('www-after-hours'), shot = project.shots[0], [id] = Object.keys(shot.actors);
+  shot.actors[id].expressions = [[0, 'surprised']];
+  const scene = project.scenes[shot.scene], packOf = scene.packs[scene.actors.find(a => a.id === id).pack];
+  const frame0 = new EpisodeController(project).frame(0).actors.find(a => a.id === id);
+  const zero = Object.fromEntries(Object.keys({...frame0.expression, ...packOf.expressions.surprised}).map(k => [k, 0]));
+  near({...zero, ...frame0.expression}, {...zero, ...packOf.expressions.surprised}, 'frame 0 shows its key');
+});
+
+test('episode shots keyed at 0 s show that emotion from their first frame', () => {
+  const found = [];
+  for (const {id} of demoCatalog) {
+    let project; try { project = createDemo(id); } catch { continue; }
+    if (project?.kind !== 'episode' && !project?.shots) continue;
+    const controller = new EpisodeController(project);
+    let start = 0;
+    for (const shot of project.shots) {
+      for (const [actorId, cue] of Object.entries(shot.actors || {})) {
+        const first = cue.expressions?.[0];
+        if (!first || first[0] !== 0) continue;
+        const scene = project.scenes[shot.scene], pack = scene.packs[scene.actors.find(a => a.id === actorId).pack];
+        const until = cue.expressions[1]?.[0] ?? shot.duration;
+        for (const t of [0, .1, .25, .45].filter(t => t < until && t < shot.duration)) {
+          const shown = controller.frame(start + t).actors.find(a => a.id === actorId).expression;
+          const zero = Object.fromEntries(Object.keys({...shown, ...pack.expressions?.[first[1]]}).map(k => [k, 0]));
+          near({...zero, ...shown}, {...zero, ...pack.expressions?.[first[1]]}, `${id} ${shot.id} ${actorId} t=${t}`);
+        }
+        found.push(`${shot.id}:${actorId}`);
+      }
+      start += shot.duration;
+    }
+  }
+  for (const expected of ['goodnight:wwzard', 'goodnight:rusty', 'an-idea:ona', 'a-paw:rusty']) assert.ok(found.includes(expected), `${expected} is covered (${found})`);
+});
+
+test('take review shows the expression the applied take plays, at any start', () => {
+  const take = {kind: 'performance-take', schemaVersion: 1, duration: 1, frames: [
+    {time: 0, pose: {'head.rotation': 0}, emotion: 'happy'}, {time: .3, pose: {'head.rotation': 5}, emotion: 'scared'},
+    {time: .6, pose: {'head.rotation': -5}, emotion: 'scared'}, {time: .7, pose: {'head.rotation': 0}, emotion: 'relieved'}, {time: 1, pose: {'head.rotation': 0}, emotion: 'relieved'}]};
+  for (const start of [0, .5, 1.6]) {
+    const project = createDemo('www-after-hours'), index = project.shots.findIndex(s => s.id === 'goodnight'), shot = project.shots[index];
+    const offset = project.shots.slice(0, index).reduce((sum, s) => sum + s.duration, 0);
+    const scene = project.scenes[shot.scene], actor = scene.actors.find(a => a.id === 'wwzard'), pack = scene.packs[actor.pack], before = structuredClone(shot.actors.wwzard);
+    applyTake(project, 'goodnight', 'wwzard', take, start);
+    const controller = new EpisodeController(project);
+    for (let t = 0; t <= take.duration + 1e-9; t += 1 / 30) {
+      const applied = controller.frame(offset + start + t).actors.find(a => a.id === 'wwzard').expression;
+      const reviewed = takeReviewOffsets(pack, actor, before, start, take, t);
+      const zero = Object.fromEntries(Object.keys({...applied, ...reviewed}).map(k => [k, 0]));
+      near({...zero, ...reviewed}, {...zero, ...applied}, `start ${start} take t=${t.toFixed(3)}`, 1e-6);
+    }
+  }
 });

@@ -25,8 +25,10 @@ export function stepExpression(pack, state, emotion, dt, snap) {
 }
 /** Offsets at `time` for a keyed emotion history: `base` from time 0, then
  * each [time, emotion] key (ascending) restarts the crossfade from the offsets
- * showing at that key, exactly as `stepExpression` does live. A pure function
- * of time and keys, so episode seeks and scrubbing agree with playback. */
+ * showing at that key, exactly as `stepExpression` does live. Keys at or
+ * before time 0 have nothing earlier to blend from and apply at once. A pure
+ * function of time and keys, so episode seeks and scrubbing agree with
+ * playback. */
 export function keyedExpressionOffsets(pack, base, keys, time) {
   const state = {emotion: base, from: null, elapsed: 0};
   let start = 0;
@@ -34,7 +36,7 @@ export function keyedExpressionOffsets(pack, base, keys, time) {
     if (at > time) break;
     if (emotion === state.emotion) continue;
     state.elapsed = at - start;
-    state.from = expressionOffsets(pack, state);
+    state.from = at > 0 && expressionOffsets(pack, state);
     state.emotion = emotion; start = at;
   }
   state.elapsed = time - start;

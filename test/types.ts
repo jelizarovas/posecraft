@@ -31,10 +31,11 @@ createElement(Posecraft,{scene,execution:"worker"});
 import {EpisodeController,assertEpisode} from "posecraft/episode";
 const episode=new EpisodeController(assertEpisode(incoming));
 episode.frame(0).camera.zoom;
-import {assertTake,applyTake,sampleTake,PerformanceRetargeter} from 'posecraft/performance';
+import {assertTake,applyTake,sampleTake,takeReviewOffsets,PerformanceRetargeter} from 'posecraft/performance';
 const take=assertTake(incoming,scene.packs[scene.actors[0].pack]);
 sampleTake(take,.5).pose;
 applyTake(episode.project,'hello','ona',take,0);
+const reviewed:Record<string,number>=takeReviewOffsets(scene.packs[scene.actors[0].pack],scene.actors[0],{expressions:[[0,'happy']]},0,take,.5);
 new PerformanceRetargeter(scene.packs[scene.actors[0].pack]);
 
 background.walkTo("ona",200);
