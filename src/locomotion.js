@@ -2,7 +2,10 @@ import {clamp,constrainPose,forwardKinematics,mixAngle,sampleClip,wrapAngle} fro
 import {navigationObstacles,segmentClear} from './navigation.js';
 import {nodeVisible} from './scene-graph.js';
 import {resolveTarget,rootJoint} from './scene-targets.js';
-const rad=Math.PI/180,dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),POSTURE_BLEND=.35;
+const rad=Math.PI/180,dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),POSTURE_BLEND=.35,PROFILE=22;
+// A spatial rig seen edge-on is a sliver: turning walkers show the nearest three-quarter view instead,
+// so a turn through profile cuts across the band and a sideways walk reads in three-quarter view.
+const offProfile=yaw=>{const w=wrapAngle(yaw),d=Math.abs(w)-90;return Math.abs(d)<PROFILE?Math.sign(w||1)*(d<0?90-PROFILE:90+PROFILE):w;};
 /** Root locomotion for animated actors without Planck. Walks are plain data
  * (polyline, distance, speed and clip clock) so checkpoints and saves can copy them.
  * Routes are planned once per command: straight, a detour around the authored
@@ -21,8 +24,9 @@ export class LocomotionRuntime {
  destination(actor,w,frame,from){const doc=this.document,t=w.target,e=this.entries.get(actor);let p;
   if(t.type==='home')p=this.base(actor);
   else if(t.type==='actor'){const other=doc.actors.find(a=>a.id===t.actor),f=frame.actors.find(f=>f.id===t.actor);if(!other||!f||f.sleeping||!nodeVisible(doc,other))return null;const q=this.position(t.actor,this.placed(actor)),side=t.side==='left'?-1:t.side==='right'?1:Math.sign(from.x-q.x)||1;p={x:q.x+side*(t.standOff??0),y:q.y};}
-  else p=resolveTarget(doc,frame,t);
-  if(!p)return null;if(e.mode==='ground-x')p={x:p.x,y:from.y};const d=dist(from,p);if(w.stop&&d>0){const k=Math.max(0,d-w.stop)/d;p={x:from.x+(p.x-from.x)*k,y:from.y+(p.y-from.y)*k};}
+  // A profile's own spot for an anchor (where this walker stands to use it) replaces the anchor and its stop distance.
+  else p=t.type==='anchor'&&e.spots?.[t.name]||resolveTarget(doc,frame,t);
+  if(!p)return null;if(e.mode==='ground-x')p={x:p.x,y:from.y};const d=dist(from,p);if(w.stop&&d>0&&!(t.type==='anchor'&&e.spots?.[t.name])){const k=Math.max(0,d-w.stop)/d;p={x:from.x+(p.x-from.x)*k,y:from.y+(p.y-from.y)*k};}
   return {x:clamp(p.x,0,doc.bounds.width),y:clamp(p.y,0,doc.bounds.height)};
  }
  route(e,frame,from,to){
@@ -56,11 +60,16 @@ export class LocomotionRuntime {
  }
  tick(dt,time,frame,reduced,disabled){const events=[];for(const [actor,w] of Object.entries(this.state.walks)){if(disabled.has(actor))continue;if(w.timeout!==null&&time-w.start+1e-9>=w.timeout){delete this.state.walks[actor];events.push({type:'actor.command.failed',actor,id:w.id,gen:w.gen,reason:'timeout'});continue;}events.push(...this.advance(actor,w,dt,reduced,frame));}
   for(const actor of this.entries.keys())if(!disabled.has(actor))this.ease(actor,dt,reduced);return events;}
+ // A cancelled activity leaves the actor at the yaw it showed; turning continues from there instead of snapping.
+ hold(actor,pose){const s=this.state.away?.[actor],yaw=pose?.[rootJoint(this.document.packs[this.document.actors.find(a=>a.id===actor).pack])+'.yaw'];if(this.entries.get(actor)?.turn&&s&&Number.isFinite(yaw))s.yaw=wrapAngle(yaw);}
  /** Ease the posture weight in while the actor walks or stands away from home and out once it is back;
   * steer the facing toward the walking heading at `turn` degrees per second, and back home to the authored
   * yaw before the posture eases out, so the actor never spins faster than its turn rate. */
  ease(actor,dt,reduced){const e=this.entries.get(actor);if(!e.posture&&!e.turn)return;const state=this.state.away||={},w=this.state.walks[actor],o=this.state.offsets[actor],away=!!w||!!o&&Math.hypot(o.x,o.y)>1e-6;let s=state[actor];if(!s&&!away)return;s??=state[actor]={weight:0,yaw:null,rest:null};
-  const step=reduced?360:(e.turn??0)*dt,steer=goal=>{s.yaw=wrapAngle(s.yaw+clamp(wrapAngle(goal-s.yaw),-step,step));};
+  const step=reduced?360:(e.turn??0)*dt,steer=goal=>{const front=Math.abs(wrapAngle(s.yaw))<90,g=Math.abs(wrapAngle(goal))-90;let y=wrapAngle(s.yaw+clamp(wrapAngle(goal-s.yaw),-step,step));
+   // Facing holds at the three-quarter edge of the profile band, and cuts across only once the goal lies beyond it
+   // and the posture has fully eased in (a cut blended with the authored pose would read as a fast partial turn).
+   if(Math.abs(Math.abs(y)-90)<PROFILE)y=Math.sign(y||1)*(front!==(Math.abs(g)>=PROFILE&&g<0!==front&&(reduced||s.weight>=1))?90-PROFILE:90+PROFILE);s.yaw=y;};
   // Standing away from home, the actor finishes turning toward its last walking heading.
   if(e.turn&&w?.heading!==undefined)s.goal=w.heading;if(e.turn&&away&&s.goal!==undefined){if(s.yaw===null)s.yaw=s.goal;steer(s.goal);}
   const turning=!away&&e.turn&&s.yaw!==null&&s.rest!==null&&Math.abs(wrapAngle(s.rest-s.yaw))>.5;if(turning)steer(s.rest);
@@ -74,5 +83,6 @@ export class LocomotionRuntime {
    let placement=f.placement,groundY=f.groundY;
    if(o&&e.space==='placement'){placement={...t,x:t.x+o.x,y:t.y+o.y};const g=f.groundY??a.groundY;if(g!==undefined)groundY=g+o.y;}
    else if(o){const r=-t.rotation*rad,dx=o.x/t.scale,dy=o.y/t.scale;pose[root+'.x']=(pose[root+'.x']??0)+dx*Math.cos(r)-dy*Math.sin(r);pose[root+'.y']=(pose[root+'.y']??0)+dx*Math.sin(r)+dy*Math.cos(r);}
+   if(e.turn&&pose[root+'.yaw']!==undefined)pose[root+'.yaw']=offProfile(pose[root+'.yaw']);
    pose=constrainPose(pack.joints,pose);return {...f,pose,world:forwardKinematics(pack.joints,pose),...(placement?{placement}:{}),...(groundY!==undefined?{groundY}:{}),...(w?{state:'walk'}:{})};})};}
 }

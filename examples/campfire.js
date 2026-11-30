@@ -96,15 +96,19 @@ function carryKeys(add,time,sign,length,take){const c=carryPose(sign,length);
  for(const [name,side,hand,bend] of [['hold',sign,c.hold,-sign],['take',-sign,take||c.take,sign]]){const pose=armPose({x:side*27,y:0},hand,bend);add(name+'-upper.rotation',time,pose.upper);add(name+'-elbow.rotation',time,pose.lower);add(name+'-hand.rotation',time,pose.hand);add(name+'-upper.z',time,0);}
  add('skewer.opacity',time,1);add('skewer.x',time,c.base.x);add('skewer.y',time,c.base.y);add('skewer.rotation',time,c.rotation);add('skewer.bend',time,0);add('skewer.z',time,0);
  add('food.x',time,c.food.x);add('food.y',time,c.food.y);add('food.z',time,0);add('food.rotation',time,0);add('food.bend',time,0);add('food.opacity',time,1);add('snack-flame.opacity',time,0);return c;}
-// Helpers stop this far from the fire centre (ground plane): front campers kneel at the fire's front corner,
-// clear of the back row; back campers, already within reach, only lean in a step.
+// Fallback stand-off for helpers without an authored hearth spot (ground plane, from the fire centre).
 const hearthStandOff=88,fireGround={x:400,y:352};
+// Each camper's own hearth spot (the `fire` anchor spot in its locomotion profile, feet on the ground plane).
+// Back campers are within reach and only lean in a step; front campers kneel in front of the fire's near
+// corner, low enough that their head stays below the back row's feet, so no seated camper is hidden.
+const hearthSpots=[{x:325,y:305},{x:468,y:297},{x:348,y:418},{x:452,y:418}];
 // Relight at the hearth: turn so the fire is beside the free hand, kneel a little (feet stay planted), reach in,
 // blow on the embers and straighten back into the carry posture the walk arrives and leaves in.
-function relightClip(x,groundY,sign,length){
- const dx=fireGround.x-x,dy=fireGround.y-groundY,d=Math.hypot(dx,dy),hearth=d>hearthStandOff?{x:fireGround.x-dx/d*hearthStandOff,y:fireGround.y-dy/d*hearthStandOff}:{x,y:groundY},facing=Math.atan2(dx,dy)*180/Math.PI;
- // Keep the fire clearly to one side of the body: at most 41 degrees from facing the camera or from facing away.
- const away=Math.abs(facing)>90,turned=Math.sign(facing||1)*(away?Math.max(139,Math.abs(facing)):Math.min(41,Math.abs(facing))),toward=Math.sign((fireGround.x-hearth.x)/Math.cos(turned*Math.PI/180))||1;
+function relightClip(hearth,sign,length){
+ const dx=fireGround.x-hearth.x,dy=fireGround.y-hearth.y,facing=Math.atan2(dx,dy)*180/Math.PI,side=yaw=>Math.sign(dx/Math.cos(yaw*Math.PI/180))||1;
+ // Keep the fire clearly to one side of the body (at most 41 degrees from facing the camera or from facing away)
+ // and on the free hand's side, so the reach stays short and never crosses the torso.
+ const near=Math.min(41,Math.abs(facing)),far=Math.max(139,Math.abs(facing)),turned=Math.sign(facing||1)*[Math.abs(facing)>90?far:near,Math.abs(facing)>90?near:far].find(yaw=>side(Math.sign(facing||1)*yaw)===-sign)??near,toward=-sign;
  const tracks={},add=(key,t,value,easing='linear')=>{const n=Object.is(value,-0)?0:value;(tracks[key]??=[]).push([t,n,easing]);},duration=2.6,carry=carryPose(sign,length);
  for(let n=0;n<=duration*24;n++){const t=n/24,w=ramp(t,0,.55)*(1-ramp(t,1.95,2.6)),poke=t>.75&&t<1.8?Math.sin((t-.75)*14)*3:0,reach={x:toward*44+toward*poke,y:15};
   add('root.yaw',t,facing+wrap(turned-facing)*w);add('root.x',t,0);add('root.rotation',t,toward*Math.cos(turned*Math.PI/180)*5*w);add('root.y',t,4*w);add('root.pitch',t,0);
@@ -202,7 +206,7 @@ function camper(index,x,scale,colors,hair,groundY=365,yaw=0){
  for(const id of ['camp-cold','camp-chatter','camp-angry','camp-startle','camp-sweat','camp-disappointed','camp-shout','camp-notice','camp-startle-eyes','camp-startle-mouth'])tracks[id+'.opacity']=[[0,0],[24,0]];
  // Drop only redundant held samples; retain transition endpoints and contact samples.
  for(const [key,keys] of Object.entries(tracks))tracks[key]=keys.filter((v,i)=>i===0||i===keys.length-1||v[1]!==keys[i-1][1]||v[1]!==keys[i+1][1]);
- p.clips.campfire={duration:24,loop:true,tracks};p.clips.serve=phaseClip(index,x,scale,groundY,yaw,13.5,24,false);p.clips.burn=phaseClip(index,x,scale,groundY,yaw,12,24,true);{const carry={},key=(k,t,value)=>{const v=Object.is(value,-0)?0:value;(carry[k]??=[]).push([0,v],[.5,v]);};carryKeys(key,0,sign,length);p.clips.carry={duration:.5,loop:false,tracks:carry};}p.clips.relight=relightClip(x,groundY,sign,length);p.clips.stroll={duration:.5,loop:true,tracks:{'leftFoot.rotation':[[0,-16],[.25,16],[.5,-16]],'rightFoot.rotation':[[0,16],[.25,-16],[.5,16]],'leftFoot.y':[[0,0],[.12,-5],[.25,0],[.5,0]],'rightFoot.y':[[0,0],[.25,0],[.37,-5],[.5,0]]}};p.states.campfire={clip:'campfire',transitions:[]};p.inputs.action.options.push('campfire');p.inputs.action.default='campfire';p.initial='campfire';Object.assign(p.inputs,{heating:{type:'boolean',default:true},distracted:{type:'boolean',default:false},busy:{type:'boolean',default:false}});
+ p.clips.campfire={duration:24,loop:true,tracks};p.clips.serve=phaseClip(index,x,scale,groundY,yaw,13.5,24,false);p.clips.burn=phaseClip(index,x,scale,groundY,yaw,12,24,true);{const carry={},key=(k,t,value)=>{const v=Object.is(value,-0)?0:value;(carry[k]??=[]).push([0,v],[.5,v]);};carryKeys(key,0,sign,length);p.clips.carry={duration:.5,loop:false,tracks:carry};}p.clips.relight=relightClip(hearthSpots[index],sign,length);p.clips.stroll={duration:.5,loop:true,tracks:{'leftFoot.rotation':[[0,-16],[.25,16],[.5,-16]],'rightFoot.rotation':[[0,16],[.25,-16],[.5,16]],'leftFoot.y':[[0,0],[.12,-5],[.25,0],[.5,0]],'rightFoot.y':[[0,0],[.25,0],[.37,-5],[.5,0]]}};p.states.campfire={clip:'campfire',transitions:[]};p.inputs.action.options.push('campfire');p.inputs.action.default='campfire';p.initial='campfire';Object.assign(p.inputs,{heating:{type:'boolean',default:true},distracted:{type:'boolean',default:false},busy:{type:'boolean',default:false}});
  for(const [name,state] of Object.entries(p.states))state.transitions=p.inputs.action.options.filter(to=>to!==name).map(to=>({to,duration:.25,when:{input:'action',equals:to}}));
  const a={...structuredClone(ona.actors[0]),id:'camper-'+index,name:['Maple','Juniper','Ember','Clover'][index],pack:'camper-'+index,transform:{x,y:rootY,scale,rotation:0},groundY,appearance:{...ona.actors[0].appearance,...colors},inputs:{...ona.actors[0].inputs,action:'campfire',hair,emotion:'neutral'},behavior:{mode:'animated',autoFace:false}};return {a,p};
 }
@@ -241,7 +245,7 @@ function campfireDirection(members){
  for(const id of members)for(const kind of ['serve','burn','relight'])activities[kind+'-'+id]={actor:id,...(kind==='relight'?{transition:{duration:.45}}:{}),variants:[{id:'once',clip:kind,weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onFailure:[],onSuccess:[]};
  const helper='$role.helper',home=id=>({type:'moveTo',id,actor:helper,target:{type:'home'},timeout:8}),douse=from=>({id:'douse-'+from,from,to:['approach','relight','light'].includes(from)?'abort':'cold',event:'extinguish-fire',weight:1}),on=(id,from,to,event,match)=>({id,from,to,event,weight:1,...(match?{match}:{})});
  const handlers=[{event:'ignite-fire',actions:[{type:'ensemble',event:'fire-on'}]},{event:'food-throw',actions:[{type:'ensemble',event:'food-throw',actor:'$actor'}]},{event:'face-shoo',actions:[{type:'ensemble',event:'face-shoo',actor:'$actor'}]},
-  {event:'fire-lit',actions:[home('go-home')]},{event:'fire-blocked',actions:[home('go-home')]},{event:'actor.arrived',match:{id:'go-home'},actions:[{type:'release',id:'relight'}]},
+  {event:'fire-lit',actions:[home('go-home')]},{event:'fire-blocked',actions:[{type:'cancelActivity',actor:helper},home('go-home')]},{event:'actor.arrived',match:{id:'go-home',actor:helper},actions:[{type:'release',id:'relight'}]},
   {event:'helper-retired',actions:[{type:'release',id:'relight'},{type:'cancelActivity',actor:'$actor'},{type:'cancelMotion',actor:'$actor'},{type:'moveTo',id:'go-seat',actor:'$actor',target:{type:'home'},timeout:8}]},
   {event:'cooking-interrupted',actions:[{type:'cancelActivity',actor:'$actor'}]}];
  const states={warm:{actions:[{type:'set',variable:'fireEnabled',value:true}]},cold:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]},blocked:{actions:[{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]},
@@ -249,11 +253,11 @@ function campfireDirection(members){
   approach:{actions:[{type:'moveTo',id:'go-fire',actor:helper,target:{type:'anchor',name:'fire'},stopDistance:hearthStandOff,timeout:8}]},
   relight:{actions:[{type:'broadcast',event:'start-relight',target:[helper]}]},
   light:{actions:[{type:'ensemble',event:'fire-on',actor:helper}]},
-  abort:{actions:[{type:'cancelMotion',actor:helper},{type:'moveTo',id:'go-seat',actor:helper,target:{type:'home'},timeout:8},{type:'release',id:'relight'},{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]}};
+  abort:{actions:[{type:'cancelActivity',actor:helper},{type:'cancelMotion',actor:helper},{type:'moveTo',id:'go-seat',actor:helper,target:{type:'home'},timeout:8},{type:'release',id:'relight'},{type:'set',variable:'fireEnabled',value:false},{type:'ensemble',event:'fire-off'}]}};
  const edges=[...['warm','pick','approach','relight','light'].map(douse),{id:'aborted',from:'abort',to:'cold',after:{min:0,max:0},weight:1},{id:'recover',from:'cold',to:'pick',after:{min:8,max:14},weight:1},{id:'retry-helper',from:'pick',to:'pick',after:{min:.05,max:.05},weight:1},
   on('chosen','pick','approach','helper-chosen'),on('reached-fire','approach','relight','actor.arrived',{id:'go-fire'}),on('walk-failed','approach','abort','actor.command.failed',{id:'go-fire'}),on('strike','relight','light','actor.action.completed',{id:'relight'}),on('strike-anyway','relight','light','actor.command.failed',{id:'relight'}),
   on('ignite','*','warm','fire-lit'),on('flame-unavailable','*','blocked','fire-blocked'),...['approach','relight','light'].map(from=>on('drop-'+from,from,'pick','helper-retired'))];
- return {anchors:{fire:{type:'point',...fireGround}},locomotion:members.map(id=>({actor:id,mode:'arc',space:'placement',speed:70,clip:'stroll',posture:'carry',turn:300,clearance:4,avoid:{...fireGround,radius:56},timeout:8})),behaviorGraph:{seed:20260917,variables:{fireEnabled:true},roles:{helper:{candidates:[...members],initial:null}},initial:'warm',states,activities,edges,handlers}};
+ return {anchors:{fire:{type:'point',...fireGround}},locomotion:members.map((id,i)=>({actor:id,mode:'arc',space:'placement',speed:70,clip:'stroll',posture:'carry',turn:300,clearance:4,avoid:{...fireGround,radius:56},timeout:8,...(hearthSpots[i]?{spots:{fire:hearthSpots[i]}}:{})})),behaviorGraph:{seed:20260917,variables:{fireEnabled:true},roles:{helper:{candidates:[...members],initial:null}},initial:'warm',states,activities,edges,handlers}};
 }
 /** Explicit migration preserves existing actor graphs and character artwork. */
 export function convertCampfireCooking(document){if(document.ensemble?.type!=='campfire')throw Error('Expected a campfire scene.');const scene=withCampfireCooking(structuredClone(document));scene.revision++;return scene;}

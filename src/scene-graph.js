@@ -57,11 +57,13 @@ export function removeSceneEntity(document,kind,id){
   // Actor graphs perform scene recipes; the scene graph performs its own.
   const recipes=graph===next.behaviorGraph?graph.activities:next.behaviorGraph?.activities;
   const keep=action=>!(action.type==='object'&&(kind==='actor'&&(action.command.actor===id||action.command.from===id)||kind==='object'&&action.command.object===id))&&!(action.type==='perform'&&!recipes?.[action.activity])&&!(action.actor&&action.actor!=='$actor'&&!(typeof action.actor==='string'&&action.actor.startsWith('$role.')&&next.behaviorGraph?.roles?.[action.actor.slice(6)])&&!next.actors.some(a=>a.id===action.actor))&&!targetsRemoved(action.target)&&!(action.type==='emitter'&&!next.emitters?.some(e=>e.id===action.emitter))&&!(action.type==='ensemble'&&!next.ensemble)&&!(action.type==='input'&&action.actor==='$actor'&&!next.actors.some(a=>validBehaviorInput(next,a.id,action.input,action.value)));
-  for(const state of Object.values(graph.states))state.actions=state.actions.filter(keep).map(action=>action.type==='reserve'&&Array.isArray(action.pool)?{...action,pool:action.pool.filter(actor=>actor!==id)}:action);
+  // Every action list (states, handlers, recipe callbacks) drops dead actions and the removed actor from reserve pools.
+  const prune=list=>(list||[]).filter(keep).map(action=>action.type==='reserve'&&Array.isArray(action.pool)?{...action,pool:action.pool.filter(actor=>actor!==id)}:action);
+  for(const state of Object.values(graph.states))state.actions=prune(state.actions);
   // Event filters that name the removed actor can never fire again.
   if(kind==='actor'){if(graph.edges)graph.edges=graph.edges.filter(e=>e.match?.actor!==id);if(graph.handlers)graph.handlers=graph.handlers.filter(h=>h.match?.actor!==id);}
-  for(const handler of graph.handlers||[])handler.actions=handler.actions.filter(keep);
-  for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=(activity[key]||[]).filter(keep);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=variant.onSuccess.filter(keep);}
+  for(const handler of graph.handlers||[])handler.actions=prune(handler.actions);
+  for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=prune(activity[key]);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=prune(variant.onSuccess);}
  }
  if(next.lighting?.emitter&&!next.emitters?.some(e=>e.id===next.lighting.emitter)){delete next.lighting.emitter;next.lighting.enabled=false;}
  return next;

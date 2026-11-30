@@ -76,14 +76,17 @@ export function requiredKernelFeatures(doc){
    }
    if(e?.when?.role!==undefined)needed.add('graph-roles');
   }
+  // An actor graph performing a scene recipe is a graph-commands construct, with or without a command ID.
+  const actorGraph=g!==doc.behaviorGraph;
   for(const a of graphActionLists(g).flat()){
    if(!record(a))continue;
+   if(actorGraph&&a.type==='perform')needed.add('graph-commands');
    if(['role','reserve','release'].includes(a.type))needed.add('graph-roles');
    else if(a.type==='broadcast')needed.add('graph-broadcast');
    else if(a.type==='lookAt')needed.add('graph-gaze');
    else if(['moveTo','cancelMotion'].includes(a.type))needed.add('graph-locomotion');
    else if(a.type==='contact')needed.add('graph-contacts');
-   else if(a.type==='say')needed.add('graph-commands');
+   else if(['say','cancelActivity'].includes(a.type))needed.add('graph-commands');
    if(a.id!==undefined&&['perform','object'].includes(a.type))needed.add('graph-commands');
    if(a.type==='object'&&(['actor','from'].some(k=>typeof a.command?.[k]==='string'&&/^\$/.test(a.command[k]))))needed.add('graph-commands');
    if(isRole(a.actor)||isRole(a.target?.actor)||isRole(a.command?.actor)||isRole(a.command?.from)||a.assignRole!==undefined)needed.add('graph-roles');

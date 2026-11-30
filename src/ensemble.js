@@ -178,10 +178,12 @@ export class CampfireEnsemble {
   }
  }
  /** Pure: poses the frame from the state of the last tick. A camper whose pose an activity supplies keeps that
-  * pose (only the head follows the look) unless a social or cold beat claims it. */
+  * pose (only the head follows the look) unless a social or cold beat claims it. Any other activity (an errand
+  * or an authored recipe such as a greeting) owns the whole pose; the ensemble only labels errands. */
  apply(frame,disabled=new Set()){
   const time=frame.time,byId=new Map(frame.actors.map(a=>[a.id,a]));
   for(const a of this.members){const f=byId.get(a.id),actor=this.document.actors.find(v=>v.id===a.id);if(!f)continue;f.heat=a.heat;f.placement??={...actor.transform};if(disabled.has(a.id)||f.inputs.action!=='campfire')continue;
+   if(f.activity&&f.clip&&f.clip!=='serve'&&f.clip!=='burn'){if(this.inFire(a))f.activity=this.errandCaption(a);continue;}
    if(f.activity&&!this.claims(a)){const pack=this.document.packs[actor.pack],fraction=clamp((time-this.time)/.05,0,1);for(const [channel,key] of [['yaw','yaw'],['pitch','pitch'],['rotation','roll']])f.pose['head.'+channel]=lerp(a.lookBefore[key],a.look[key],fraction);f.world=forwardKinematics(pack.joints,f.pose);f.activity=this.inFire(a)?this.errandCaption(a):a.burned&&a.stage<15?'burning':a.stage===null?f.activity:a.stage<17?'preparing':a.stage<19?'eating':'replacing';continue;}const pack=this.document.packs[actor.pack],sharing=this.share&&(a.id===this.share.giver||a.id===this.share.receiver&&this.share.noticed),stage=sharing?(this.share.phase==='prepare'?this.share.prepareStage+(this.share.transferAt?Math.min(2.9,(time-this.share.at)*1.45):0):16.5):a.stage??Math.min(11.9,a.heat*12),pose={...poseDefaults(pack),...sampleClip({...pack.clips.campfire,loop:false},(stage-a.index*5+24)%24)},yaw=pose['root.yaw'],cos=Math.cos(yaw*rad),sign=pack.joints.find(j=>j.id==='hold-upper').x>0?1:-1;
    f.pose=pose;f.placement={...actor.transform};pose['snack-flame.opacity']=a.burned&&stage<15?.7+.25*Math.sin(time*14):0;pose['toast.opacity']=clamp(a.heat*.85,0,.92);if(stage>=19)pose['toast.opacity']=0;
    const setHand=(name,target)=>{const shoulder=pack.joints.find(j=>j.id===name+'-upper'),solved=solve(shoulder,target,name==='hold'?-sign:sign);pose[name+'-upper.rotation']=solved.upper;pose[name+'-elbow.rotation']=solved.lower;pose[name+'-hand.rotation']=solved.hand;return solved.target;};

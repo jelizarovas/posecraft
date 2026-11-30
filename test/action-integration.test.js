@@ -27,9 +27,17 @@ test('pause/reduced motion freeze action progress and preview wins over live act
 test('actor removal cleans recipes and all perform references without mutating source',()=>{
  const d=actionFixture();d.actors.push({...structuredClone(d.actors[0]),id:'observer'});const next=removeSceneEntity(d,'actor','character');assertDocument(next);assert.deepEqual(next.behaviorGraph.activities,{});assert.deepEqual(next.behaviorGraph.states.work.actions,[]);assert.deepEqual(next.behaviorGraph.handlers[0].actions,[]);assert.ok(d.behaviorGraph.activities.lift);
 });
-test('explicit activities take priority over ensemble poses in both runtimes',()=>{
- const d=createCampfire();d.behaviorGraph.activities.greet={actor:'camper-0',variants:[{id:'wave',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]};d.behaviorGraph.states[d.behaviorGraph.initial].actions.push({type:'perform',activity:'greet'});
- for(const c of [new SceneController(d),new IllustrationController(d,{...kernelProviders,behaviorFactory:BehaviorRuntime,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,pointerFactory:ScenePointerInteraction})]){for(let i=0;i<6;i++)c.step(.1);const frame=c.frame().actors.find(a=>a.id==='camper-0');assert.equal(frame.activity,'greet');assert.equal(frame.clip,'wave');const graph=c.graph||c.behaviors;assert.equal(frame.pose['rightArm.rotation'],graph.actionPose('camper-0').pose['rightArm.rotation']);c.dispose();}
+test('explicit activities take priority over ensemble poses in both runtimes, including head, cold fire, reactions and meteors',()=>{
+ const d=createCampfire();d.behaviorGraph.activities.greet={actor:'camper-0',variants:[{id:'wave',clip:'wave',weight:1,speed:{min:1,max:1}}],success:{base:1,modifiers:[]},onStart:[],onSuccess:[],onFailure:[]};d.behaviorGraph.handlers.push({event:'greet',actions:[{type:'perform',activity:'greet'}]});
+ // The ensemble may claim campers for cold, reaction and meteor beats; none of them may overwrite a playing greeting.
+ const beats=[['warm fire',()=>{}],['cold fire',c=>c.dispatch('extinguish-fire')],['face-shoo reaction',c=>c.triggerEnsemble('face-shoo',{actor:'camper-0'})],['food-throw reaction',c=>c.triggerEnsemble('food-throw',{actor:'camper-0'})],['meteor',c=>c.triggerEnsemble('meteor')]];
+ for(const [name,beat] of beats)for(const c of [new SceneController(d),new IllustrationController(d,{...kernelProviders,behaviorFactory:BehaviorRuntime,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,pointerFactory:ScenePointerInteraction})]){
+  try{c.step(.1);beat(c);c.dispatch('greet');
+   for(let i=0;i<8;i++){c.step(.1);const frame=c.frame().actors.find(a=>a.id==='camper-0'),graph=c.graph||c.behaviors,expected=graph.actionPose('camper-0');
+    assert.equal(frame.activity,'greet',name);assert.equal(frame.clip,'wave',name);
+    for(const key of ['rightArm.rotation','head.yaw','head.pitch','head.rotation','camp-smile.opacity','root.yaw'])if(expected.pose[key]!==undefined)assert.equal(frame.pose[key],expected.pose[key],`${name}: ${key} comes from the activity`);}
+  }finally{c.dispose();}
+ }
 });
 test('action website persists definitions and compiles without physical simulation',async()=>{
  const d=actionFixture();assert.ok(inspectSceneFeatures(d).features.includes('action-variations'));assert.match(createSceneExport(d,{local:true}).html,/"failureVariants"/);await fs.mkdir('test-results',{recursive:true});const root=await fs.mkdtemp(path.resolve('test-results/actions-compile-')),manifest=await compileScene(d,path.join(root,'site')),modules=manifest.files.flatMap(f=>f.modules);assert.ok(modules.some(id=>id.endsWith('action-variations.js')));assert.ok(!modules.some(id=>/planck|\/physics\.js|\/scene\.js/.test(id)));d.presentation='sequence';assert.ok(!inspectSceneFeatures(d).features.includes('action-variations'));

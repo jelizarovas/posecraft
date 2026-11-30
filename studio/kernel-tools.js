@@ -225,6 +225,12 @@ export function renderKernelActionFields(sceneDoc,g,a,i,{owner=null}={}){
   const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>walkers.has(id)});
   return select('action-actor-'+i,'Actor',actorOpts,a.actor);
  }
+ if(a.type==='cancelActivity'){
+  // Only actors a scene recipe animates can have an activity to stop.
+  const performers=new Set(Object.values(sceneDoc.behaviorGraph?.activities||{}).map(r=>r?.actor).filter(Boolean));
+  const actorOpts=actorPickerOptions(sceneDoc,{owner,includeTrigger:true,includeRoles:scene,filter:id=>performers.has(id)});
+  return select('action-actor-'+i,'Actor',actorOpts,a.actor)+'<p class="note">Stops the actor's running recipe without its success or failure actions; the graph receives <code>actor.command.cancelled</code>.</p>';
+ }
  if(a.type==='contact'){
   return optId
    +select('action-contact-'+i,'Graph contact',graphContacts.map(c=>[c.id,c.name]),a.contact)
@@ -568,6 +574,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
     +`<div class="two-col">${input('loco-clearance','Clearance (px)',entry.clearance??'','number','min="0" max="500" step="any" placeholder="12"')}${input('loco-timeout','Timeout (s)',entry.timeout??'','number','min=".1" max="600" step="any" placeholder="None"')}</div>`
     +`<div class="two-col">${select('loco-space','Moves',[['pose','Root pose offset'],['placement','Placement and ground (feet)']],entry.space||'pose')}${select('loco-posture','Posture while away',[['','None'],...Object.keys(pack.clips).map(c=>[c,c])],entry.posture||'')}</div>`
     +(pack.spatial?input('loco-turn','Turn to face the walk (°/s)',entry.turn??'','number','min="1" max="2000" step="any" placeholder="Off"'):'')
+    +(Object.keys(d.anchors||{}).length?`<fieldset class="kernel-sub"><legend>Anchor spots</legend><p class="note">Where this actor stands when it walks to an anchor. Leave blank to walk to the anchor itself (minus the stop distance).</p>${Object.keys(d.anchors).map((name,k)=>`<div class="two-col">${input('loco-spot-x-'+k,name+' · X',entry.spots?.[name]?.x??'','number','min="-10000" max="10000" step="any" placeholder="Anchor"')}${input('loco-spot-y-'+k,name+' · Y',entry.spots?.[name]?.y??'','number','min="-10000" max="10000" step="any" placeholder="Anchor"')}</div>${button('loco-spot-pick-'+k,'Pick spot for '+name)}`).join('')}</fieldset>`:'')
     +`<fieldset class="kernel-sub"><legend>Avoid circle (drawn on canvas)</legend><label class="face-auto"><input id="loco-avoid-enabled" type="checkbox" ${entry.avoid?'checked':''} ${entry.mode==='arc'?'disabled':''}>Enable avoid circle${entry.mode==='arc'?' (required for arc)':''}</label><label class="face-auto"><input id="loco-guides" type="checkbox" ${showAvoid?'checked':''}>Show avoid circle on canvas</label>${entry.avoid?`<div class="two-col">${input('loco-avoid-x','Center X',entry.avoid.x,'number','min="-10000" max="10000" step="any" required')}${input('loco-avoid-y','Center Y',entry.avoid.y,'number','min="-10000" max="10000" step="any" required')}</div>${input('loco-avoid-radius','Radius (px)',entry.avoid.radius,'number','min="1" max="2000" step="any" required')}${button('loco-avoid-pick','Place center on canvas')}`:''}</fieldset>`
     +`<fieldset class="kernel-sub"><legend>Try walk now</legend><div class="two-col">${input('loco-preview-x','Goal X',locoPreview.x??0,'number','min="0" max="'+d.bounds.width+'" step="any"')}${input('loco-preview-y','Goal Y',locoPreview.y??0,'number','min="0" max="'+d.bounds.height+'" step="any"')}</div><div class="two-col">${button('loco-preview-pick','Pick & walk')}${button('loco-preview-walk','Walk to point')}</div>${button('loco-preview-cancel','Cancel walk')}</fieldset>`
     +button('loco-remove','Remove locomotion profile'):'');
@@ -592,6 +599,11 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   $('loco-space').onchange=e=>patch(item=>{if(e.target.value==='placement')item.space='placement';else delete item.space;});
   $('loco-posture').onchange=e=>patch(item=>{if(e.target.value)item.posture=e.target.value;else delete item.posture;});
   if($('loco-turn'))$('loco-turn').onchange=e=>{if(e.target.value.trim()==='')return patch(item=>{delete item.turn;});if(!numValid(e.target))return notify('Turn rate must be 1..2000.');patch(item=>{item.turn=Number(e.target.value);});};
+  const setSpot=(name,spot)=>patch(item=>{if(spot)(item.spots??={})[name]=spot;else if(item.spots){delete item.spots[name];if(!Object.keys(item.spots).length)delete item.spots;}});
+  Object.keys(d.anchors||{}).forEach((name,k)=>{
+   for(const axis of ['x','y'])$('loco-spot-'+axis+'-'+k).onchange=()=>{const x=$('loco-spot-x-'+k),y=$('loco-spot-y-'+k);if(x.value.trim()===''&&y.value.trim()==='')return setSpot(name,null);if(x.value.trim()===''||y.value.trim()===''||!numValid(x)||!numValid(y))return notify('Enter both X and Y for the spot, or clear both.');setSpot(name,{x:Number(x.value),y:Number(y.value)});};
+   $('loco-spot-pick-'+k).onclick=()=>startPick('Click where this actor should stand for '+name+'.',(x,y)=>setSpot(name,{x:round1(x),y:round1(y)}));
+  });
   for(const [id,key,msg] of [['loco-clearance','clearance','Clearance must be 0..500.'],['loco-timeout','timeout','Timeout must be 0.1..600.']]){
    $(id).onchange=e=>{if(e.target.value.trim()==='')return patch(item=>{delete item[key];});if(!numValid(e.target))return notify(msg);patch(item=>{item[key]=Number(e.target.value);});};
   }
@@ -653,7 +665,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   $('anchor-remove').onclick=()=>{
    const refs=anchorReferences(d,selectedAnchor);
    if(refs.length)return notify('Remove anchor references first: '+refs.join(', '));
-   change(doc=>{delete doc.anchors[selectedAnchor];});
+   change(doc=>{delete doc.anchors[selectedAnchor];for(const e of doc.locomotion||[])if(e.spots?.[selectedAnchor]){delete e.spots[selectedAnchor];if(!Object.keys(e.spots).length)delete e.spots;}});
   };
  }
 

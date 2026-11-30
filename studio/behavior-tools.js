@@ -171,7 +171,9 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
 
   function actions(container,items,mutate,allowPerform=true){
    // A character graph performs the scene recipes that animate its own character.
-   const recipes=owned?Object.keys(sd.behaviorGraph?.activities||{}).filter(k=>sd.behaviorGraph.activities[k].actor===owned&&sd.requiredFeatures?.includes('graph-commands')):Object.keys(g.activities||{});
+   // Adding the first one declares graph-commands (see syncKernelFeatures).
+   const recipes=owned?Object.keys(sd.behaviorGraph?.activities||{}).filter(k=>sd.behaviorGraph.activities[k].actor===owned):Object.keys(g.activities||{});
+   const performers=Object.values(sd.behaviorGraph?.activities||{}).map(r=>r?.actor).filter(v=>v&&(!owned||v===owned));
    const roles=sd.behaviorGraph?.roles||{};
    const roleNames=Object.keys(roles);
    const hasGaze=(sd.gaze?.length||0)>0&&(!owned||sd.gaze.some(e=>e.actor===owned));
@@ -206,6 +208,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     lookAt:'Look at target',
     moveTo:'Move to target',
     cancelMotion:'Cancel motion',
+    cancelActivity:'Cancel activity',
     contact:'Switch contact',
     say:'Say speech',
    }[type]||type);
@@ -222,6 +225,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     ...(hasScopes?['broadcast']:[]),
     ...(hasGaze?['lookAt']:[]),
     ...(hasLoco?['moveTo','cancelMotion']:[]),
+    ...(performers.length?['cancelActivity']:[]),
     ...(hasGraphContacts?['contact']:[]),
     'say',
    ];
@@ -257,7 +261,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
      +'<p class="note">Transfers require the named owner and hand contact. Static objects only support enable/disable.</p>';
    };
 
-   const kernelTypes=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','contact','say'];
+   const kernelTypes=['role','reserve','release','broadcast','lookAt','moveTo','cancelMotion','cancelActivity','contact','say'];
    container.innerHTML=kernelTools.renderPickBanner()
     +items.map((a,i)=>`<fieldset data-action="${i}"><legend>${i+1}. ${esc(actionLabel(a.type))}</legend>`
      +select('action-type-'+i,'Action',types.map(t=>[t,actionLabel(t)]),a.type)
@@ -294,6 +298,7 @@ export function createBehaviorTools({getDocument,getSceneDocument=getDocument,ow
     if(type==='lookAt'){const a=owned||sd.gaze[0].actor;return {type,actor:a,target:defaultTarget(sd,'point')};}
     if(type==='moveTo'){const a=owned||sd.locomotion[0].actor;return {type,actor:a,target:defaultTarget(sd,'point')};}
     if(type==='cancelMotion'){const a=owned||sd.locomotion[0].actor;return {type,actor:a};}
+    if(type==='cancelActivity')return {type,actor:owned?'$actor':performers[0]};
     if(type==='contact'){const c=sd.contacts.find(x=>x.gate==='graph');return {type,contact:c.id,enabled:true};}
     if(type==='say'){let n=1;while(items.some(x=>x.id==='say-'+n))n++;return {type,id:'say-'+n,actor:owned||sd.actors[0].id,text:'Hello.'};}
     return {type,event:type==='ensemble'?'conversation':'scene-event'};

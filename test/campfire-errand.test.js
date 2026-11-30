@@ -61,7 +61,10 @@ test('each helper walks a short radial path on its own side, clear of the cast a
   try{for(const other of ids.slice(k+1))retire(c,other);douse(c);let f,maxYawStep=0,prevYaw=null,closest=Infinity,minFire=Infinity,phases=new Set();
    for(let t=0;t<14;t+=1/60){f=c.step(1/60);const o=fireOf(d,f);phases.add(o.phase);if(o.actor!==id&&!(o.phase==='lit'&&phases.has('return')))continue;const a=frameActor(f,id),g=groundNow(d,f,id);
     for(const other of ids.filter(v=>v!==id))closest=Math.min(closest,distance(g,ground(d,other)));minFire=Math.min(minFire,distance(g,{x:fire.x,y:fire.y}));
-    const yaw=a.pose['root.yaw'];if(prevYaw!==null)maxYawStep=Math.max(maxYawStep,Math.abs(((yaw-prevYaw+540)%360)-180));prevYaw=yaw;
+    const yaw=a.pose['root.yaw'];
+    // Turns are smooth except one cut across the edge-on profile band (three-quarter view to three-quarter view).
+    const band=v=>Math.abs(Math.abs(((v+540)%360)-180)-90),cut=prevYaw!==null&&band(prevYaw)>=21.9&&band(yaw)>=21.9&&band(prevYaw)<=30&&band(yaw)<=30&&(Math.abs(((prevYaw+540)%360)-180)<90)!==(Math.abs(((yaw+540)%360)-180)<90);
+    if(prevYaw!==null&&!cut)maxYawStep=Math.max(maxYawStep,Math.abs(((yaw-prevYaw+540)%360)-180));prevYaw=yaw;
     if(o.phase==='relight'){assert.ok(Math.abs(a.groundY-g.y)<1e-6);}
     if(o.phase==='lit'&&phases.has('return')&&!c.kernel.locomotion.busy(id)&&distance(g,ground(d,id))<1e-6)break;}
    assert.ok(phases.has('relight')&&phases.has('return'),`${id} relit the fire (${[...phases]})`);
@@ -75,4 +78,76 @@ test('the helper carries the roasting stick upright while walking and back-facin
  const {document:d,trace}=runScenario('fire-out-fast-recovery'),approach=firstOf(trace,'fire-approach'),id=approach.actors[0],c=new SceneController(d);
  try{douse(c);let f;for(let t=0;t<approach.t+.9;t+=.05)f=c.step(.05);const a=frameActor(f,id);assert.equal(fireOf(d,f).phase,'approach');assert.ok(a.pose['skewer.opacity']>.9,'the stick is carried, not hidden');const r=((a.pose['skewer.rotation']+540)%360)-180;assert.ok(Math.abs(Math.abs(r)-90)<20,`the stick points up while walking (${r.toFixed(1)})`);assert.ok(a.pose['snack-flame.opacity']===0);}finally{c.dispose();}
  for(const id of campers(d)){const pack=d.packs[d.actors.find(a=>a.id===id).pack],back=Math.cos(pack.clips.campfire.tracks['root.yaw'][0][1]*Math.PI/180)<0;for(const clip of ['serve','burn'])for(const key of ['hold-upper.z','take-upper.z','skewer.z','food.z'])assert.ok(pack.clips[clip].tracks[key].every(([,v])=>back?v<0:v>0),`${id} ${clip} ${key}`);}
+});
+
+// Review fixes (Fire-1): interrupted relights, stale arrivals, hearth spots, near-arm reach and profile turns.
+import {IllustrationController} from '../src/illustration.js';
+import {BehaviorRuntime} from '../src/behaviors.js';
+import {ActorBehaviorRuntime} from '../src/actor-behaviors.js';
+import {CampfireEnsemble} from '../src/ensemble.js';
+import {ScenePointerInteraction} from '../src/pointer-interactions.js';
+import {kernelProviders,jointPoint} from './helpers/choreography.js';
+import {sampleClip,wrapAngle} from '../src/index.js';
+const controllers=d=>[new SceneController(d),new IllustrationController(d,{...kernelProviders,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,behaviorFactory:BehaviorRuntime,pointerFactory:ScenePointerInteraction})];
+const graphOf=c=>c.graph||c.behaviors;
+
+test('dousing or disabling the flame about 2.5 s into the errand cancels the relight; the helper walks home in the carry posture',()=>{
+ for(const interrupt of ['extinguish-fire','disable-source'])for(const c of controllers(flameSwitch(fast()))){
+  try{douse(c);let f,id=null,start=null;
+   for(let t=0;t<12;t+=1/60){f=c.step(1/60);id??=helperOf(f);start??=id?f.time:null;if(start!==null&&f.time-start>=2.5)break;}
+   assert.ok(id,'a helper was chosen');assert.equal(graphOf(c).hasActivity(id),true,`${interrupt}: the helper is relighting at 2.5 s`);assert.match(frameActor(f,id).activity,/relight/);
+   c.dispatch(interrupt);f=c.step(1/60);
+   assert.equal(graphOf(c).hasActivity(id),false,`${interrupt}: the relight activity is cancelled`);assert.ok(c.kernel.locomotion.busy(id),`${interrupt}: the helper walks home`);
+   for(let i=0;i<30;i++)f=c.step(1/60);
+   const a=frameActor(f,id),pack=d0(c).packs[d0(c).actors.find(v=>v.id===id).pack],carry=sampleClip({...pack.clips.carry,loop:false},0);
+   assert.equal(a.state,'walk');assert.doesNotMatch(a.activity||'',/relight/);
+   for(const key of ['take-upper.rotation','take-elbow.rotation','hold-upper.rotation','skewer.rotation'])assert.ok(Math.abs(wrapAngle(a.pose[key]-carry[key]))<1e-6,`${interrupt}: ${key} follows the carry posture`);
+   assert.equal(a.pose['camp-blow.opacity'],0,`${interrupt}: no blowing on the way home`);
+  }finally{c.dispose();}
+ }
+});
+const d0=c=>c.document;
+
+test('a helper arriving home from an earlier errand never releases the next helper\'s reservation',()=>{
+ const d=createCampfire();setRecoveryDelay(d,.5,.5);const c=new SceneController(d);
+ try{douse(c);let f,first=null;
+  for(let t=0;t<12&&!(first&&fireOf(d,f).lit);t+=.05){f=c.step(.05);first??=helperOf(f);}
+  assert.ok(first&&fireOf(d,f).lit,'the first helper relit the fire');assert.ok(c.kernel.locomotion.busy(first),'and walks home');
+  douse(c);let second=null;for(let t=0;t<3&&!second;t+=.05){f=c.step(.05);const h=helperOf(f);if(h&&h!==first)second=h;}
+  assert.ok(second,'a second helper is reserved after the short recovery delay');assert.ok(c.kernel.locomotion.busy(first),'while the first is still walking home');
+  let arrived=false;for(let t=0;t<8&&!arrived;t+=.05){f=c.step(.05);arrived=!c.kernel.locomotion.busy(first);if(!arrived)continue;assert.equal(helperOf(f),second,'the second helper keeps the reservation when the first arrives');}
+  assert.ok(arrived,'the first helper arrives home');
+ }finally{c.dispose();}
+});
+
+test('helpers walk to their authored hearth spots, reach with the near arm and never hide a seated camper',()=>{
+ const d=createCampfire();
+ for(const e of d.locomotion){
+  const pack=d.packs[d.actors.find(a=>a.id===e.actor).pack],clip=pack.clips.relight,shoulder=pack.joints.find(j=>j.id==='take-upper');
+  // The free hand stays on its own side of the torso for the whole clip (the arm is 52 units long).
+  for(let t=0;t<=clip.duration;t+=1/24){const p=sampleClip({...clip,loop:false},t),u=p['take-upper.rotation']*Math.PI/180,l=u+p['take-elbow.rotation']*Math.PI/180,hand={x:shoulder.x+26*Math.cos(u)+26*Math.cos(l),y:shoulder.y+26*Math.sin(u)+26*Math.sin(l)};
+   assert.ok(Math.sign(hand.x)===Math.sign(shoulder.x)&&Math.abs(hand.x)<=Math.abs(shoulder.x)+52,`${e.actor}: the free hand never crosses the torso at ${t.toFixed(2)} s`);}
+ }
+ // Front helpers kneel with the top of the hair (head joint, minus the hair shell) below the back row's feet.
+ for(const [id,keep] of [['camper-3',[]],['camper-2',['camper-3']]]){
+  const d=fast(),c=new SceneController(d);
+  try{for(const other of keep)retire(c,other);douse(c);let f;for(let t=0;t<12;t+=1/60){f=c.step(1/60);if(fireOf(d,f).actor===id&&fireOf(d,f).phase==='relight'&&graphOf(c).activities.actions.get(id)?.elapsed>1.2)break;}
+   assert.equal(fireOf(d,f).actor,id,`${id} is relighting`);
+   const spot=d.locomotion.find(e=>e.actor===id).spots.fire;assert.ok(distance(groundNow(d,f,id),spot)<1,`${id} stands on its hearth spot`);
+   const scale=d.actors.find(a=>a.id===id).transform.scale,top=jointPoint(d,f,id,'head').y-38.5*scale;
+   for(const back of ['camper-0','camper-1'])for(const foot of ['leftFoot','rightFoot'])assert.ok(top>=jointPoint(d,f,back,foot).y,`${id} keeps ${back}'s ${foot} and everything above it in view`);
+  }finally{c.dispose();}
+ }
+});
+
+test('turning walkers never show an edge-on profile and leave a finished or cancelled activity facing where it ended',()=>{
+ for(const interrupt of [null,'extinguish-fire'])for(const c of controllers(fast())){
+  try{douse(c);let f,id=null,start=null,last=null;
+   for(let t=0;t<14;t+=1/60){f=c.step(1/60);id??=helperOf(f);start??=id?f.time:null;if(interrupt&&start!==null&&f.time-start>=2.5&&f.time-start<2.5+1/60)c.dispatch(interrupt);
+    if(!id)continue;const a=frameActor(f,id),yaw=wrapAngle(a.pose['root.yaw']);
+    if(a.state==='walk'||a.placement&&distance(groundNow(d0(c),f,id),ground(d0(c),id))>1e-6)assert.ok(Math.abs(Math.abs(yaw)-90)>=21.9,`no profile sliver at ${f.time.toFixed(2)} s (yaw ${yaw.toFixed(1)})`);
+    if(last!==null&&a.state==='walk')assert.ok(Math.abs(wrapAngle(yaw-last))<=60,`no facing pop while walking at ${f.time.toFixed(2)} s (${last.toFixed(1)} → ${yaw.toFixed(1)})`);
+    last=yaw;}
+  }finally{c.dispose();}
+ }
 });

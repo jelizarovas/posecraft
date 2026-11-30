@@ -83,3 +83,12 @@ test('lite schema checks still route new kernel fields to declared capabilities'
  const d=pick([{input:'busy',op:'eq',value:false}],'reverse'),problems=[];lite.kernelGraphCheck(d,d.behaviorGraph,(ok,p,m)=>{if(!ok)problems.push(m);});assert.deepEqual(problems,[]);
  assert.equal(lite.kernelActionError(d,{type:'reserve',id:'x',roles:['helper'],order:'reverse'}),'');assert.equal(lite.kernelActionError({...d,requiredFeatures:['behavior-graphs']},{type:'perform',activity:'x',id:'y'}),'Unknown behavior action or undeclared graph-commands.');
 });
+
+test('removing an actor prunes it from reserve pools in states, handlers and recipe callbacks',()=>{
+ const d=pick(null,'reverse'),reserve={type:'reserve',id:'job',roles:['helper'],pool:['c','a','b']};
+ d.requiredFeatures.push('action-variations');d.behaviorGraph.states.idle.actions.push(structuredClone(reserve));
+ d.behaviorGraph.activities={greet:{actor:'a',variants:[{id:'once',clip:'wave',weight:1,speed:{min:1,max:1},onSuccess:[structuredClone(reserve)]}],success:{base:1,modifiers:[]},onStart:[structuredClone(reserve)],onSuccess:[structuredClone(reserve)],onFailure:[structuredClone(reserve)]}};
+ assert.equal(errors(d),'');
+ const removed=removeSceneEntity(d,'actor','c'),g=removed.behaviorGraph,r=g.activities.greet,pools=[g.states.idle.actions[0],g.handlers.find(h=>h.event==='pick').actions[0],r.onStart[0],r.onSuccess[0],r.onFailure[0],r.variants[0].onSuccess[0]].map(a=>a.pool);
+ assert.deepEqual(pools,Array(6).fill(['a','b']));assert.equal(errors(removed),'');assert.deepEqual(d.behaviorGraph.handlers[0].actions[0].pool,['c','a','b'],'the source document is untouched');
+});
