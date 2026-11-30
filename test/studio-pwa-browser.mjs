@@ -15,7 +15,11 @@ try{
  const cache=await page.evaluate(async()=>{const name=(await caches.keys()).find(key=>key.startsWith('posecraft-studio-')),entries=await(await caches.open(name)).keys();return entries.map(entry=>entry.url);});
  assert.ok(cache.some(url=>url.includes('simulation-worker')),'worker included');assert.ok(cache.some(url=>url.includes('material-symbols')),'icons available offline');assert.ok(cache.some(url=>/\/assets\/kernel-[^/]+\.js$/.test(url)),'lazy kernel chunk precached');assert.ok(cache.some(url=>/\/assets\/locomotion-[^/]+\.js$/.test(url)),'lazy locomotion chunk precached');assert.ok(cache.some(url=>/\/assets\/state-[^/]+\.js$/.test(url)),'lazy state chunk precached');assert.ok(cache.every(url=>url.includes(prefix)));assert.ok(!cache.some(url=>/\/assets\/(map|native-3d)\//.test(url)));
  await page.reload();await page.locator('#clip').waitFor();assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),true);await context.setOffline(true);await page.reload();await page.locator('#clip').waitFor();await page.locator('#duplicate').click();assert.equal(await page.locator('#actors option').count(),2);await page.reload();await page.locator('#clip').waitFor();assert.equal(await page.locator('#actors option').count(),2,'offline draft recovered');
+ // Demo scenes load on demand; their chunks are precached, so a demo link opens offline too.
+ assert.ok(cache.some(url=>/\/assets\/campfire-[^/]+\.js$/.test(url)),'lazy campfire demo chunk precached');
+ await page.goto(url+'?demo=campfire-night');await page.locator('#art svg').waitFor();await page.waitForFunction(()=>document.querySelectorAll('#actors option').length>=4);
+ assert.ok((await page.locator('#actors option').allTextContents()).some(name=>/camper|Ona|Moss|Clover/i.test(name)),'campfire cast loaded offline');
  await page.screenshot({path:'test-results/studio-offline.png'});assert.deepEqual(errors,[]);
  let bytes=0;for(const entry of cache)bytes+=(await fs.stat(path.join(root,new URL(entry).pathname.slice(prefix.length)))).size;
- console.log(JSON.stringify({offline:true,nestedPath:true,draftRecovered:true,cachedFiles:cache.length,cachedBytes:bytes}));
+ console.log(JSON.stringify({offline:true,nestedPath:true,draftRecovered:true,offlineDemo:'campfire-night',cachedFiles:cache.length,cachedBytes:bytes}));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -1,6 +1,6 @@
 import {siteNavHTML,siteURL,demoEditorURL} from './site-nav.js';
 import './director.css';
-import {findDemo,createDemo} from '../examples/showcase.js';
+import {findDemo,loadDemo} from '../examples/demo-catalog.js';
 import {episodeExample} from '../examples/episode.js';
 import {assertEpisode,episodeDuration,shotAt} from '../src/episode.js';
 import {assertDocument} from '../src/schema.js';
@@ -20,7 +20,7 @@ const requestedDemo=findDemo(new URLSearchParams(location.search).get('demo'));
 if(requestedDemo&&requestedDemo.kind!=='episode')location.replace(demoEditorURL(requestedDemo));
 const demo=requestedDemo?.kind==='episode'?requestedDemo:null;
 const key='posecraft.director.v1'+(demo?'.demo.'+demo.id:''),unique=prefix=>prefix+'-'+crypto.randomUUID().slice(0,8);
-let project;try{project=assertEpisode(JSON.parse(localStorage.getItem(key)));}catch{project=demo?createDemo(demo.id):structuredClone(episodeExample);}
+let project;try{project=assertEpisode(JSON.parse(localStorage.getItem(key)));}catch{project=demo?await loadDemo(demo.id):structuredClone(episodeExample);}
 let selected=project.shots[0].id,panel='shot',actorId,joint='head',time=0,playing=false,last=null,current,renderer,renderedScene,worker,inFlight=false,pendingTime=0,ready=false,camDraft=null,past=[],future=[],referenceURL,referenceId,mediaURL,mediaName='',toastTimer,referenceOpacity=.5,difference=false,generation=0,bakeTarget=null;
 const video=document.createElement('video');video.className='reference-video';video.controls=true;video.preload='auto';video.muted=true;video.playsInline=true;
 const shot=()=>project.shots.find(s=>s.id===selected),scene=()=>project.scenes[shot().scene],actor=()=>scene().actors.find(a=>a.id===actorId)||scene().actors[0],pack=()=>scene().packs[actor()?.pack];

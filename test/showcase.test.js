@@ -17,3 +17,10 @@ test('drop lab characters hit collision props with distinct passive and protecti
  for(let i=0;i<600;i++){const f=c.step(1/120);for(const a of f.actors)for(const contact of a.physics?.contacts||[])if(contact.surface.startsWith('platform-'))hits.add(a.id);}
  assert.equal(hits.size,3);assert.equal(c.actors[0].behavior.mode,'ragdoll');assert.equal(c.actors[1].behavior.strategy,'protect');assert.equal(c.actors[2].behavior.strategy,'brace');c.dispose();
 });
+
+test('lazy demo loading builds the same documents as the synchronous catalog',async()=>{
+ const {loadDemo,demoCatalog:lazyCatalog}=await import('../examples/demo-catalog.js');
+ assert.equal(lazyCatalog,demoCatalog);
+ for(const d of demoCatalog)assert.deepEqual(await loadDemo(d.id),createDemo(d.id),d.id);
+ await assert.rejects(loadDemo('missing-demo'),/Unknown demo/);
+});
