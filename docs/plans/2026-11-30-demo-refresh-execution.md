@@ -48,3 +48,13 @@ Both `SceneController` (`src/scene.js`) and `IllustrationController` (`src/illus
 Before each merge an independent reviewer checks: shared-system rule (no demo-specific branches in `src/` or `packages/runtime/`), Studio editability and JSON round-trip of every new primitive, export via `createRuntimeEmbed`, determinism (stepped vs cold seek vs cached seek at different cadences), checkpoint completeness, budget, and the affected suites on the integrated head. Final gate: `npm test`, `npm run test:types`, `npm run build:runtime`, `npm run test:runtime-consumer`, affected Edge suites, Studio round-trips, exported playback. Pre-existing failures must be reproduced on the baseline before being excluded.
 
 Art: review full movements at embed size and quarter speed with contact sheets. Reviewers fix technical defects autonomously (clipping, pivots, floating feet, contact error > 3, unreadable silhouette at ~340 px, any visible Wwwzard face). Subjective acting choices (the 14 Wwwzard emotions, re-authored campfire share/toss beats) are flagged to the user with contact sheets; work continues meanwhile. Report visual quality, authoring/reuse, runtime correctness and website cost separately; physical-phone evidence stays pending unless obtained.
+
+## Progress and deferred review follow-ups
+
+Merged: C1 opt-in entries (c91624d), Studio picker without the original SVG wwwzard (c19207c), P0 behavioral baseline (69c9822), A Wwwzard recast (604c944). Kernel (K) in revision after two reviews.
+
+Follow-ups for the final wave:
+- Package consumer isolation check should also walk `dynamicImports`; add per-entry incremental gzip limits (C1 review).
+- Recast: wrist-attachment test should include `leftHand.rotation` and blends into rotated/retracting targets (excited→angry, excited→scared); remove dead `leftHand.*` tracks on raised-hand clips (`examples/wwzard-cast.js`).
+- Behavioral tests: remaining direct reads outside adapters (`campfire-browser.mjs` reads `doc.ensemble.*` in downloads, `game-demo-browser.mjs` reads `controller.frame()`, schema rejection test mutates `createCampfire().ensemble`) — move into adapters during the campfire/shop migrations.
+- Art decision pending with the user: quiet Wwwzard emotions (sad/sleepy/relieved/scared/hurt) read mainly through hat and timing.
