@@ -108,3 +108,14 @@ test('the host extinguish-fire event never relights dark logs',()=>{
   try{c.dispatch('extinguish-fire');assert.equal(graph(c).state,'cold');c.dispatch('extinguish-fire');assert.equal(graph(c).state,'cold');assert.equal(lit(c),false);}finally{c.dispose();}
  }
 });
+
+test('a click binding cooldown collapses on the next click under reduced motion; with motion it still spaces clicks',()=>{
+ const click=c=>c.pointer({binding:'fire-click',phase:'click',x:400,y:315});
+ for(const c of controllers(createCampfire(),{reducedMotion:true})){
+  try{click(c);assert.equal(graph(c).state,'cold');click(c);assert.equal(graph(c).state,'warm','the second click relights without a running clock');click(c);assert.equal(graph(c).state,'cold');}finally{c.dispose();}
+ }
+ for(const c of controllers(createCampfire())){
+  try{click(c);c.step(.05);assert.equal(graph(c).state,'cold');click(c);c.step(.05);assert.equal(graph(c).state,'cold','a click inside the 0.8 s cooldown is ignored');
+   for(let i=0;i<20;i++)c.step(.05);click(c);c.step(.05);assert.notEqual(graph(c).state,'cold','after the cooldown the click starts the relight');}finally{c.dispose();}
+ }
+});

@@ -75,7 +75,7 @@ export class IllustrationController {
     if(!this.replaying){const previous=this.log.at(-1);if(['move','motion','wind'].includes(safe.type)&&previous?.type==='fluid'&&previous.time===this.time&&previous.command.type===safe.type&&!manualStep&&!previous.manualStep){this.checkpoints.invalidateFrom(this.time);previous.command=safe;}else this.record({type:'fluid',command:safe,manualStep});}
     return this.frame();
   }
-  pointer(command){if(!this.pointers)throw new Error('This scene has no pointer interactions.');this.frame();this.applyingPointer=true;try{this.pointers?.input(command);}finally{this.applyingPointer=false;}this.record({type:'pointer',command:{...command}});return this.frame();}
+  pointer(command){if(!this.pointers)throw new Error('This scene has no pointer interactions.');this.frame();this.applyingPointer=true;try{if(this.reducedMotion&&command?.phase==='click')this.pointers.cooldowns?.delete(command.binding);this.pointers?.input(command);}finally{this.applyingPointer=false;}this.record({type:'pointer',command:{...command}});return this.frame();}
   triggerEnsemble(type,payload={}){payload=validateBehaviorEvent(this.document,type,payload);if(!this.ensemble)throw new Error('This scene has no ensemble.');this.ensemble.sync(this,this.excluded());this.ensemble.trigger(type,payload,this.applyingGraph);this.ensemble?.drain(this);this.record({type:'ensemble',event:type,payload});if(this.reducedMotion&&!this.applyingGraph)settleGraphs(this);}
   // Members another action owns (previewed or with a non-campfire action) sit out the ensemble.
   excluded(){return new Set(this.actors.filter(a=>a.preview||a.runtime.inputs.action&&a.runtime.inputs.action!=='campfire').map(a=>a.actor.id));}

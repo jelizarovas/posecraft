@@ -24,7 +24,9 @@ export function validateInteractions(document,check){
   if(b.direction!==undefined)check(b.gesture==='hover-fast'&&['left','right'].includes(b.direction),path,'Direction applies to fast hover and must be left or right.');
  }
 }
-/** Kinematic pointer resistance, independent of rigid-body physics. */
+/** Kinematic pointer resistance, independent of rigid-body physics. Click cooldowns run on scene time; under reduced
+ * motion that clock stops, so controllers collapse a binding's cooldown when its next click arrives (the browser
+ * layer drops the extra clicks of a double-click in every motion setting). */
 export class ScenePointerInteraction{
  constructor(document,{dispatch=()=>{}}={}){this.document=document;this.dispatch=dispatch;this.reset();}
  reset(){this.active=null;this.lastFrame=null;this.time=0;this.cooldowns=new Map();}
