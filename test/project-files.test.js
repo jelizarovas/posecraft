@@ -29,9 +29,9 @@ test('concurrent open detects edits and unsupported browsers keep import/downloa
  const f=fixture();let release;f.handle.getFile=async()=>{await new Promise(resolve=>{release=resolve;});return {size:20,text:async()=>'{"id":"late"}'};};const opening=f.api.open();await new Promise(resolve=>setTimeout(resolve,0));f.doc.value=5;release();assert.equal(await opening,false);assert.equal(f.doc.value,5);
  const fallback=createProjectFiles({...f.options,environment:{}});fallback.open();assert.equal(f.downloads.at(-1),'picker');await fallback.save();assert.match(f.downloads.at(-1)[0],/posecraft.json/);
 });
-test('scene overlays and libraries are refused with a pointer to resolving them; resolved scenes open',async()=>{
+test('scene overlays and libraries are refused with a pointer to Open shared scenes or resolving them; resolved scenes open',async()=>{
  const f=fixture();f.disk=JSON.stringify({format:'posecraft-scene-overlay',version:1,libraries:{'wwwzard.character':'h64-0'},scene:{packs:{}}});
- assert.equal(await f.api.open(),false);assert.equal(f.doc.id,'draft');assert.match(f.messages.at(-1),/scene overlay that uses shared libraries \(wwwzard\.character\)\. Resolve it first/);
- f.disk=JSON.stringify({format:'posecraft-library',version:1,id:'x',packs:{}});assert.equal(await f.api.open(),false);assert.match(f.messages.at(-1),/shared scene library/);
+ assert.equal(await f.api.open(),false);assert.equal(f.doc.id,'draft');assert.match(f.messages.at(-1),/scene overlay that uses shared libraries \(wwwzard\.character\)\. Open it with More › Open shared scenes.*or resolve it first/);
+ f.disk=JSON.stringify({format:'posecraft-library',version:1,id:'x',packs:{}});assert.equal(await f.api.open(),false);assert.match(f.messages.at(-1),/shared scene library or set.*Open shared scenes/);
  f.disk=JSON.stringify({id:'resolved',value:1});assert.equal(await f.api.open(),true);assert.equal(f.doc.id,'resolved');
 });

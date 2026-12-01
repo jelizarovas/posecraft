@@ -8,6 +8,7 @@ export interface SceneSplitPlan {
    * Otherwise it keeps all of them as scene-only packs. */
   props?:{id:string;packs:string[];base:string};
 }
-export function derivePack(pack:CharacterPack,base:Record<string,unknown>,reference:{library:string;pack:string}):LibraryPackReference;
+/** `deep` also inherits equal values deeper inside changed map entries. */
+export function derivePack(pack:CharacterPack,base:Record<string,unknown>,reference:{library:string;pack:string;deep?:boolean}):LibraryPackReference;
 /** Split scenes into libraries and overlays. Throws unless every overlay resolves to its scene's exact JSON. */
 export function splitScenes(scenes:Record<string,SceneDocument>,plan:SceneSplitPlan):{libraries:SceneLibrary[];overlays:Record<string,SceneOverlay>};

@@ -130,6 +130,10 @@
       "types": "./src/scene-overlay-export.d.ts",
       "default": "./src/scene-overlay-export.js"
     },
+    "./scene-overlay-authoring": {
+      "types": "./src/scene-overlay-authoring.d.ts",
+      "default": "./src/scene-overlay-authoring.js"
+    },
     "./scene-poster": {
       "types": "./src/scene-poster.d.ts",
       "default": "./src/scene-poster.js"
@@ -397,6 +401,7 @@
     "test:scene-poster": "node test/scene-poster-browser.mjs",
     "test:scene-poster-studio": "node test/scene-poster-studio-browser.mjs",
     "test:scene-compose": "node test/scene-compose-browser.mjs",
+    "test:shared-scenes": "node test/shared-scenes-studio-browser.mjs",
     "export:poster": "node tools/export-scene-poster.mjs",
     "test:live-pointer": "node test/live-pointer-browser.mjs",
     "test:bottle-fluid": "node test/bottle-fluid-browser.mjs",
