@@ -15,15 +15,15 @@ import {createDemo} from '../../../examples/showcase.js';
 import {exportPortfolioOverlays,readScenes,PORTFOLIO_SCENES} from '../../../tools/export-portfolio-overlays.mjs';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
-const release=path.join(root,'releases'),consumer=path.join(root,'test-results/runtime-consumer');
+// Pack into the test folder: packing into releases/ overwrote published archives that share this version.
+const release=path.join(root,'releases'),consumer=path.join(root,'test-results/runtime-consumer'),packDir=path.join(consumer,'pack');
 const npm=path.join(path.dirname(process.execPath),'node_modules/npm/bin/npm-cli.js');
 const runNpm=(args,cwd=root)=>execFileSync(process.execPath,[npm,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 const manifest=await buildRuntimePackage();
-await fs.mkdir(release,{recursive:true});
-await fs.mkdir(consumer,{recursive:true});
-const parsedPack=JSON.parse(runNpm(['pack','./packages/runtime','--pack-destination',release,'--json']));
+await fs.mkdir(packDir,{recursive:true});
+const parsedPack=JSON.parse(runNpm(['pack','./packages/runtime','--pack-destination',packDir,'--json']));
 const packed=Array.isArray(parsedPack)?parsedPack[0]:Object.values(parsedPack)[0];
-const archive=path.join(release,packed.filename);
+const archive=path.join(packDir,packed.filename);
 assert.equal(packed.name,'@posecraft/runtime');
 assert(packed.size<160*1024,`Package archive exceeds 160 KiB: ${packed.size}`);
 assert(!packed.files.some(({path:p})=>/^(src|examples|public|studio|tools)\//.test(p)));
