@@ -51,6 +51,22 @@ test('preview actors and paused players accept overlays, reduced motion ignores 
  c.setHostTransition(sample(.5));c.dispose();assert.equal(c.hostTransitions.sample,null);
 });
 
+test('arrivals begin braced offscreen, hold through travel, and release continuously after the stop',()=>{
+ const c=make(),base=c.frame();
+ for(const progress of [0,.01,.18,.5,.6,.75]){
+  c.setHostTransition({phase:'arrive',direction:1,progress});
+  assert.equal(hostTransitionWeight(progress,'arrive'),1);
+  assert.equal(c.frame().actors[0].pose['root.x'],40);
+ }
+ let previous=1;
+ for(let i=78;i<=100;i++){
+  const weight=hostTransitionWeight(i/100,'arrive');assert(weight<=previous);previous=weight;
+ }
+ c.setHostTransition({phase:'arrive',direction:1,progress:1});assert.deepEqual(c.frame(),base);
+ c.setHostTransition({phase:'arrive',direction:1,progress:.5});c.clearHostTransition();assert.deepEqual(c.frame(),base);
+ c.reducedMotion=true;c.setHostTransition({phase:'arrive',direction:1,progress:0});assert.deepEqual(c.frame(),{...base,effectsTime:0});c.dispose();
+});
+
 test('overlay blends the displayed contour instead of traversing intermediate morph poses',()=>{
  const d=fixture(),c=make(d),layer=new HostTransitionLayer(d),frame=c.frame(),part=d.packs.drawing.parts[0];
  frame.actors[0].shapeBlend={fromPaths:{shape:'M0 0L12 0L12 12Z'},to:{...frame.actors[0].pose,'root.bend':.5},weight:.35};

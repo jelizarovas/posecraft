@@ -1,6 +1,6 @@
 {
   "name": "@posecraft/runtime",
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-alpha.9",
   "description": "Playback for authored Posecraft 2D living illustrations",
   "type": "module",
   "license": "MIT",

@@ -43,7 +43,7 @@ function addPlantInertia(scene,names){
   }
   for(const phase of ['depart','arrive'])for(const [side,sign] of [['left',-1],['right',1]]){
     const id=names[phase][side];
-    const keys=phase==='depart'?[[0,-sign*3],[.2,-sign*8],[.65,-sign*6],[1,-sign*5]]:[[0,-sign*4],[.45,-sign*5],[.76,sign*9],[.88,-sign*5],[1,0]];
+    const keys=phase==='depart'?[[0,-sign*3],[.2,-sign*6],[1,-sign*6]]:[[0,-sign*6],[.5,-sign*6],[.73,sign*6],[.87,-sign*1.5],[1,0]];
     room.clips[id]={duration:1,loop:false,tracks:{'hostPlant.rotation':keys}};
     room.states[id]={clip:id,transitions:[]};
   }
@@ -88,7 +88,7 @@ export function addWwwzardHostTransition(scene){
       }
       Object.assign(depart,{'leftHand.x':fixed(-149),'leftHand.y':fixed(-149),'rightHand.x':fixed(43),'rightHand.y':fixed(-139)});
       Object.assign(arrive,{'leftHand.x':fixed(-43),'leftHand.y':fixed(-26),'rightHand.x':fixed(-18),'rightHand.y':fixed(-16)});
-      for(const channel of ['leftArm.rotation','rightArm.rotation','leftHand.rotation','rightHand.rotation','leftArm.y','rightArm.y','leftGrip.bend','leftArm.bend','rightArm.bend','nearRetract.bend','farRetract.bend','queryLift.bend','leftGrip.opacity']){
+      for(const channel of ['leftArm.rotation','rightArm.rotation','leftHand.rotation','rightHand.rotation','leftArm.y','rightArm.y','leftGrip.bend','leftArm.bend','rightArm.bend','nearRetract.bend','farRetract.bend','queryLift.bend','waveNear.bend','waveNear.z','leftGrip.opacity']){
         if(hero.joints.some(j=>j.id===channel.split('.')[0])){depart[channel]=fixed(0);arrive[channel]=fixed(0);}
       }
     }
@@ -97,14 +97,17 @@ export function addWwwzardHostTransition(scene){
   // Shoulder contours lean over a planted lower body. The head follows that
   // lean, then the softer hat and foliage follow the stop a little later.
   const names={depart:{},arrive:{}};
-  for(const [phase,arms] of [['depart',depart],['arrive',arrive]])for(const [side,direction] of [['left',-1],['right',1]]){
+  // Keep a supported brace in both pages rather than throwing both hands
+  // overhead on departure. The host supplies one continuous clock: travel
+  // occupies 0..0.6, then the stop and recovery occupy 0.6..1.
+  for(const phase of ['depart','arrive'])for(const [side,direction] of [['left',-1],['right',1]]){
     const id=`host-${phase}-${side}`,sign=direction;
-    const tracks={...structuredClone(arms),
-      'hostBody.bend':phase==='depart'?fixed(.75-sign*.2):[[0,.75-sign*.12],[.45,.75-sign*.17],[.75,.75+sign*.25],[.88,.75-sign*.16],[1,.75]],
-      'head.rotation':phase==='depart'?[[0,-sign*7],[.18,-sign*13],[.65,-sign*13],[1,-sign*10]]:[[0,-sign*7],[.45,-sign*7],[.75,sign*17],[.88,-sign*9],[1,0]],
-      'head.x':phase==='depart'?[[0,-sign*9],[.22,-sign*14],[1,-sign*14]]:[[0,-sign*9],[.45,-sign*12],[.75,sign*18],[.88,-sign*11],[1,0]],
-      'hat.rotation':phase==='depart'?[[0,-sign*3],[.3,-sign*7],[1,-sign*5]]:[[0,-sign*3],[.48,-sign*4],[.78,sign*9],[.9,-sign*6],[1,0]],
-      'hatTip.bend':phase==='depart'?[[0,.2],[.3,.8],[.65,.7],[1,.7]]:[[0,.2],[.48,.25],[.78,.9],[.91,.25],[1,0]],
+    const tracks={...structuredClone(arrive),
+      'hostBody.bend':phase==='depart'?fixed(.75-sign*.14):[[0,.75-sign*.14],[.5,.75-sign*.14],[.7,.75+sign*.14],[.85,.75-sign*.025],[1,.75]],
+      'head.rotation':phase==='depart'?fixed(-sign*8):[[0,-sign*8],[.5,-sign*8],[.7,sign*8],[.85,-sign*1.5],[1,0]],
+      'head.x':phase==='depart'?fixed(-sign*10):[[0,-sign*10],[.5,-sign*10],[.7,sign*10],[.85,-sign*2],[1,0]],
+      'hat.rotation':phase==='depart'?[[0,-sign*3],[.25,-sign*5],[1,-sign*5]]:[[0,-sign*5],[.52,-sign*5],[.74,sign*6],[.88,-sign*2],[1,0]],
+      'hatTip.bend':phase==='depart'?[[0,.2],[.3,.45],[1,.45]]:[[0,.45],[.52,.45],[.76,.65],[.9,.12],[1,0]],
     };
     hero.clips[id]={duration:1,loop:false,tracks};hero.states[id]={clip:id,transitions:[]};
     if(hero.inputs.action?.options)hero.inputs.action.options.push(id);

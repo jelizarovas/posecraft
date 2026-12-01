@@ -48,7 +48,7 @@ export interface MountIllustrationOptions extends IllustrationProviders {
  * accepted and ignored, so the options object given to mountIllustration can be passed unchanged. */
 export type ControllerOptions=Omit<MountIllustrationOptions,'controller'>;
 export const runtimeCapabilities:Readonly<{
-  packageVersion:'0.1.0-alpha.8';schemaVersion:1;
+  packageVersion:'0.1.0-alpha.9';schemaVersion:1;
   renderers:readonly ('svg'|'canvas')[];features:readonly string[];
 }>;
 export class IllustrationController extends CoreController {

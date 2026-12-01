@@ -24,7 +24,12 @@ export function assertHostTransitionSample(value){
  return {phase:value.phase,direction:value.direction,progress:value.progress};
 }
 const smooth=t=>t*t*(3-2*t);
-export function hostTransitionWeight(progress){return progress<=0||progress>=1?0:progress<.18?smooth(progress/.18):progress>.78?1-smooth((progress-.78)/.22):1;}
+// An arriving page begins offscreen, already travelling: do not fade its brace
+// in after it becomes visible. Release only after the authored stop impulse.
+export function hostTransitionWeight(progress,phase='depart'){
+ if(phase==='arrive')return progress>=1?0:progress>.78?1-smooth((progress-.78)/.22):1;
+ return progress<=0||progress>=1?0:progress<.18?smooth(progress/.18):progress>.78?1-smooth((progress-.78)/.22):1;
+}
 
 /** Sparse absolute clips overlay the running behavior pose. Host progress is
  * explicit, so a paused outgoing page can still brace while it is translated. */
@@ -45,7 +50,7 @@ export class HostTransitionLayer {
  clear(){this.sample=null;}
  apply(frame,{reducedMotion=false}={}){
   const sample=this.sample;if(!sample||reducedMotion)return frame;
-  const weight=hostTransitionWeight(sample.progress);if(!weight||!this.actors.size)return frame;
+  const weight=hostTransitionWeight(sample.progress,sample.phase);if(!weight||!this.actors.size)return frame;
   return {...frame,actors:frame.actors.map(actor=>{
    const entry=this.actors.get(actor.id);if(!entry)return actor;
    const {pack}=entry,compiled=entry.clips[sample.phase+'-'+(sample.direction===-1?'left':'right')];

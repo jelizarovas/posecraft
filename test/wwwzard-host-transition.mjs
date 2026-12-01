@@ -20,7 +20,7 @@ try{
     const p=createIllustrationController(JSON.parse(JSON.stringify(scene)),{motionLayerSolver:applyMotionLayers,actorBehaviorFactory:ActorBehaviorRuntime});
     for(const phase of ['depart','arrive'])for(const direction of [-1,1]){
       const baseline=p.frame();
-      for(const progress of [0,1]){p.setHostTransition({phase,direction,progress});assert.deepEqual(p.frame().actors.map(a=>a.pose),baseline.actors.map(a=>a.pose));}
+      for(const progress of phase==='arrive'?[1]:[0,1]){p.setHostTransition({phase,direction,progress});assert.deepEqual(p.frame().actors.map(a=>a.pose),baseline.actors.map(a=>a.pose));}
       p.setHostTransition({phase,direction,progress:.5});
       for(const actor of p.frame().actors.filter(a=>a.id!=='wwzard')){
         const before=baseline.actors.find(a=>a.id===actor.id);
@@ -42,7 +42,10 @@ try{
         if(scene.packs.room){
           const room=frame=>frame.actors.find(a=>a.id==='room');
           assert(Math.sign(room(lag).pose['hostPlant.rotation'])!==Math.sign(room(stop).pose['hostPlant.rotation']),'Foliage reverses after stopping');
-          for(const part of scene.packs.room.parts.filter(part=>/^(pot-|window-)/.test(part.id)))assert.equal(part.joint,'root','Plant inertia leaves furniture attached to stationary room root');
+          for(const part of scene.packs.room.parts.filter(part=>/^(pot-|window-)/.test(part.id))){
+            let joint=scene.packs.room.joints.find(j=>j.id===part.joint);
+            while(joint){assert.notEqual(joint.id,'hostPlant','Plant inertia must not move the pot or window');joint=scene.packs.room.joints.find(j=>j.id===joint.parent);}
+          }
         }
         p.clearHostTransition();
       }
