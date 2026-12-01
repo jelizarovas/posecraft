@@ -167,3 +167,19 @@ export function wristDrift(pack, pose, rest) {
   const near = unrotate(a.near, 'leftArm'), far = unrotate(a.far, 'rightArm');
   return {near: Math.hypot(near[0] - b.near[0], near[1] - b.near[1]), far: Math.hypot(far[0] - b.far[0], far[1] - b.far[1])};
 }
+
+/** Share of the drawn near hand (palm and thumb) that the laptop lid, drawn
+ * above the wizard, covers in `pose`: sampled on a 0.5-unit pack-space grid. */
+export function lidOcclusion(pack, pose) {
+  const world = spatialKinematics(pack, pose);
+  const hand = ['left-hand', 'left-thumb'].flatMap(id => drawnShape(pack, pose, id, world));
+  const lid = ['screen-lid-back', 'screen-lid-side', 'screen-lid-bottom'].flatMap(id => drawnShape(pack, pose, id, world));
+  const points = hand.flat(), xs = points.map(p => p[0]), ys = points.map(p => p[1]), step = .5;
+  let area = 0, hidden = 0;
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) for (let y = Math.min(...ys); y <= Math.max(...ys); y += step) {
+    if (!hand.some(polygon => inside([x, y], polygon))) continue;
+    area++;
+    if (lid.some(polygon => inside([x, y], polygon))) hidden++;
+  }
+  return area ? hidden / area : 0;
+}

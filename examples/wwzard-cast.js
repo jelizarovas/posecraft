@@ -173,22 +173,20 @@ function feelingClips(clips) {
   return {
     // His ordinary state is the work loop itself.
     'feel-neutral': retime(work, work.duration),
-    // Locked in on the screen: hunched low and a little forward with the
-    // brim pitched down at the lid like a visor (about 12 degrees with the
-    // expression) and the crown held stiff, never flopped like sad. Typing
-    // runs almost twice as fast as neutral with no bob; he creeps closer,
-    // then resets with a short breath. Hands stay on the keys.
+    // Locked in on the screen: hunched low with the head pushed forward at
+    // the lid and the brim pitched down like a visor (about 12 degrees with
+    // the expression), the crown held stiff, never flopped like sad. The
+    // shoulders stay where neutral's are, so both hands keep his normal place
+    // on the keys clear of the lid; only the head and hat lean in. Typing
+    // runs almost twice as fast as neutral with no bob; the head creeps
+    // closer, then resets with a short breath.
     'feel-focused': retime(work, 2.6, {
-      'torso.x': [[0, 2.5], [2, 3.5], [2.2, 3.5], [2.6, 2.5]],
       'torso.y': [[0, 4.5], [2, 5], [2.2, 4], [2.6, 4.5]],
       'torso.bend': hold(2.6, .38),
-      // The lean tips the torso; the arms turn back by the same angle so
-      // both hands slide forward on the keys instead of sinking into them.
-      'torso.rotation': hold(2.6, 2.5),
-      'leftArm.rotation': hold(2.6, -2.5),
-      'rightArm.rotation': hold(2.6, -2.5),
+      'head.x': [[0, 9], [2, 11], [2.2, 8.5], [2.6, 9]],
+      'head.y': hold(2.6, 2.5),
       'head.rotation': [[0, 5], [2, 6], [2.2, 4], [2.6, 5]],
-      'hat.rotation': hold(2.6, 1),
+      'hat.rotation': hold(2.6, 3.5),
       'hat.y': hold(2.6, 2.5),
       // Cancels the work loop's crown bob: the tip stays stiff at 0.
       'hatTip.bend': hold(2.6, -.12),
@@ -303,7 +301,11 @@ function feelingClips(clips) {
     // A wobbling orbit: torso leads, head and hat lag behind it.
     'feel-dizzy': loop(2.4, {
       'torso.rotation': wave(2.4, 6, 1),
-      'torso.x': wave(2.4, 4, 1, Math.PI / 2),
+      // The orbit sits a little back from the desk, and the near arm swings
+      // a quarter turn ahead of it, so the near hand stays on the keys
+      // instead of riding up behind the lid as he sways.
+      'torso.x': wave(2.4, 4, 1, Math.PI / 2, -3),
+      'leftArm.rotation': wave(2.4, -3, 1, -Math.PI / 2),
       'head.rotation': wave(2.4, 9, 1, -.7),
       'hat.rotation': wave(2.4, 10, 1, -1.4),
       'hat.x': wave(2.4, 3, 1, -1.4 + Math.PI / 2),
@@ -360,7 +362,7 @@ const expressions = {
   scared: {'torso.rotation': -3, 'torso.x': -2, 'torso.y': 3, 'head.rotation': 5, 'hat.rotation': 5, 'hat.y': 2},
   hurt: {'torso.rotation': 3, 'torso.y': 2, 'head.rotation': -4, 'hat.rotation': -4},
   dizzy: {},
-  focused: {'head.rotation': 4, 'torso.x': 2},
+  focused: {'head.rotation': 4},
   relieved: {'torso.rotation': -3, 'torso.x': -2, 'torso.y': 1, 'head.rotation': 2, 'hat.rotation': 2},
   wink: {'hat.rotation': 3},
 };
@@ -520,11 +522,12 @@ export function createWwzardCastPack() {
     {channel: 'rightArm.bend', stops: [[0, 0, 0], [.25, 0, -10], [.5, 7, 14], [1, -40, 98]]},
     {channel: 'farRetract.bend', stops: [[0, 0, 0], [.5, -60, -32], [1, -65, 48]]},
   ];
-  // Two held near-arm poses drawn as sleeve morph layers of their own, each
+  // Three held near-arm poses drawn as sleeve morph layers of their own, each
   // with its wrist driver: a clutch across the belly (upper arm pressed to
-  // the side, forearm wrapped under the chest, fist at its end) and a hand
-  // over the heart (elbow out past the silhouette, forearm rising across the
-  // chest). Each layer keeps the sleeve's contour topology; the cuff edge is
+  // the side, forearm wrapped under the chest, fist at its end), a fist
+  // cocked to pound (elbow jutting back, forearm rising to a fist low over
+  // the keys) and a hand over the heart (elbow out past the silhouette,
+  // forearm rising across the chest). Each layer keeps the sleeve's contour topology; the cuff edge is
   // still its 8th and 9th points, so the hand covers it in every blend.
   const numbers = d => d.match(/[-+]?\d*\.?\d+/g).length;
   for (const [channel, arm] of Object.entries(heldArms)) {
@@ -568,7 +571,7 @@ export function createWwzardCastPack() {
     const bend = clip.tracks['waveNear.bend'], steps = Math.ceil(clip.duration * 30);
     const timed = map => Array.from({length: steps + 1}, (_, i) => { const time = round(clip.duration * i / steps); return [time, round(map(time)), 'linear']; });
     const sampled = map => timed(time => map(interpolate(bend, time)));
-    // A held arm (clutch, heart) shows its lit forearm like a raised one.
+    // A held arm (clutch, pound, heart) shows its lit forearm like a raised one.
     const held = Object.keys(heldArms).map(id => clip.tracks[id + '.bend']).filter(Boolean);
     if (!raised(clip)) clip.tracks['waveNear.opacity'] = held.length ? timed(time => Math.min(1, Math.max(...held.map(track => interpolate(track, time))) / .12)) : [[0, 0], [clip.duration, 0]];
     else {
