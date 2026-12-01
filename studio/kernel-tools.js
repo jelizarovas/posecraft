@@ -877,7 +877,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
    const f=frame.actors.find(a=>a.id===walker.actor),p=f.placement||walkerActor.transform,yaw=f.pose?.[rootJoint(walkerPack)+'.yaw']??0;
    const o=walker.space==='placement'?null:kernelLive(getController())?.locomotion?.offsets?.[walker.actor];
    const t={x:p.x+(o?.x||0),y:(f.groundY??walkerActor.groundY??p.y)+(o?.y||0),scale:p.scale};
-   const rx=30*(t.scale||1),ry=rx*.38,at=deg=>[t.x+rx*Math.sin(deg*Math.PI/180),t.y+ry*Math.cos(deg*Math.PI/180)];
+   const rx=30*Math.abs(t.scale||1),ry=rx*.38,at=deg=>[t.x+rx*Math.sin(deg*Math.PI/180),t.y+ry*Math.cos(deg*Math.PI/180)];
    const wedge=side=>{const pts=[];for(let d=90-PROFILE;d<=90+PROFILE+1e-9;d+=4)pts.push(at(side*d));return `M${t.x} ${t.y}`+pts.map(([x,y])=>`L${x.toFixed(1)} ${y.toFixed(1)}`).join('')+'Z';};
    const edge=Math.abs(Math.abs(((yaw%360)+540)%360-180)-90)<PROFILE,[nx,ny]=at(yaw);
    chunks.push(`<g data-band-guide="${esc(walker.actor)}" data-edge-on="${edge}" pointer-events="none">`

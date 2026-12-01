@@ -138,7 +138,7 @@ export class SceneController {
   kernelAction(action){
     if(!this.kernel||!['lookAt','moveTo','cancelMotion'].includes(action?.type)||!this.document.actors.some(a=>a.id===action.actor))throw new Error('Kernel actions need a graph kernel scene, a lookAt, moveTo or cancelMotion type and an actor in the scene.');
     const safe=structuredClone(action),error=kernelActionError(this.document,safe,{});if(error)throw new Error(error);
-    if(!this.replaying)this.record({type:'kernel',action:safe});this.kernel.action(safe);return true;
+    if(!this.replaying)this.record({type:'kernel',action:safe});this.kernel.action(safe);if(this.reducedMotion&&!this.applyingGraph)settleGraphs(this);return true;
   }
   /** Live gaze and walk state for inspectors: plain data, the same from a worker. */
   kernelState(){const k=this.kernel;return k?structuredClone({gaze:k.gaze?.state??null,locomotion:k.locomotion?.state??null}):null;}

@@ -5,6 +5,10 @@ import {SceneController} from './scene-controller.js';
 import {validateGameCommand} from './game-performance.js';
 import {validateGameState} from './game-state.js';
 import {behaviorConfig,behaviorModes} from './physics.js';
+import {kernelActionError} from './kernel-validation.js';
+
+/** Message protocol shared with simulation-worker.js. */
+const PROTOCOL=1;
 
 // A single in-flight simulation batch. Latest host/preview samples replace old
 // ones; ordered interactions stay bounded. No timer runs while the page sleeps.
@@ -14,7 +18,7 @@ export class WorkerSceneController {
   this.gameRequests=new Map();this.requests=new Map();this.requestId=0;
   this.document=document;this.reducedMotion=reducedMotion;this.playing=true;this.animationPlaying=true;this.motion={ax:0,ay:0};this.listeners=new Set();this.queue=[];this.pendingDt=0;this.sequence=0;this.inFlight=false;this.started=false;this.disposed=false;this.paths=new Map();this.pathId=0;this.onError=onError;this.previewKeys=new Map();this.fluidEpoch=0;
   this.stats={execution:'worker',computeMs:0,roundTripMs:0,droppedSeconds:0,pendingBatches:0};
-  const initial=new SceneController(document,{reducedMotion,ensembleFactory,fluidFactory});this.latest=initial.frame();initial.dispose();this.mirror();
+  const initial=new SceneController(document,{reducedMotion,ensembleFactory,fluidFactory});this.latest=initial.frame();this.kernelLive=initial.kernelState();initial.dispose();this.mirror();
   this.worker=new Worker(new URL('./simulation-worker.js',import.meta.url),{type:'module'});
   this.ready=new Promise((resolve,reject)=>{this.resolveReady=resolve;this.rejectReady=reject;});this.ready.catch(()=>{});
   this.worker.onmessage=({data:m})=>this.receive(m);this.worker.onerror=e=>this.fail(new Error(e.message||'Simulation worker failed.'));
@@ -36,8 +40,9 @@ export class WorkerSceneController {
   if(this.disposed)return;
   if(m.type==='path'){const p=this.paths.get(m.id);if(p){p.cleanup();p.resolve(m.result);this.paths.delete(m.id);}return;}
   if(m.type==='error'){const p=this.paths.get(m.id);if(p){p.cleanup();p.reject(new Error(m.message));this.paths.delete(m.id);}else this.fail(new Error(m.message));return;}
-  if(m.type==='ready'){this.started=true;this.latest=m.frame;this.mirror();this.resolveReady(this);this.flush();return;}
+  if(m.type==='ready'){if(m.protocol!==PROTOCOL){this.fail(new Error('Simulation worker version mismatch; reload to update.'));return;}this.started=true;this.latest=m.frame;this.kernelLive=m.kernel;this.mirror();this.resolveReady(this);this.flush();return;}
   if(m.type==='frame'){
+   if(!this.inFlight||m.sequence!==this.sequence){this.fail(new Error('Simulation worker answered out of order.'));return;}
    this.inFlight=false;this.latest=m.frame;this.motion=m.motion;this.kernelLive=m.kernel;this.mirror(m.layers);Object.assign(this.stats,{computeMs:m.computeMs,roundTripMs:performance.now()-this.sentAt,pendingBatches:0});
    for(const event of m.events){if(event.type==='actor.command.completed'||event.type==='actor.command.failed')this.gameRequests.delete(event.actor+'\0'+event.request);if(event.type==='error')this.onError?.(new Error(event.message));for(const fn of this.listeners)fn(event);}
    for(const receipt of m.receipts||[]){const p=this.requests.get(receipt.id);if(p){this.requests.delete(receipt.id);if(receipt.error)p.reject(new Error(receipt.error));else p.resolve(receipt.result);}}
@@ -76,7 +81,7 @@ export class WorkerSceneController {
  walkTo(actor,x){if(!this.document.actors.some(a=>a.id===actor)||!Number.isFinite(x)||x<0||x>this.document.bounds.width)throw new Error('Walk target must be inside the scene.');this.command('walkTo',[actor,x],`walk:${actor}`);}
  interact(actor,type,strength=1){if(!this.document.actors.some(a=>a.id===actor)||!['tap','pet','startle','drop','toss','hurt','catch'].includes(type)||!Number.isFinite(strength)||strength<0||strength>2)throw new Error('Invalid interaction.');this.command('interact',[actor,type,strength]);}
  // Look and walk previews; the worker validates the target, logs the action for seek and reports failures as error events.
- kernelAction(action){if(!this.document.requiredFeatures?.some(f=>f.startsWith('graph-'))||!['lookAt','moveTo','cancelMotion'].includes(action?.type)||!this.document.actors.some(a=>a.id===action.actor))throw new Error('Kernel actions need a graph kernel scene, a lookAt, moveTo or cancelMotion type and an actor in the scene.');this.command('kernelAction',[structuredClone(action)],action.type==='lookAt'?'look:'+action.actor:undefined);return true;}
+ kernelAction(action){if(!this.document.requiredFeatures?.some(f=>f.startsWith('graph-'))||!['lookAt','moveTo','cancelMotion'].includes(action?.type)||!this.document.actors.some(a=>a.id===action.actor))throw new Error('Kernel actions need a graph kernel scene, a lookAt, moveTo or cancelMotion type and an actor in the scene.');const error=kernelActionError(this.document,action,{});if(error)throw new Error(error);this.command('kernelAction',[structuredClone(action)],action.type==='lookAt'?'look:'+action.actor:undefined);return true;}
  /** Gaze and walk state from the latest worker frame, or null before one arrives. */
  kernelState(){return this.kernelLive??null;}
  previewClip(actor,clip,time,overrides={}){const key=JSON.stringify([clip,time,overrides]);if(this.previewKeys.get(actor)!==key){this.command('previewClip',[actor,clip,time,overrides],`preview:${actor}`);this.previewKeys.set(actor,key);}return this.latest;}

@@ -28,4 +28,4 @@
 
 .light-grid .field{position:relative;gap:1px;margin:4px 0}.light-grid output{position:absolute;right:0;top:0}.light-grid input[type=range]{height:23px;min-height:0;margin:0}
 .joint-drivers .driver{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}.joint-drivers .driver-stops{width:100%;border-collapse:collapse;font-size:11px}.joint-drivers .driver-stops th{text-align:left;font-weight:500;color:var(--muted,#777)}.joint-drivers .driver-stops input{width:100%;min-width:0;box-sizing:border-box}.joint-drivers .driver-stops td:last-child{width:24px}
-.art .guide-overlay{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.guide-overlay [data-anchor-handle],.guide-overlay [data-avoid-handle],.guide-overlay [data-gaze-preview-handle],.guide-overlay [data-mesh-vertex]{pointer-events:auto}
+.guide-overlay [data-anchor-handle],.guide-overlay [data-avoid-handle],.guide-overlay [data-gaze-preview-handle],.guide-overlay [data-mesh-vertex]{pointer-events:auto}
