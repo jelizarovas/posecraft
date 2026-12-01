@@ -1,12 +1,13 @@
 import {chromium} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {stubViteClient} from './helpers/vite-client-stub.mjs';
 const base=process.env.POSECRAFT_URL||'http://localhost:5246',rate=Number(process.env.MAP_CPU_RATE||1);
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),results=[];
 try{
   for(const renderer of ['canvas2d','webgl2']){
     const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
-    await page.route('**/@vite/client',r=>r.fulfill({contentType:'application/javascript',body:'export function createHotContext(){return {on(){},accept(){},dispose(){}}}'}));
+    await stubViteClient(page);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     if(rate>1)await(await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate',{rate});
     const start=performance.now();await page.goto(base+'/play.html?renderer='+renderer);await page.waitForFunction(()=>window.mapPlay?.view);

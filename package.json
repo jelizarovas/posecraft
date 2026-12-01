@@ -383,6 +383,7 @@
     "test:campfire": "node test/campfire-browser.mjs",
     "test:timeline": "node test/timeline-browser.mjs",
     "test:draw": "node test/draw-browser.mjs",
+    "test:scene-roles": "node test/scene-roles-browser.mjs",
     "test:projects": "node test/project-bundle-browser.mjs",
     "test:workflow": "node test/studio-workflow-browser.mjs",
     "test:emitters": "node test/emitters-browser.mjs",

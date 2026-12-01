@@ -27,8 +27,10 @@ try{
  assert.deepEqual(await stale(),{controls:0,caption:'',hook:false,visitor:false},'previous demo controls are gone while the next loads');
  assert.equal(await page.locator('#demo-controls button').count(),0);
  assert.ok(campfire.requested(),'the campfire module was requested and is being held');
+ assert.equal(await page.locator('#download-demo').isDisabled(),true,'Download project waits for the demo document');
  campfire.release();
  await page.locator('#camp-conversation').waitFor();
+ assert.equal(await page.locator('#download-demo').isDisabled(),false,'Download project is ready once the document loads');
  await page.waitForFunction(()=>window.posecraftGallery?.demo==='campfire-night');
  await campfire.clear();
 

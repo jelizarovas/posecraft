@@ -1,5 +1,6 @@
 import {createBakeTools} from './bake-tools.js';
 import {assertDocument} from '../src/schema.js';
+import {primaryActor} from '../src/scene-cast.js';
 import {inspectCanvasCapabilities} from '../src/render-evaluation.js';
 import {applyScrollSample} from '../src/scroll-bindings.js';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8,7 +9,7 @@ export function createFlowTools({getDocument,commit,getController,notify=()=>{}}
  const bakeTools=createBakeTools({getDocument,commit,notify});
  let current=0,previewProgress=0;
  const apply=commands=>{try{const next=structuredClone(getDocument());for(const c of commands){if(c.op==='delete')delete next[c.path[0]];else next[c.path[0]]=c.value;}assertDocument(next);const changed=commands.filter(c=>JSON.stringify(getDocument()[c.path[0]])!==JSON.stringify(next[c.path[0]]));if(changed.length)commit(changed);return true;}catch(e){notify(e.message);return false;}};
- function render(target){const doc=getDocument(),layers=doc.motionLayers||[],layer=layers[Math.min(current,Math.max(0,layers.length-1))];current=layers.indexOf(layer);const first=doc.actors.find(a=>!a.unlit)||doc.actors[0],pack=doc.packs[first.pack],variables=Object.entries(doc.behaviorGraph?.variables||{}).filter(([,v])=>typeof v==='number').map(([k])=>k),scroll=doc.scroll,inputs=Object.entries(doc.packs[doc.actors.find(a=>a.id===(layer?.actor||first.id)).pack].inputs||{}).filter(([,v])=>v.type==='number').map(([k])=>'input:'+k);
+ function render(target){const doc=getDocument(),layers=doc.motionLayers||[],layer=layers[Math.min(current,Math.max(0,layers.length-1))];current=layers.indexOf(layer);const first=primaryActor(doc),pack=doc.packs[first.pack],variables=Object.entries(doc.behaviorGraph?.variables||{}).filter(([,v])=>typeof v==='number').map(([k])=>k),scroll=doc.scroll,inputs=Object.entries(doc.packs[doc.actors.find(a=>a.id===(layer?.actor||first.id)).pack].inputs||{}).filter(([,v])=>v.type==='number').map(([k])=>'input:'+k);
   const options=(values,value)=>values.map(v=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(v)}</option>`).join('');
   const field=(key,label,value,min,max,step='any')=>`<label class="field">${label}<input data-flow-number="${key}" type="number" required min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
   const save=(key,value)=>{apply([set([key],value)]);render(target);};

@@ -260,6 +260,7 @@ function validateStructure(doc) {
     if(a.groundY!==undefined)check(finite(a.groundY,0,4096),`actors.${a.id}.groundY`,'Expected ground height 0..4096.');
     if(a.layer!==undefined)check(['background','characters','foreground'].includes(a.layer),`actors.${a.id}.layer`,'Unknown drawing layer.');
     if(a.unlit!==undefined)check(typeof a.unlit==='boolean',`actors.${a.id}.unlit`,'Expected boolean.');
+    if(a.role!==undefined)check(a.role==='character'||a.role==='prop',`actors.${a.id}.role`,'Expected character or prop.');
     check(safeId.test(a.id) && !actorIds.has(a.id), `actors.${a.id}`, 'Actor IDs must be unique.'); actorIds.add(a.id);
     check(typeof a.name === 'string' && a.name.length <= 100, `actors.${a.id}.name`, 'Expected name.');
     check(Object.hasOwn(doc.packs, a.pack), `actors.${a.id}.pack`, 'Missing pack.');

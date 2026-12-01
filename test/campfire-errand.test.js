@@ -5,14 +5,14 @@ import {assertLocomotion} from '../src/locomotion-validation.js';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
 import {SceneController} from '../src/scene.js';
-import {observeCampfire,runScenario,runWith,campers,douse,retire,trigger,setRecoveryDelay,frameActor,home,distance,fireCenter,firstOf,ofType} from './helpers/choreography.js';
+import {addFlameSwitch,observeCampfire,runScenario,runWith,campers,douse,retire,trigger,setRecoveryDelay,relightDue,frameActor,home,distance,fireCenter,firstOf,ofType} from './helpers/choreography.js';
 
 const fireOf=(d,f)=>observeCampfire(d,f).fire;
 const helperOf=f=>f.behavior?.roles?.helper??null;
 const ground=(d,id)=>{const a=d.actors.find(v=>v.id===id);return {x:a.transform.x,y:a.groundY};};
 const groundNow=(d,f,id)=>{const a=frameActor(f,id),p=a.placement||d.actors.find(v=>v.id===id).transform;return {x:p.x,y:a.groundY??d.actors.find(v=>v.id===id).groundY};};
 const fast=()=>{const d=createCampfire();setRecoveryDelay(d,1,1);return d;};
-const flameSwitch=d=>{d.behaviorGraph.handlers.push({event:'disable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:false}]},{event:'enable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:true}]});return d;};
+const flameSwitch=addFlameSwitch;
 
 test('dousing again mid-approach or mid-relight cancels the walk, releases the helper and recovers later',()=>{
  for(const phase of ['approach','relight']){
@@ -38,12 +38,14 @@ test('a flame disabled mid-errand sends the helper home; a disabled flame keeps 
  const off=createCampfire();off.emitters.find(e=>e.id==='fire-flame').enabled=false;const {trace}=runWith(off,{until:30});assert.equal(trace.displacements.length,0,'an authored-off flame never sends a helper');assert.ok(trace.events.some(e=>e.type==='fire-restart-blocked'));
 });
 
-test('reduced-motion dispatches choose the same helper as normal ticks and settle without spinning',()=>{
- const chosen=reduced=>{const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:reduced}),picks=[];c.subscribe(e=>{if(e.type==='actor.arrived'&&e.id==='go-fire')picks.push(e.actor);});try{retire(c,campers(d).at(-1));if(reduced)c.tick();const before=c.frame().behavior.transitions;douse(c);if(!reduced)for(let t=0;t<4&&!picks.length;t+=.05)c.step(.05);const f=c.frame();return {pick:picks[0],transitions:f.behavior.transitions-before,lit:fireOf(d,f).lit,helper:helperOf(f),seated:campers(d).every(id=>distance(groundNow(d,f,id),ground(d,id))<1e-6)};}finally{c.dispose();}};
+// Reduced motion holds the cold fire on its named relight timer (only named timers wait), so a douse stays visible;
+// the host stand-in `relightDue` finishes that timer, and the errand then settles forward at once.
+test('a reduced-motion douse stays cold until the relight timer finishes, then picks the same helper as normal ticks and settles without spinning',()=>{
+ const chosen=reduced=>{const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:reduced}),picks=[];c.subscribe(e=>{if(e.type==='actor.arrived'&&e.id==='go-fire')picks.push(e.actor);});try{retire(c,campers(d).at(-1));if(reduced)c.tick();const before=c.frame().behavior.transitions;douse(c);if(reduced){c.tick();c.tick();const held=c.frame();if(held.behavior.state!=='cold'||fireOf(d,held).lit)throw Error('a reduced-motion douse leaves the fire out');relightDue(c);}if(!reduced)for(let t=0;t<4&&!picks.length;t+=.05)c.step(.05);const f=c.frame();return {pick:picks[0],transitions:f.behavior.transitions-before,lit:fireOf(d,f).lit,helper:helperOf(f),seated:campers(d).every(id=>distance(groundNow(d,f,id),ground(d,id))<1e-6)};}finally{c.dispose();}};
  const normal=chosen(false),quiet=chosen(true);assert.ok(normal.pick&&normal.pick!==createCampfire().ensemble.members.at(-1),'the retired camper is skipped');assert.equal(quiet.pick,normal.pick,'reduced motion picks the same helper');
  assert.equal(quiet.lit,true,'the dispatch settles forward to a relit fire');assert.equal(quiet.helper,null);assert.ok(quiet.seated,'and the helper is back on the seat');
  // With every camper busy, a reduced-motion douse tries once and waits.
- const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:true});try{for(const id of campers(d))retire(c,id);c.tick();const before=c.frame().behavior.transitions;douse(c);const used=c.frame().behavior.transitions-before;assert.ok(used<=4,`${used} transitions for one douse`);c.tick();c.tick();assert.equal(c.frame().behavior.transitions-before,used,'idle reduced ticks do not retry');assert.equal(c.frame().behavior.state,'pick');}finally{c.dispose();}
+ const d=createCampfire();setRecoveryDelay(d,.05,.05);const c=new SceneController(d,{reducedMotion:true});try{for(const id of campers(d))retire(c,id);c.tick();const before=c.frame().behavior.transitions;douse(c);assert.equal(c.frame().behavior.state,'cold');relightDue(c);const used=c.frame().behavior.transitions-before;assert.ok(used<=4,`${used} transitions for one douse`);c.tick();c.tick();assert.equal(c.frame().behavior.transitions-before,used,'idle reduced ticks do not retry');assert.equal(c.frame().behavior.state,'pick');}finally{c.dispose();}
 });
 
 test('serve and burn are scene activities whose completion resets the camper graph, also under reduced motion',()=>{
@@ -207,6 +209,20 @@ test('an errand interrupted mid-relight is deterministic across controllers, 60 
  }
 });
 
+test('clicking the fire out, then the dark logs to relight, then out again is deterministic across controllers, 60 vs 40 Hz and cold vs cached seek',()=>{
+ const tend=c=>c.dispatch('tend-fire'),at=(f,t)=>Math.abs(f.time-t)<1e-9;
+ const run=(c,hz,until)=>{let f;tend(c);for(let n=1;n<=Math.round(until*hz);n++){f=c.step(1/hz);if(at(f,.5)){assert.equal(f.behavior.state,'cold');tend(c);}if(at(f,6.5)){assert.equal(f.behavior.state,'warm','relit by the click errand');tend(c);}}return c.frame();};
+ const view=(d,f)=>({state:f.behavior.state,roles:f.behavior.roles,fire:fireOf(d,f),actors:campers(d).map(id=>{const a=frameActor(f,id);return {id,activity:a.activity||'',x:(a.placement||{}).x,y:a.groundY,yaw:wrapAngle(a.pose['root.yaw'])};})});
+ const close=(a,b,label)=>{assert.equal(a.state,b.state,label);assert.deepEqual(a.roles,b.roles,label);assert.equal(a.fire.lit,b.fire.lit,label);assert.equal(a.fire.actor,b.fire.actor,label);for(const [i,x] of a.actors.entries()){const y=b.actors[i];assert.equal(x.activity,y.activity,`${label} ${x.id}`);for(const k of ['x','y','yaw'])assert.ok(x[k]===y[k]||Math.abs(x[k]-y[k])<1e-6,`${label} ${x.id}.${k}: ${x[k]} vs ${y[k]}`);}};
+ const d=createCampfire();
+ for(const until of [1.5,4,7]){
+  const [full,lite]=controllers(d),slow=new SceneController(d);
+  try{const a=view(d,run(full,60,until)),b=view(d,run(lite,60,until)),s=view(d,run(slow,40,until));close(a,b,`full vs lite at ${until} s`);close(a,s,`60 vs 40 Hz at ${until} s`);
+   if(until===1.5)assert.ok(a.roles.helper,'a helper is on the way');if(until===7)assert.equal(a.state,'cold','out again');
+   full.checkpoints.clear();close(a,view(d,full.seek(until)),`cold seek at ${until} s`);full.seek(1);close(a,view(d,full.seek(until)),`cached seek at ${until} s`);
+  }finally{full.dispose();lite.dispose();slow.dispose();}
+ }
+});
 test('a douse mid-relight routes actor.command.cancelled into the scene graph, the helper\'s actor graph and host listeners',()=>{
  const make=()=>{const d=fast();d.behaviorGraph.variables.cancelled=false;d.behaviorGraph.handlers.push({event:'actor.command.cancelled',match:{id:'relight'},actions:[{type:'set',variable:'cancelled',value:true}]});
   for(const s of d.actorBehaviors){s.graph.variables.stopped=false;s.graph.handlers.push({event:'actor.command.cancelled',match:{id:'relight'},actions:[{type:'set',variable:'stopped',value:true}]});}return d;};

@@ -1,4 +1,5 @@
 import {renderMaterialLighting} from './material-lighting-tools.js';
+import {primaryActor,sceneCharacters} from '../src/scene-cast.js';
 import {demoURL} from './urls.js';
 import {siteNavHTML,demoEditorURL} from './site-nav.js';
 import {createProjectFiles} from './project-files.js';
@@ -60,7 +61,7 @@ let store;
 try {const raw=localStorage.getItem(key),old=JSON.parse(raw)||await openInitialScene(),upgrade=upgradeLibraryDocument(old);store=new DocumentStore(upgrade.document);if(upgrade.changed){localStorage.setItem(key+'.before-responses',raw);localStorage.setItem(key,JSON.stringify(store.document));}}catch{store=new DocumentStore(await openInitialScene());}
 if(fromDraw){try{const raw=localStorage.getItem('posecraft.studio-transfer.v1');if(raw){const incoming=new DocumentStore(JSON.parse(raw));localStorage.setItem(key,JSON.stringify(incoming.document));store=incoming;localStorage.removeItem('posecraft.studio-transfer.v1');}}catch(error){console.warn('Draw transfer was not opened:',error.message);}}
 let pointers,bottleControls,projectFiles;
-let selected=(store.document.actors.find(a=>!a.layer||a.layer==='characters')||store.document.actors[0])?.id, joint='head', clip='idle', controller, renderer, playing=!media.matches;
+let selected=primaryActor(store.document)?.id, joint='head', clip='idle', controller, renderer, playing=!media.matches;
 let poseChannel='rotation',lightPanel='surface',morphPartId=null,morphLayerIndex=-1,depthPartId=null;
 let inspector='pose', tab='timeline', previewTime=0, overrides={}, bones=true, limits=true, dragMode=false, motionMode='system';
 let selectedProp=null, propPanel='shape', colliders=true;
@@ -317,7 +318,7 @@ function addActor(id,duplicate=false){sceneSelection=null;sidebarView='character
 function download(name,content,type='application/json'){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function reset(){effectsTime=0;offset={x:0,y:0};scenario=null;drag=null;$('stage').style.transform='';previewTime=0;overrides={};playing=false;rebuild();}
 function shake(){if(reduced()){toast('Still preview is active. Choose Motion on to preview reactions.');return;}scenario={start:performance.now(),origin:{...offset}};}
-function load(doc){new DocumentStore(doc);projectFiles?.detach();sceneSelection=doc.emitters?.length?{kind:'emitter',id:(doc.emitters.find(e=>e.type==='flame')||doc.emitters[0]).id}:null;sidebarView=doc.emitters?.length||doc.ensemble?.type==='campfire'?'scene':'character';effectsTime=0;selectedProp=null;const next=new DocumentStore(doc);store=next;selected=(next.document.actors.find(a=>!a.layer||a.layer==='characters')||next.document.actors[0])?.id;joint='head';clip=inputValue('action')||pack()?.states[pack()?.initial]?.clip||'idle';previewTime=0;overrides={};offset={x:0,y:0};$('stage').style.transform='';persist();rebuild();}
+function load(doc){new DocumentStore(doc);projectFiles?.detach();sceneSelection=doc.emitters?.length?{kind:'emitter',id:(doc.emitters.find(e=>e.type==='flame')||doc.emitters[0]).id}:null;sidebarView=doc.emitters?.length||doc.ensemble?.type==='campfire'?'scene':'character';effectsTime=0;selectedProp=null;const next=new DocumentStore(doc);store=next;selected=primaryActor(next.document)?.id;joint='head';clip=inputValue('action')||pack()?.states[pack()?.initial]?.clip||'idle';previewTime=0;overrides={};offset={x:0,y:0};$('stage').style.transform='';persist();rebuild();}
 const meshTools=createMeshTools({getDocument:()=>store.document,getActor:()=>actor(),getFrame:()=>frame(),commit:transact,notice:toast,pause:()=>{playing=false;pendingPause=true;controller?.pause();}});
 const contactTools=createContactTools({getDocument:()=>store.document,getFrame:()=>frame(),commit:commands=>{const t=controller?.frame().time??pendingSeek??effectsTime;playing=false;transact(commands);if(controller){controller.pause();controller.seek(t);refresh();}else{pendingPause=true;pendingSeek=t;}}});
 const behaviorTools=createBehaviorTools({getDocument:()=>store.document,commit:transact,getController:()=>controller,getBottleControls:()=>bottleControls,play:()=>{playing=true;pendingPause=false;controller?.play();},notify:toast});
@@ -423,7 +424,7 @@ function tick(now){const dt=last===null||document.hidden?0:Math.min((now-last)/1
  renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);updateTime();if(playing&&$('rotation')&&document.activeElement!==$('rotation-number')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}
  const s=selectedRuntime()?.spring;
  behaviorTools.update(controller.frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());actorBehaviorTools.update?.(controller.frame());
- $('status').textContent=sceneSelection?`Scene · ${store.document.groups?.length||0} folders · ${store.document.emitters?.length||0} effects`:`${store.document.actors.length} character${store.document.actors.length===1?'':'s'} · ${controller.stats?'Worker '+controller.stats.computeMs.toFixed(1)+' ms':'Main thread'} · ${title(joint)} · ${title(selectedRuntime()?.response.state||'calm')}${Object.keys(overrides).length?' · Unsaved pose, add a key':''}`;
+ $('status').textContent=sceneSelection?`Scene · ${store.document.groups?.length||0} folders · ${store.document.emitters?.length||0} effects`:`${(n=>n+' character'+(n===1?'':'s'))(sceneCharacters(store.document).length)} · ${controller.stats?'Worker '+controller.stats.computeMs.toFixed(1)+' ms':'Main thread'} · ${title(joint)} · ${title(selectedRuntime()?.response.state||'calm')}${Object.keys(overrides).length?' · Unsaved pose, add a key':''}`;
  if($('scene-time')&&document.activeElement!==$('scene-time'))$('scene-time').value=Math.min(+$('scene-time').max,controller.frame().time);
  if($('effect-time')&&document.activeElement!==$('effect-time'))$('effect-time').value=Math.min(60,effectsTime);
  $('motion-status').textContent=reduced()?'Still preview · motion disabled':`Lean ${Math.abs(s?.x||0).toFixed(1)}° · ${drag?.type==='card'?'Dragging':'Motion on'}`;

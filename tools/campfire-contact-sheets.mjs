@@ -13,7 +13,7 @@ const load=file=>import(pathToFileURL(path.join(root,file)).href);
 const [{createCampfire},{SceneController},{renderSVG}]=await Promise.all([load('examples/campfire.js'),load('src/scene.js'),load('src/svg.js')]);
 
 function errand(){
- const d=createCampfire();d.behaviorGraph.edges.find(e=>e.id==='recover').after={min:1,max:1};const c=new SceneController(d),frames=[];
+ const d=createCampfire();d.behaviorGraph.states.cold.actions.find(a=>a.id==='relight-clock').after={min:1,max:1};const c=new SceneController(d),frames=[];
  c.dispatch('extinguish-fire');let started=null,ended=null;
  for(let t=0;t<14;t+=1/60){const f=c.step(1/60),fire=f.ensemble?.fire;if(started===null&&fire?.actor)started=f.time;if(started!==null&&!fire?.actor&&fire?.lit){ended??=f.time;}
   if(started!==null&&Math.abs(((f.time-started)/.35)-Math.round((f.time-started)/.35))<1/120&&(ended===null||f.time<ended+.8))frames.push({time:f.time,caption:`${f.time.toFixed(2)} s · ${fire?.phase||''} · ${fire?.actor||'—'}`,svg:renderSVG(d,f)});
@@ -33,7 +33,7 @@ const helperOf=f=>f.ensemble?.fire?.actor||null;
 const note=(f,id)=>{const a=id&&f.actors.find(v=>v.id===id);return a?`${a.activity||'no activity'}${a.state==='walk'?' · walk':''}`:'';};
 // Dousing again partway through the errand (default 2.5 s after the helper sets off).
 function douse(at=+arg('douse-at','2.5')){
- const d=createCampfire();d.behaviorGraph.edges.find(e=>e.id==='recover').after={min:1,max:1};const c=new SceneController(d),frames=[];
+ const d=createCampfire();d.behaviorGraph.states.cold.actions.find(a=>a.id==='relight-clock').after={min:1,max:1};const c=new SceneController(d),frames=[];
  c.dispatch('extinguish-fire');let started=null,helper=null,doused=null;
  for(let t=0;t<16;t+=1/60){const f=c.step(1/60);helper??=helperOf(f);if(started===null&&helper)started=f.time;
   if(started!==null&&doused===null&&f.time-started>=at){c.dispatch('extinguish-fire');doused=f.time;}
@@ -43,7 +43,7 @@ function douse(at=+arg('douse-at','2.5')){
 }
 // The walk home and the turn back to the seat, sampled finely so a profile sliver cannot hide between frames.
 function turns(){
- const d=createCampfire();d.behaviorGraph.edges.find(e=>e.id==='recover').after={min:1,max:1};const c=new SceneController(d),frames=[];
+ const d=createCampfire();d.behaviorGraph.states.cold.actions.find(a=>a.id==='relight-clock').after={min:1,max:1};const c=new SceneController(d),frames=[];
  c.dispatch('extinguish-fire');let helper=null,lit=null,n=0;
  for(let t=0;t<20;t+=1/60){const f=c.step(1/60),fire=f.ensemble?.fire;helper??=helperOf(f);if(helper&&lit===null&&fire?.lit)lit=f.time;
   if(lit!==null&&++n%8===0)frames.push({time:f.time,caption:`lit +${(f.time-lit).toFixed(2)} s · ${note(f,helper)}`,svg:renderSVG(d,f)});

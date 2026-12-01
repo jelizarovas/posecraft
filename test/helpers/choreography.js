@@ -41,6 +41,9 @@ export function legacyCampfire(){return JSON.parse(gunzipSync(readFileSync(new U
  * on graphs, sharing still in the legacy ensemble director. */
 export function preShareCampfire(){return JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/campfire-pre-share.json.gz',import.meta.url))));}
 /** The campers that take part in the choreography, in document order. */
+/** A host flame-source switch, as an author would add it: two scene handlers. The campfire graph uses 31 of the
+ * 32 scene handlers, so the switch replaces the host `doze` request handler, which these fire tests never send. */
+export function addFlameSwitch(document){const g=document.behaviorGraph;g.handlers=g.handlers.filter(h=>h.event!=='doze');g.handlers.push({event:'disable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:false}]},{event:'enable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:true}]});return document;}
 export function campers(document){return document.ensemble?.members||document.actors.filter(a=>/^camper-/.test(a.id)).map(a=>a.id);}
 /** Changes the seed that drives unprompted social choices. */
 export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;
@@ -50,7 +53,10 @@ export function setEnsembleSeed(document,seed){document.ensemble.seed=seed;
 /** A copy of the document with its campfire configuration (seed, members, sky, type) patched. */
 export function withCampfireConfig(document,patch){const d=structuredClone(document);Object.assign(d.ensemble,patch);return d;}
 /** Authoring: the scene graph's delay before an autonomous relight is attempted. */
-export function setRecoveryDelay(document,min,max){document.behaviorGraph.edges.find(e=>e.id==='recover').after={min,max};return document;}
+// Current files hold the cold fire with the `relight-clock` timer (it waits under reduced motion); older files used an `after` edge.
+export function setRecoveryDelay(document,min,max){const timer=document.behaviorGraph.states.cold?.actions?.find(a=>a.type==='timer'&&a.id==='relight-clock');if(timer)timer.after={min,max};else document.behaviorGraph.edges.find(e=>e.id==='recover').after={min,max};return document;}
+/** Host stand-in for the relight timer finishing: reduced motion has no running clock, so the timer waits. */
+export function relightDue(controller){return controller.dispatch('relight-due',{id:'relight-clock'});}
 /** Scene-space centre of the fire (where tossed food should land). */
 export function fireCenter(document){const e=document.emitters?.find(v=>v.id==='fire-flame');return {x:e.x,y:e.y};}
 

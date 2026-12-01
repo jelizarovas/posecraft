@@ -99,10 +99,20 @@ try{
         const other=theme==='light'?'dark':'light',placements=[['html',theme,null],['wrapper',other,theme],...(theme==='light'?[['none',null,null]]:[])];
         for(const [placement,htmlTheme,wrapperTheme] of placements){
           await page.evaluate(async({htmlTheme,wrapperTheme})=>{const set=(element,value)=>{if(value)element.dataset.theme=value;else delete element.dataset.theme;};set(document.documentElement,htmlTheme);set(posterWrap,wrapperTheme);live.style.display='none';poster.style.display='block';await window.settle();},{htmlTheme,wrapperTheme});
-          const diff=await compare(page,runtimeShot,await page.screenshot({clip,type:'png'}),width,height,scale);
+          // Identical markup can still rasterize differently: under load Edge re-rasters some 256-pixel tiles
+          // with different gradient dithering (banded deltas of 1-5) or the capture lands mid-repaint. Repaint
+          // both hosts afresh and recapture before calling it a difference; a real one survives every attempt.
+          let diff=await compare(page,runtimeShot,await page.screenshot({clip,type:'png'}),width,height,scale),attempts=1;
+          for(;diff.pixels&&attempts<4;attempts++){
+            await page.evaluate(async theme=>{delete posterWrap.dataset.theme;document.documentElement.dataset.theme=theme;poster.style.display='none';live.style.display='none';await window.settle();live.style.display='block';await window.settle();},theme);
+            const freshRuntime=await page.screenshot({clip,type:'png'});
+            await page.evaluate(async({htmlTheme,wrapperTheme})=>{const set=(element,value)=>{if(value)element.dataset.theme=value;else delete element.dataset.theme;};set(document.documentElement,htmlTheme);set(posterWrap,wrapperTheme);live.style.display='none';await window.settle();poster.style.display='block';await window.settle();},{htmlTheme,wrapperTheme});
+            diff=await compare(page,freshRuntime,await page.screenshot({clip,type:'png'}),width,height,scale);
+          }
+          if(attempts>1&&!diff.pixels)console.log(`${name} ${theme} @${scale}x on ${placement}: raster settled after ${attempts} captures`);
           if(evidence&&placement==='html')await fs.writeFile(path.join(evidence,`${name}-${theme}-${scale}x-runtime-poster-diff.png`),Buffer.from(diff.sideBySide,'base64'));
           assert.equal(diff.pixels,0,`${name} ${theme} @${scale}x, theme on ${placement}: poster raster equals the runtime at the swap (max channel delta ${diff.max})`);
-          report.push({scene:name,theme,dpr:scale,themeOn:placement,domEqual:true,differentPixels:diff.pixels,maxChannelDelta:diff.max,pixels:diff.total});
+          report.push({scene:name,theme,dpr:scale,themeOn:placement,domEqual:true,captures:attempts,differentPixels:diff.pixels,maxChannelDelta:diff.max,pixels:diff.total});
         }
         if(scale===1){
           // Host CSS such as [data-posecraft-ready=false] .runtime{visibility:hidden} must affect both alike.

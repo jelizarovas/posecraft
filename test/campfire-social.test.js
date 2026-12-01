@@ -10,7 +10,7 @@ import {AnyCampfireEnsemble as CampfireEnsemble} from '../src/ensemble-legacy.js
 import {ScenePointerInteraction} from '../src/pointer-interactions.js';
 import {validateDocument} from '../src/schema.js';
 import {createCampfire,convertCampfireSocial,convertCampfireCooking,convertCampfireSharing} from '../examples/campfire.js';
-import {kernelProviders,legacyCampfire,campers,observeCampfire,trigger,douse,throwFood,retire,fireState} from './helpers/choreography.js';
+import {addFlameSwitch,kernelProviders,legacyCampfire,campers,observeCampfire,trigger,douse,throwFood,retire,fireState} from './helpers/choreography.js';
 
 const illustration=(d,options={})=>new IllustrationController(d,{...kernelProviders,behaviorFactory:BehaviorRuntime,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:CampfireEnsemble,pointerFactory:ScenePointerInteraction,...options});
 const social=(c,id)=>c.actors.find(a=>a.actor.id===id).runtime.inputs.social;
@@ -127,7 +127,7 @@ test('reduced motion shows a meteor and a conversation as held, readable poses; 
 
 test('a fire that cannot relight mid-conversation releases the talk; everyone recovers when it is lit again',()=>{
  for(const make of [d=>new SceneController(d),d=>illustration(d,{stepRate:60})]){
-  const d=createCampfire();d.behaviorGraph.handlers.push({event:'disable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:false}]},{event:'enable-source',actions:[{type:'emitter',emitter:'fire-flame',enabled:true}]});const c=make(d);
+  const d=addFlameSwitch(createCampfire());const c=make(d);
   try{trigger(c,'conversation');until(c,chatting,5);const pair=[roles(c).chatA,roles(c).chatB];c.dispatch('disable-source');c.dispatch('ignite-fire');c.step(.05);
    assert.equal(c.frame().behavior.state,'blocked');assert.equal(roles(c).chatA,null,'the conversation is released');assert.ok(!(c.graph||c.behaviors).reservations.some(r=>r.id==='chat'));
    until(c,c=>members(d).every(id=>focus(c,id)===0),3);for(const id of pair)assert.equal(social(c,id),'none',id+' stops talking');

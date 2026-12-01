@@ -126,6 +126,8 @@ Optional `scene.lighting` adds surface shading, highlights, cast/contact shadows
 
 Actors may set `layer` to `background`, `characters` or `foreground`. Default actors use the character layer. Backgrounds draw before props and lighting effects; foregrounds draw after characters. Set `unlit: true` for emissive fire or painted scenery that should neither receive surface shading nor cast shadows. Declare `scenery-layers` when relying on this ordering.
 
+Actors may set `role` to `character` or `prop`. Role is authored meaning, not rendering: Studio lists and counts characters as the cast and selects the first one when a scene opens. Without a role, an actor on the characters layer (the default) is a character and an actor on the background or foreground layer is scenery. Mark furniture, fires and articulated props drawn on the characters layer for depth sorting `role: 'prop'`; a background or foreground actor can be marked `role: 'character'`. Studio edits it under Scene → actor → Role, and `isCharacterActor`, `sceneCharacters` and `primaryActor` in `src/scene-cast.js` are the shared helpers.
+
 A spatial part may set `opacityChannel: "jointId.opacity"`. The joint opacity channel ranges from 0 to 1 and defaults to 1. It controls that part only; children do not inherit it. Use a shared channel on several parts to fade them together. Input-based `showWhen` still applies. See the campfire scene for food, smoke, ember and meteor tracks.
 
 ## Campfire ensemble

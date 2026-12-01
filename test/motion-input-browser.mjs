@@ -16,7 +16,7 @@ try{
  await page.addInitScript(()=>{window.showOpenFilePicker=undefined;window.showSaveFilePicker=undefined;});
  await page.goto(base+'/');await page.locator('#clip').waitFor();
  const chooser=page.waitForEvent('filechooser');await page.locator('#import').click();await(await chooser).setFiles({name:'input-motion.posecraft.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scene))});
- await page.waitForFunction(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2')).id==='drawing');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2'))?.id==='drawing');
  const openTools=async()=>{await page.locator('#scene-workspace').click();await page.locator('#scene-flows').click();};
  await openTools();await page.locator('#flow-add').click();await page.locator('#flow-wave').selectOption('input');
  await page.locator('#flow-channel').selectOption('x');await page.locator('[data-flow-number="amplitude"]').fill('18');await page.locator('[data-flow-number="amplitude"]').press('Tab');

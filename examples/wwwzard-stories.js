@@ -129,7 +129,7 @@ export function createWwwzardStoriesScene(){
   return addWwwzardNightLighting(addWwwzardHostTransition({
     schemaVersion:1,kind:'scene',id:'wwwzard-stories',name:'Wwwzard with a storybook',revision:0,
     bounds:{width:340,height:420},requiredFeatures:['rigs','paths','instances','timelines','input-states','spatial-rig','scene-depth','part-gradients'],
-    packs:{wwzard:wizard,book,plinth:base},actors:[actor('wwzard','wwzard',20),actor('plinth','plinth',5),actor('book','book',30)].map(a=>({...a,transform:{...a.transform,x:-115,y:-70}})),lighting:{enabled:false},presentation:'live',
+    packs:{wwzard:wizard,book,plinth:base},actors:[actor('wwzard','wwzard',20),actor('plinth','plinth',5),actor('book','book',30)].map(a=>({...a,...(a.id==='wwzard'?{}:{role:'prop'}),transform:{...a.transform,x:-115,y:-70}})),lighting:{enabled:false},presentation:'live',
     behaviorGraph:{seed:260927,variables:{pages:0,visits:0},variableBounds:{pages:{min:0,max:1000},visits:{min:0,max:1000}},initial:'settling',
       states:{settling:enter('reading'),reading:enter('reading'),quiet:{actions:[]},turning:enter('turn'),thinking:enter('thought'),greeting:enter('visitor')},
       handlers:[{event:'turn-done',actions:[{type:'add',variable:'pages',value:1}]},{event:'visitor',actions:[{type:'add',variable:'visits',value:1}]}],
