@@ -5,12 +5,12 @@ import type {FluidCommand} from './bottle-fluid.js';
 import type {PointerCommand} from './schema.js';
 import type {BehaviorPayload,BehaviorSnapshot} from './behaviors.js';
 import type {SceneDocument,BehaviorSettings} from './schema.js';
-import type {Frame,SceneEvent,Interaction} from './scene.js';
+import type {Frame,SceneEvent,Interaction,SceneProviders} from './scene.js';
 export interface PathRequest {start:{x:number;y:number};end:{x:number;y:number};cellSize?:number;clearance?:number;area?:{x:number;y:number;width:number;height:number}}
 export interface PathResult {path:{x:number;y:number}[]|null;expanded:number;cellSize:number}
 export interface WorkerStats {execution:string;computeMs:number;roundTripMs:number;droppedSeconds:number;pendingBatches:number}
 export class WorkerSceneController {
- constructor(document:SceneDocument,options?:{reducedMotion?:boolean;onError?:(error:Error)=>void});
+ constructor(document:SceneDocument,options?:{reducedMotion?:boolean;onError?:(error:Error)=>void}&SceneProviders);
  readonly ready:Promise<WorkerSceneController>;readonly stats:WorkerStats;readonly time:number;document:SceneDocument;playing:boolean;animationPlaying:boolean;reducedMotion:boolean;motion:{ax:number;ay:number};size?:{width:number;height:number};
  onFrame?:(frame:Frame)=>void;
  frame():Frame;step(dt:number):Frame;reset():Frame;seek(time:number):Frame;

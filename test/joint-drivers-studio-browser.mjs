@@ -24,8 +24,8 @@ try {
   await page.locator('[data-select-joint="leftHand"]').click();
   // The cast pack's wrist drivers are listed with their channels and stops.
   await page.locator('.joint-drivers .driver').first().waitFor();
-  assert.equal(await page.locator('.joint-drivers .driver').count(), 5);
-  assert.deepEqual(await page.locator('[data-driver-channel]').evaluateAll(s => s.map(e => e.value)), ['leftGrip.bend', 'nearRetract.bend', 'waveNear.bend', 'clutchNear.bend', 'heartNear.bend']);
+  assert.equal(await page.locator('.joint-drivers .driver').count(), 6);
+  assert.deepEqual(await page.locator('[data-driver-channel]').evaluateAll(s => s.map(e => e.value)), ['leftGrip.bend', 'nearRetract.bend', 'waveNear.bend', 'clutchNear.bend', 'poundNear.bend', 'heartNear.bend']);
   const original = joint(await saved(page) || {packs: {wwzard: {joints: []}}}, 'wwzard', 'leftHand')?.drivers ?? null;
   // Edit the retract driver's last stop.
   const stop = page.locator('[data-stop="1.2.1"]');
