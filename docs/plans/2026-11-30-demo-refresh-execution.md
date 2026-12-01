@@ -92,6 +92,6 @@ Merged on `refresh/demo-pages` after independent reviews: lazy demo loading (d42
 Open after alpha.8:
 - Website budget: 102,363 / 102,400 B gzip (37 B left). Any further root-path code needs a trim first.
 - The campfire scene graph uses 31 of 32 handlers; the per-giver share handler triples are the place to recover slots.
-- Physics-scene live gaze/walk previews and Canvas kernel guides; Studio still loads ensemble and fluid eagerly through the synchronous `SceneController` (~25 KiB gz); Planck on Studio's main thread; Studio cannot edit shared overlay libraries.
+- Physics-scene live gaze/walk previews and Canvas kernel guides; Studio still loads ensemble and fluid eagerly through the synchronous `SceneController` (~25 KiB gz); Planck on Studio's main thread. Studio shared overlay editing landed on `t3/studio-overlay-authoring` (see [scene overlays](../scene-overlays.md#shared-scene-sets)); the generated Wwwzard pipeline still overwrites Studio-edited libraries when re-exported.
 - Art notes for the user: campfire toss readability, walker scale, the reload gesture, abort vanish, the receiver's own marshmallow, back-row dark faces, Wwwzard still look-alikes (neutral/happy/focused, sad/angry).
 - Browser suites that hardcode ports or need the portfolio server could not run here; physical-phone evidence is pending.

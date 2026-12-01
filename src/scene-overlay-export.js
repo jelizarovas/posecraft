@@ -6,8 +6,8 @@ const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const INHERIT=Object.freeze({$inherit:true});
 
-// Smallest RFC 7386 patch from base to value; the caller verifies that it reproduces the exact JSON.
-function patchFrom(base,value){
+/** Smallest RFC 7386 patch from base to value; the caller verifies that it reproduces the exact JSON. */
+export function patchFrom(base,value){
   if(!plain(base)||!plain(value))return value;
   const patch={};
   for(const key of Object.keys(base))if(!Object.hasOwn(value,key))patch[key]=null;
@@ -15,6 +15,14 @@ function patchFrom(base,value){
   return patch;
 }
 const merge=(base,patch)=>{if(!plain(patch))return patch;const out=plain(base)?{...base}:{};for(const [k,v] of Object.entries(patch)){if(v===null)delete out[k];else out[k]=merge(out[k],v);}return out;};
+/** Apply an RFC 7386 merge patch, keeping the base's key order. Shares unchanged values with `base`. */
+export const applyMergePatch=merge;
+// With `deep`, equal subtrees anywhere inside an object become {$inherit:true}; differing objects are described recursively.
+function deriveValue(value,base){
+  if(same(value,base)&&JSON.stringify(value).length>16)return INHERIT;
+  if(plain(value)&&plain(base))return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,Object.hasOwn(base,k)?deriveValue(v,base[k]):v]));
+  return value;
+}
 
 function itemEntries(items,baseItems){
   const byId=new Map((baseItems||[]).map(item=>[item.id,item]));
@@ -28,13 +36,15 @@ function itemEntries(items,baseItems){
   });
 }
 
-/** Describe `pack` against a library pack: inherit equal fields and map entries, reference equal joints and parts. */
-export function derivePack(pack,base,{library,pack:packId}){
+/** Describe `pack` against a library pack: inherit equal fields and map entries, reference equal joints and parts.
+ * `deep: true` also inherits equal values deeper inside changed map entries (Studio overlay commits use it). */
+export function derivePack(pack,base,{library,pack:packId,deep=false}){
   if(same(pack,base))return {$library:library,$pack:packId};
   const out={$library:library,$pack:packId};
   for(const [key,value] of Object.entries(pack)){
     if(Object.hasOwn(base,key)&&same(base[key],value))out[key]=INHERIT;
     else if((key==='joints'||key==='parts')&&Array.isArray(value))out[key]=itemEntries(value,base[key]);
+    else if(deep&&plain(value)&&plain(base[key]))out[key]=deriveValue(value,base[key]);
     else if(plain(value)&&plain(base[key]))out[key]=Object.fromEntries(Object.entries(value).map(([k,v])=>[k,Object.hasOwn(base[key],k)&&same(base[key][k],v)&&JSON.stringify(v).length>16?INHERIT:v]));
     else out[key]=value;
   }

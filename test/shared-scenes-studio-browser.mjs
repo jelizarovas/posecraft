@@ -1,0 +1,114 @@
+// Studio shared scene sets: open the Wwwzard character + desk libraries with the Home and Contact overlays,
+// edit the shared character (library commit), edit Contact only (overlay patch), reload (recovery), save the
+// set, export libraries + overlays + resolved scenes, verify the exported files in Node and reopen the saved set.
+//   POSECRAFT_URL=http://127.0.0.1:5322 node test/shared-scenes-studio-browser.mjs
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolveScene,libraryHash} from '../src/scene-compose.js';
+import {assertDocument} from '../src/schema.js';
+
+const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5322';
+const dir=new URL('../releases/shared/',import.meta.url),out=new URL('../test-results/shared-scenes/',import.meta.url);
+fs.mkdirSync(out,{recursive:true});
+const at=name=>fileURLToPath(new URL(name,out));
+const FILES=['wwwzard.character.library.json','wwwzard.desk.library.json','wwwzard.overlay.json','wwwzard-contact.overlay.json'];
+const input=FILES.map(name=>({name,mimeType:'application/json',buffer:fs.readFileSync(new URL(name,dir))}));
+const original=Object.fromEntries(FILES.map(name=>[name,JSON.parse(fs.readFileSync(new URL(name,dir),'utf8'))]));
+const libs=[original[FILES[0]],original[FILES[1]]];
+const head=scene=>scene.packs.wwzard.joints.find(joint=>joint.id==='head');
+const homeHead=head(resolveScene(original['wwwzard.overlay.json'],libs)),contactHead=head(resolveScene(original['wwwzard-contact.overlay.json'],libs));
+const toast=(page,text)=>page.waitForFunction(text=>document.querySelector('#toast').textContent.includes(text),text);
+const draft=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2')));
+async function openSet(page,files){await page.locator('#shared-file').setInputFiles(files);await page.locator('#shared-scenes:not(.hidden)').waitFor();}
+async function setPivot(page,axis,value){
+  if(await page.locator('#pivot-'+axis).count()===0)await page.locator('.inspector-tabs [data-panel=pose]').click();
+  await page.locator('#pivot-'+axis).fill(String(value));await page.locator('#pivot-'+axis).dispatchEvent('change');
+}
+
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+try{
+  const context=await browser.newContext({viewport:{width:1300,height:850},acceptDownloads:true});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // An in-memory directory stands in for the folder picker; the export writes through the same handle API.
+  await page.addInitScript(()=>{
+    window.exportedFiles={};
+    window.showDirectoryPicker=async()=>({getFileHandle:async name=>({createWritable:async()=>{let text='';return {write:async chunk=>{text+=chunk;},close:async()=>{window.exportedFiles[name]=text;},abort:async()=>{}};}})});
+  });
+  await page.goto(base+'/');await page.locator('#clip').waitFor();
+  await openSet(page,input);await toast(page,'Opened 2 shared scenes and 2 libraries');
+  assert.deepEqual(await page.locator('#shared-scene option').evaluateAll(options=>options.map(o=>o.value)),['wwwzard','wwwzard-contact']);
+  assert.equal((await draft(page)).id,resolveScene(original['wwwzard.overlay.json'],libs).id);
+  assert.match(await page.locator('#shared-status').textContent(),/No uncommitted edits/);
+  assert.equal(await page.locator('#shared-commit').isDisabled(),true);
+
+  // 1. Shared character edit from Home: move the head pivot and commit it to the library.
+  await setPivot(page,'x',homeHead.x+7);
+  await page.waitForFunction(()=>document.querySelector('#shared-scenes').dataset.pending==='true');
+  await page.locator('#shared-target').selectOption('library');
+  await page.locator('#shared-commit').click();
+  await toast(page,'Shared library wwwzard.character updated. Scenes changed: home, contact.');
+  assert.match(await page.locator('#shared-status').textContent(),/No uncommitted edits · set not saved/);
+  await page.screenshot({path:at('home-after-library-commit.png')});
+
+  // 2. Contact sees the shared edit; an overlay-only edit there stays in Contact.
+  await page.locator('#shared-scene').selectOption('wwwzard-contact');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2')).packs.wwzard.parts.some(p=>p.id==='left-sleeve-shadow'));
+  assert.equal(head(await draft(page)).x,homeHead.x+7,'Contact resolves with the shared head pivot');
+  await page.locator('#shared-target').selectOption('overlay');
+  await setPivot(page,'y',contactHead.y-9);
+  await page.locator('#shared-commit').click();
+  await toast(page,'Stored in wwwzard-contact.overlay.json as a patch. Scenes changed: contact.');
+  await page.screenshot({path:at('contact-after-overlay-commit.png')});
+
+  // 3. Reload: the set, active scene and unsaved state come back with the recovery draft.
+  await page.reload();await page.locator('#shared-scenes:not(.hidden)').waitFor();
+  assert.equal(await page.locator('#shared-scene').inputValue(),'wwwzard-contact');
+  assert.match(await page.locator('#shared-status').textContent(),/set not saved/);
+
+  // 4. Save the set.
+  const downloading=page.waitForEvent('download');await page.locator('#shared-save').click();
+  const download=await downloading;assert.equal(download.suggestedFilename(),'wwwzard.posecraft-shared.json');
+  const savedPath=at('wwwzard.posecraft-shared.json');await download.saveAs(savedPath);
+  const saved=JSON.parse(fs.readFileSync(savedPath,'utf8'));
+  assert.equal(saved.format,'posecraft-shared-scenes');
+  assert.match(await page.locator('#shared-status').textContent(),/^No uncommitted edits$/);
+
+  // 5. Export libraries, overlays and resolved scenes.
+  await page.locator('#shared-export').click();await toast(page,'Exported 6 files');
+  const files=await page.evaluate(()=>window.exportedFiles);
+  assert.deepEqual(Object.keys(files).sort(),['wwwzard-contact.overlay.json','wwwzard-contact.scene.json','wwwzard.character.library.json','wwwzard.desk.library.json','wwwzard.overlay.json','wwwzard.scene.json']);
+  for(const [name,text] of Object.entries(files))fs.writeFileSync(new URL(name,out),text);
+  const parse=name=>JSON.parse(files[name]),character=parse('wwwzard.character.library.json'),desk=parse('wwwzard.desk.library.json');
+  assert.equal(character.hash,libraryHash(character));assert.notEqual(character.hash,original[FILES[0]].hash);
+  assert.equal(files['wwwzard.desk.library.json'],JSON.stringify(original[FILES[1]])+'\n','desk library unchanged');
+  assert.equal(head(character).x,homeHead.x+7);assert.equal(head(character).y,homeHead.y,'overlay edit stayed out of the library');
+  for(const scene of ['wwwzard','wwwzard-contact']){
+    const overlay=parse(`${scene}.overlay.json`);
+    assert.equal(overlay.libraries['wwwzard.character'],character.hash);
+    const resolved=resolveScene(overlay,[character,desk]);assertDocument(resolved);
+    assert.equal(JSON.stringify(resolved)+'\n',files[`${scene}.scene.json`],`${scene}.scene.json is its overlay resolved`);
+    assert.equal(head(resolved).x,homeHead.x+7,`${scene} picks up the shared edit`);
+  }
+  assert.equal(head(parse('wwwzard.scene.json')).y,homeHead.y,'Home is unaffected by the Contact overlay edit');
+  assert.equal(head(parse('wwwzard-contact.scene.json')).y,contactHead.y-9);
+  const contactJoints=parse('wwwzard-contact.overlay.json').scene.packs.wwzard.joints;
+  assert.deepEqual(contactJoints.find(entry=>entry==='head'||entry.$inherit==='head'||entry.id==='head'),{$inherit:'head',y:contactHead.y-9},'Contact stores a patch, not a copy');
+  assert.deepEqual(parse('wwwzard.overlay.json').scene.packs.wwzard.joints,{$inherit:true},'Home keeps inheriting every joint');
+
+  // 6. Reopen the saved set in a fresh browser profile; it matches the export.
+  const fresh=await browser.newContext({viewport:{width:1300,height:850}}),second=await fresh.newPage();second.on('pageerror',e=>errors.push(e.message));
+  await second.goto(base+'/');await second.locator('#clip').waitFor();
+  await openSet(second,[{name:'wwwzard.posecraft-shared.json',mimeType:'application/json',buffer:fs.readFileSync(savedPath)}]);
+  await second.locator('#shared-scene').selectOption('wwwzard-contact');
+  await second.waitForFunction(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2')).packs.wwzard.parts.some(p=>p.id==='left-sleeve-shadow'));
+  assert.equal(JSON.stringify(await draft(second)),JSON.stringify(parse('wwwzard-contact.scene.json')));
+  // Opening an ordinary project closes the set (Studio keeps working on plain scenes).
+  await second.locator('#shared-close').click();await second.locator('#shared-scenes.hidden').waitFor({state:'attached'});
+  assert.equal(await second.evaluate(()=>localStorage.getItem('posecraft.studio.v2.shared')),null);
+  await fresh.close();
+
+  assert.deepEqual(errors,[]);
+  console.log(`Studio shared scenes passed: library commit reached Home and Contact (${original[FILES[0]].hash} -> ${character.hash}), Contact overlay patch stayed local, reload recovery, save/reopen and export of 6 files. Screenshots and exported files in test-results/shared-scenes/.`);
+}finally{await browser.close();}

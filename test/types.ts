@@ -306,6 +306,7 @@ void drivenAt;void offsetAt;void shown;void keyedShown;void blendGuides;
 
 import {resolveScene as resolveOverlay,isSceneOverlay as isOverlay,createLibrary,type SceneOverlay as Overlay,type SceneLibrary as Library} from 'posecraft/scene-compose';
 import {splitScenes} from 'posecraft/scene-overlay-export';
+import {openSharedScenes,commitSharedSceneEdit,resolveSharedScene,saveSharedScenes,exportSharedScenes,type SharedScenesWorkspace} from 'posecraft/scene-overlay-authoring';
 import {IllustrationController as OverlayController,mountIllustration as mountOverlay} from 'posecraft/illustration';
 {
  const split=splitScenes({home:assertDocument({})},{character:{id:'c',pack:'wwzard',base:'home'},props:{id:'d',packs:['desk'],base:'home'}});
@@ -313,4 +314,9 @@ import {IllustrationController as OverlayController,mountIllustration as mountOv
  const resolved=resolveOverlay(overlay,[...libraries,extra]);const viaObject=resolveOverlay(overlay,{character:libraries[0]});
  const unknown:unknown={};if(isOverlay(unknown))resolveOverlay(unknown);
  const controller=new OverlayController(resolved);mountOverlay(document.createElement('div'),resolved,{controller}).dispose();void viaObject;
+ const opened=openSharedScenes([{name:'c.library.json',doc:libraries[0]},{name:'home.overlay.json',doc:overlay}]);
+ const workspace:SharedScenesWorkspace=opened.workspace,skipped:string[]=opened.skipped;
+ const committed=commitSharedSceneEdit(workspace,'home',resolveSharedScene(workspace,'home'),{target:'library'});
+ const changed:string[]=[...committed.changedLibraries,...committed.changedScenes],sceneOnly:boolean=committed.sceneOnly;
+ const files:Record<string,string>=exportSharedScenes(committed.workspace),set=saveSharedScenes(workspace);void skipped;void changed;void sceneOnly;void files;void set.overlays;
 }

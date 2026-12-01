@@ -131,12 +131,40 @@ Posters accept any complete scene, so `exportScenePoster(resolveScene(overlay, l
 
 ## Studio
 
-Studio opens and saves complete scenes. A resolved overlay is a complete scene, so it opens, edits, saves and exports like any other. Standalone full-scene export (**Export website illustration**) is unchanged. If you open an overlay or a library file, Studio refuses it with a message naming its libraries and the `tools/resolve-scene.mjs` command.
+Studio opens and saves complete scenes. A resolved overlay is a complete scene, so it opens, edits, saves and exports like any other. Standalone full-scene export (**Export website illustration**) is unchanged. **Open project** refuses an overlay, library or saved set and points to **Open shared scenes**.
 
-**Not yet supported:** editing the shared character library in Studio and saving the edit back to the library and every overlay. Until then, edit a resolved scene, export the full scenes and rerun `npm run export:portfolio-overlays`. Edits to inherited parts then move into the library through the base scene (Home). Edits made in other scenes become per-scene patches.
+### Shared scene sets
+
+**More › Open shared scenes…** takes several files at once: libraries, overlays (named `<scene>.overlay.json`) or a saved set. Resolved `.scene.json` files in the selection are skipped, so an export folder reopens as is. Studio refuses the selection unless every overlay resolves against the supplied libraries with matching hashes to a valid scene. A **Shared scenes** bar then lists the scenes, the libraries the active scene uses (with how many scenes use each and its hash) and these controls:
+
+- **Scene**: the scene being edited. Studio loads the overlay resolved against the libraries; every Studio tool edits it as an ordinary scene. Switching scenes first commits uncommitted edits to the selected target.
+- **Edits go to**:
+  - **This scene only (overlay patch)**: the edit is written into this scene's overlay. Changed joints and parts become `{"$inherit":"id", ...merge patch}`, unchanged values stay `{"$inherit":true}` at any depth, and other overlays and the libraries do not change.
+  - **Shared library (every scene)**: edited values the library defines move into the library. Joints and parts are matched by id and receive the merge patch of the edit; removed items leave the library, added items follow their predecessor and a reorder of exactly the library's items reorders it. The library is restamped (`libraryHash`), and every overlay that references it gets the new hash. Values the library does not define, such as a scene-only clip, stay in this scene's overlay, and Studio says so. A library commit does not record Studio's `revision` bump.
+- **Commit edits**: commit now. A commit that would leave any scene unresolvable or invalid (for example removing a part that another overlay references) is refused with the scene and path, and nothing changes. The edited scene's overlay must resolve to exactly the edited document.
+- **Save set**: downloads `<library>.posecraft-shared.json`, `{format:"posecraft-shared-scenes", version:1, libraries:[...], overlays:{scene:overlay}}`. It holds the library and overlay documents unchanged; it is a container for reopening, not a scene format.
+- **Export files**: writes `<id>.library.json`, `<scene>.overlay.json` and the resolved `<scene>.scene.json` for every scene, serialized as the portfolio exporter writes them, to a chosen folder (or as downloads without the folder picker). Each overlay is resolved from its serialized text and validated before anything is written.
+- **Close set**: returns to ordinary scene editing. An unsaved set is downloaded as a backup first, as it is when another project or demo replaces the scene.
+
+The set, the active scene and the target are kept with the recovery draft, so a reload resumes them.
+
+API (Studio, Node and tools; not part of a website bundle):
+
+```js
+import {openSharedScenes,resolveSharedScene,commitSharedSceneEdit,saveSharedScenes,exportSharedScenes} from 'posecraft/scene-overlay-authoring';
+const {workspace}=openSharedScenes([{name:'wwwzard.character.library.json',doc},...]);
+const {workspace:next,changedLibraries,changedScenes,sceneOnly}=commitSharedSceneEdit(workspace,'wwwzard',editedScene,{target:'library'});
+const files=exportSharedScenes(next); // {'wwwzard.character.library.json': text, 'wwwzard.overlay.json': text, 'wwwzard.scene.json': text, ...}
+```
+
+It reuses `resolveScene`, `libraryHash`, `derivePack` (with `deep: true`, which also inherits equal values inside changed map entries; the portfolio exporter keeps the default) and `patchFrom`/`applyMergePatch` from `scene-overlay-export`.
+
+**Limitations.** The repository's Wwwzard files are generated from `examples/wwzard-artwork.js`; `npm run export:portfolio-overlays` re-splits them from full scenes and replaces a Studio-edited library and overlays. Studio edits are a separate source until the artwork source is edited to match. A library commit cannot add a new pack to a library or move a scene-only pack into one, and a new clip or state added in library mode is added to the library but reaches other scenes only where their overlay inherits that whole map. Undo after a commit does not uncommit: the undone state shows as a new uncommitted edit. Only the four Wwwzard scenes have been exercised; a second character's library has not.
 
 ## Evidence
 
 - `node --test test/scene-compose.test.js`: byte-identical round trips for all four scenes, including the portfolio repository's copies when present; one library edit reaches every scene; hash mismatches and malformed overlays; independence from inputs; identical posters; `options.controller` frames, reduced motion (including input set before mount), ownership, disposal, live-controller remount, effective step rate, two-way provider match, stepped and paused controllers, failed mounts and scroll bindings against `controller.document`; prototype keys, inherited members, reserved keys in arrays, malformed library items and depth limits with path-named errors, plus a seeded fuzz of hostile keys; and the exporter's resolved and overlay forms.
 - `npm run test:scene-compose` (Edge, built package): for all four scenes, the full scene and the resolved scene mounted with a prebuilt controller must have identical DOM and PNG bytes in light and dark. This holds at t = 0 and after 0.5 s and 3 s of 240 Hz steps. It also holds for every Wwwzard clip at five times (occlusion), through behavior sequences (Home laptop and visitor; Contact compose, typing with keyboard variables, sending and sent; Stories visitor and page turn; Projects visitor and repeated `inspect-project`, the event the model click sends), and under reduced motion. The test also checks that the theme and each behavior sequence change the frame, so the comparisons are not vacuous. `PORTFOLIO_SCENES=<dir>` runs it on a website's files.
+- `node --test test/scene-overlay-authoring.test.js`: opening the Home and Contact overlays with both libraries; a shared hat-part edit committed to the library reaches both scenes, restamps the hash in the library and both overlays and leaves the desk library unchanged; a Contact-only edit is stored as `{$inherit:"hat-crown",fill}` and changes nothing else; save, reopen and export round trips; scene-only values staying in the overlay; refused edits that would break another scene; stale hashes, missing libraries and duplicate scenes.
+- `npm run test:shared-scenes` (Edge, Studio on `POSECRAFT_URL`, default port 5322): the same flow through the Studio UI with real pivot edits on the head joint (library commit from Home, overlay commit from Contact), reload recovery, **Save set**, **Export files** (verified in Node: hashes, resolved files equal their overlays resolved, Home unaffected by the Contact patch) and reopening the saved set in a fresh profile.
 - `npm run test:runtime-consumer`: the installed package resolves the four overlays, keeps `compose.js` out of `index.js`, and mounts with a prebuilt controller (first frame, playback, reduced motion, remount rejection and disposal).

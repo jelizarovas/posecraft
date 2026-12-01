@@ -2,7 +2,7 @@ const types=[{description:'Posecraft project',accept:{'application/json':['.json
 const serialize=doc=>JSON.stringify(doc,null,2);
 const canceled=error=>error?.name==='AbortError';
 // Studio opens and saves complete scenes. A scene overlay needs its shared libraries resolved first.
-const sceneOnly=doc=>{if(doc?.format==='posecraft-scene-overlay')throw new Error(`This is a scene overlay that uses shared libraries (${Object.keys(doc.libraries||{}).join(', ')}). Resolve it first: node tools/resolve-scene.mjs <overlay> <libraries...> --out <scene.json>.`);if(doc?.format==='posecraft-library')throw new Error('This is a shared scene library, not a scene. Studio cannot edit libraries yet.');return doc;};
+const sceneOnly=doc=>{if(doc?.format==='posecraft-scene-overlay')throw new Error(`This is a scene overlay that uses shared libraries (${Object.keys(doc.libraries||{}).join(', ')}). Open it with More › Open shared scenes… together with its libraries, or resolve it first: node tools/resolve-scene.mjs <overlay> <libraries...> --out <scene.json>.`);if(doc?.format==='posecraft-library'||doc?.format==='posecraft-shared-scenes')throw new Error('This is a shared scene library or set, not a scene. Open it with More › Open shared scenes… together with its overlays.');return doc;};
 
 export function recentProjectStore(indexedDB=globalThis.indexedDB){
  async function access(mode,value){
