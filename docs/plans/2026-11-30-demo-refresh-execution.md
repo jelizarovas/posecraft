@@ -84,3 +84,14 @@ Follow-ups for the final wave:
 4. Pack a new runtime alpha. The portfolio thread adopts it.
 
 Done when: all four scenes round-trip deep-equal; browser checks pass for hand occlusion, Contact keyboard/input, theme, page-travel inertia and reduced motion; a runtime tgz is ready. Studio keeps saving expanded scenes at first.
+
+## Status at alpha.8 (2026-11-30)
+
+Merged on `refresh/demo-pages` after independent reviews: lazy demo loading (d42168b), first-frame posters (3b3d1e6), shared Wwwzard library and overlays plus the prebuilt `controller` option (467db0d), final-verification fixes with authored `actor.role`, campfire fire recovery and reduced-motion click replay (1771f07), `main`'s alpha.7 and the bump to `@posecraft/runtime@0.1.0-alpha.8` (a9b7a90), packed to `releases/`. The runtime consumer check now packs into `test-results/` (fe2943e). `main` is still at alpha.7 (b048a45); merging this branch to `main` is a fast-forward.
+
+Open after alpha.8:
+- Website budget: 102,363 / 102,400 B gzip (37 B left). Any further root-path code needs a trim first.
+- The campfire scene graph uses 31 of 32 handlers; the per-giver share handler triples are the place to recover slots.
+- Physics-scene live gaze/walk previews and Canvas kernel guides; Studio still loads ensemble and fluid eagerly through the synchronous `SceneController` (~25 KiB gz); Planck on Studio's main thread; Studio cannot edit shared overlay libraries.
+- Art notes for the user: campfire toss readability, walker scale, the reload gesture, abort vanish, the receiver's own marshmallow, back-row dark faces, Wwwzard still look-alikes (neutral/happy/focused, sad/angry).
+- Browser suites that hardcode ports or need the portfolio server could not run here; physical-phone evidence is pending.
