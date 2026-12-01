@@ -4,6 +4,7 @@ import {SceneObjects} from '../src/scene-objects.js';
 import {PropGameRuntime} from '../src/prop-games.js';
 import {applyContacts} from '../src/contacts.js';
 import {kernelNeeded} from '../src/kernel-refs.js';
+import {currentSceneProviders,loadSceneProviders} from '../src/scene-providers.js';
 
 /**
  * Base optional providers for Studio and the showcase gallery. Heavy opt-in
@@ -32,12 +33,11 @@ export const needsLocomotionPreview=scene=>!!scene&&(!!scene.locomotion?.length|
 let cachedKernel=null,kernelPromise=null;
 let cachedLocomotion=null,locomotionPromise=null;
 let cachedState=null,statePromise=null;
-let cachedEnsemble=null,ensemblePromise=null;
-let cachedFluid=null,fluidPromise=null;
 
 export function currentPreviewFeatures(scene){
- if(scene?.ensemble&&!cachedEnsemble||scene?.fluid&&!cachedFluid)return null;
- const scoped=scene?.ensemble||scene?.fluid?Object.freeze({...basePreviewFeatures,...(scene.ensemble?cachedEnsemble:{}),...(scene.fluid?cachedFluid:{})}):basePreviewFeatures;
+ const providers=currentSceneProviders(scene);
+ if(!providers)return null;
+ const scoped=scene?.ensemble||scene?.fluid?Object.freeze({...basePreviewFeatures,...providers}):basePreviewFeatures;
  if(!needsKernelPreview(scene))return scoped;
  if(!cachedKernel||!cachedState)return null;
  if(needsLocomotionPreview(scene)&&!cachedLocomotion)return null;
@@ -46,14 +46,7 @@ export function currentPreviewFeatures(scene){
 
 export async function loadPreviewFeatures(scene){
  const tasks=[];
- if(scene?.ensemble&&!cachedEnsemble){
-  ensemblePromise??=import('../src/ensemble-legacy.js').then(m=>(cachedEnsemble={ensembleFactory:m.AnyCampfireEnsemble}),error=>{ensemblePromise=null;throw error;});
-  tasks.push(ensemblePromise);
- }
- if(scene?.fluid&&!cachedFluid){
-  fluidPromise??=import('../src/bottle-fluid.js').then(m=>(cachedFluid={fluidFactory:m.BottleFluid}),error=>{fluidPromise=null;throw error;});
-  tasks.push(fluidPromise);
- }
+ if(!currentSceneProviders(scene))tasks.push(loadSceneProviders(scene));
  if(!needsKernelPreview(scene)){if(tasks.length)await Promise.all(tasks);return currentPreviewFeatures(scene);}
  if(!cachedKernel){
   kernelPromise??=import('@posecraft/runtime/kernel').then(m=>(cachedKernel=m.kernelFeatures),error=>{kernelPromise=null;throw error;});
