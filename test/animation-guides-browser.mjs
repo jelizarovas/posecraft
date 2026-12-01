@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import {suiteServer} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 const server=await suiteServer('animation-guides'),base=server.base;
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const d=JSON.parse(await fs.readFile('examples/characters/ona.json','utf8'));d.packs.ona.clips.wave={duration:2,loop:false,tracks:{'head.rotation':[[0,-15],[1,15],[2,-15]],'rightArm.rotation':[[0,-25],[1,-75],[2,-25]]}};d.actors[0].inputs.action='wave';

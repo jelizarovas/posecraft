@@ -1,4 +1,5 @@
 import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});

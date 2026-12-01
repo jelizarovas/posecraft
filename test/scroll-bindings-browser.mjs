@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';import assert from 'node:assert/strict';
 const base=posecraftURL(),browser=await chromium.launch({headless:true,channel:'msedge'});
 try{

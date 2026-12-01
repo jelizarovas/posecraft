@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 // Prop and object click bindings pick the frontmost visible entity identically in SVG and Canvas.

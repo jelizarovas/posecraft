@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Run against either checkout's dev server with POSECRAFT_URL. The timings
 // cover Canvas2D submission and displayed frame intervals separately.
 import assert from 'node:assert/strict';

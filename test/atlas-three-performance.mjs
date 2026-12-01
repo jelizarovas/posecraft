@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 

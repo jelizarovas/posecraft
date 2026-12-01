@@ -181,9 +181,12 @@ function shareGiverHandlers(campers,members,pairs=true){
  return pairs?[...groups.flatMap(receive),...sharing.flatMap(retry)]:sharing.flatMap(c=>[...receive([c]),...retry(c)]);
 }
 const giverEvents=['share-giver','share-other','share-retry'];
-/** Scenes saved with one handler triple per giver get the per-pair receiver handlers; edited handlers are kept. */
+/** Scenes saved with one handler triple per giver get the per-pair receiver handlers. Only an unedited share
+ * upgrades: the givers are exactly the ensemble members, `share-pick` still reserves one under `share` (the
+ * pair handlers rule givers in by ruling the other members out) and the per-giver handlers are as generated. */
 function upgradeShareHandlers(scene){const g=scene.behaviorGraph,{campers}=shareStaging(scene),members=scene.ensemble.members,at=g.handlers.findIndex(h=>giverEvents.includes(h.event));
- if(at<0||JSON.stringify(g.handlers.filter(h=>giverEvents.includes(h.event)))!==JSON.stringify(shareGiverHandlers(campers,members,false)))return scene;
+ const givers=g.roles.giver?.candidates,pick=g.states['share-pick']?.actions.some(a=>a.type==='reserve'&&a.id==='share'&&JSON.stringify(a.roles)==='["giver"]');
+ if(at<0||!pick||JSON.stringify(givers)!==JSON.stringify(members)||JSON.stringify(g.handlers.filter(h=>giverEvents.includes(h.event)))!==JSON.stringify(shareGiverHandlers(campers,members,false)))return scene;
  const rest=g.handlers.filter(h=>!giverEvents.includes(h.event));rest.splice(at,0,...shareGiverHandlers(campers,members));g.handlers=rest;return scene;}
 /** Adds sharing to a campfire whose fire, cooking and social life already run on graphs. Clips, recipes,
  * contacts, the snack object and graph states are authored data; artwork is untouched. */
@@ -261,7 +264,7 @@ export function shareView(frame){const legacy=frame.ensemble?.share;if(legacy?.p
  * moves from the ensemble into clips, recipes, contacts, a snack object and graph states. */
 export function convertCampfireSharing(document){
  if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.chatA||document.ensemble.members.some(id=>document.actorBehaviors?.find(s=>s.actor===id)?.graph.variables?.focus===undefined))throw Error('Convert the campfire conversations, dozing and meteors first.');
- // Already converted: only the fire-recovery upgrade can apply. An unchanged file keeps its revision.
+ // Already converted: only the fire-recovery and per-pair share-handler upgrades can apply. An unchanged file keeps its revision.
  if(document.behaviorGraph.roles.giver){const scene=checkCampfireGraphLimits(upgradeShareHandlers(upgradeCampfireFire(structuredClone(document))));if(JSON.stringify(scene)===JSON.stringify(document))return document;scene.revision++;return scene;}
  const scene=checkCampfireGraphLimits(withCampfireSharing(upgradeCampfireFire(structuredClone(document))));scene.revision++;return scene;
 }

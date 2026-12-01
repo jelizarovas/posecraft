@@ -27,7 +27,7 @@ After adding sleeve retraction layers, SVG and Canvas pixel checks cover 132 pos
 
 Cold network startup, long tasks, GPU memory, physical-phone playback and sustained battery/thermal cost remain unmeasured. A visible settled scene still uses the shared frame scheduler. The final consumer pages need their own integration checks.
 
-Run the Wwzard unit tests, `node test/wwzard-occlusion-browser.mjs`, `node test/wwzard-illustration-browser.mjs`, and `node test/wwzard-studio-browser.mjs`. The Studio test defaults to port 5178; set `POSECRAFT_URL` for another local Vite server. Detailed measurements are written to `test-results/wwzard-export-budget.json` and `test-results/wwzard-browser-performance.json`.
+Run the Wwzard unit tests, `node test/wwzard-occlusion-browser.mjs`, `node test/wwzard-illustration-browser.mjs`, and `node test/wwzard-studio-browser.mjs`. The Studio test needs `POSECRAFT_URL` set to a running dev server; the occlusion and illustration tests use it when set and otherwise start their own Vite on `POSECRAFT_PORT` or a free port. Detailed measurements are written to `test-results/wwzard-export-budget.json` and `test-results/wwzard-browser-performance.json`.
 
 
 ## Immediate interruption checkpoint

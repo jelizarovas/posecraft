@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Director capture -> take review -> apply, with no camera and no model
 // fixture: getUserMedia returns a synthetic canvas stream and the vision
 // worker is replaced by one that answers with scripted blendshapes.

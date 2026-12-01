@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 const openLightPanel=async page=>{const panel=page.locator('[data-panel="light"]');if(!await panel.isVisible())await page.locator('#character-workspace').click();await panel.click();};
 import assert from 'node:assert/strict';

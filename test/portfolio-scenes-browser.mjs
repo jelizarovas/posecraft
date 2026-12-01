@@ -1,4 +1,5 @@
 import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -74,7 +75,7 @@ try{
     const svg=reduced.locator('.portfolio-character-runtime svg'),time=await svg.getAttribute('data-scene-time');
     await reduced.waitForTimeout(300);assert.equal(await svg.getAttribute('data-scene-time'),time,'reduced motion has no continuous playback');
   }
-  assert(!requests.some(url=>/\/src\/|\/examples\//.test(url)||!!process.env.POSECRAFT_URL&&url.startsWith(new URL(process.env.POSECRAFT_URL).origin)));
+  assert(!requests.some(url=>/\/src\/|\/examples\//.test(url)||!!process.env.POSECRAFT_URL&&new URL(url).origin===new URL(process.env.POSECRAFT_URL).origin));
   assert.deepEqual(errors,[]);
   const report={routes:['stories','projects','contact'],widths:[1280,390],physicalPhone:false,reducedMotion:true,contactResults:'mocked success and failure',sourceCheckoutRequests:false,errors};
   await fs.writeFile(`${dir}/report.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report));

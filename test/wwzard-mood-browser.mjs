@@ -3,7 +3,7 @@ import {chromium} from '@playwright/test';
 import {suiteServer} from './helpers/server-url.mjs';
 
 const server=await suiteServer('wwzard-mood'),base=server.base;
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
 const errors=[];page.on('pageerror',error=>errors.push(error.message));
 try{

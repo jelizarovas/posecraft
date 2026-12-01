@@ -8,7 +8,7 @@ import {createWwzardIllustration} from '../examples/wwzard-illustration.js';
 import {compileScene} from '../tools/compile-scene.mjs';
 
 const server=await suiteServer('wwzard-illustration'),base=server.base;
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 const errors=[];
 await fs.mkdir('test-results',{recursive:true});
 const compiledRoot=await fs.mkdtemp(path.resolve('test-results/wwzard-browser-compiled-'));

@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Switching demos while the next one is still loading: the previous demo's controls, caption and
 // test hook must disappear at once (its controller is already disposed), a slow load must not let
 // a later choice be overwritten, and a failed load must show an error with a working retry.

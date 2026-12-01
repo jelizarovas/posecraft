@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {suiteServer} from './helpers/server-url.mjs';
-await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/actor-depth.html','<!doctype html><body></body>');const server=await suiteServer('canvas-actor-depth');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/actor-depth.html','<!doctype html><body></body>');const server=await suiteServer('canvas-actor-depth');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{const page=await browser.newPage({viewport:{width:1440,height:1000}});await page.goto(server.base+'/test-results/actor-depth.html');const report=await page.evaluate(async()=>{
  const [{crossingMeshFixture,rendererFrame},{evaluateDrawing},{renderCanvas,pickDrawing,mountCanvas},{createGym},{SceneController},{pathBounds,transformPoint}]=await Promise.all([import('/test/fixtures/renderer-scenes.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/examples/gym.js'),import('/src/scene.js'),import('/src/render-geometry.js')]);
  document.body.innerHTML='<style>body{margin:16px;background:#edf0f1;font:14px system-ui;color:#253442}main{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card{background:white;padding:10px;border-radius:12px}.pair{display:flex;gap:6px}.pair canvas{width:50%;height:300px;object-fit:contain}h3{margin:4px 0 8px}</style><h2>Painter order / actor depth</h2><main></main>';const checks={};

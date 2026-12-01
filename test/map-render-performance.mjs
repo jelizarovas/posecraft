@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Diagnostic only: hardware timings are recorded, never pass/fail thresholds.
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';

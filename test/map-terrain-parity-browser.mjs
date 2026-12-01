@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // The batched chunk painter (`drawChunks`) reimplements material blending in
 // software for speed. This keeps it in agreement with the canonical per-tile
 // material path (`drawReady`) on real woodland art, transitions and slopes.

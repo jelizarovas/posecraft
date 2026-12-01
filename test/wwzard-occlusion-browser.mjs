@@ -3,7 +3,7 @@ import {chromium} from '@playwright/test';
 import {suiteServer} from './helpers/server-url.mjs';
 
 const server=await suiteServer('wwzard-occlusion');
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{
  const page=await browser.newPage();await page.goto(server.base+'/wwwzard.html',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.posecraft);
  const result=await page.evaluate(async()=>{

@@ -1,4 +1,5 @@
 import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
 const base=portfolioURL(),throttle=Number(process.env.CPU_THROTTLE||1),name=process.env.PERF_REPORT||'current';

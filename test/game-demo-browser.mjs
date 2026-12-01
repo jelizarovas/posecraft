@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Corner shop: behavioural checks of the repair quest and host controls.
 // Asserts order and visible outcomes (arrive → inspect → react → dialogue → ack → light → friend → open),
 // not exact timings. Events and state are read through test/helpers/shop-page.mjs. Reference trace: test/fixtures/choreography/corner-shop-quest.json.

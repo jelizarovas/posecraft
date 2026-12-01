@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Campfire story beats in the gallery, found by behaviour (phase, owner, events)
 // rather than at fixed scene times.
 import {chromium} from '@playwright/test';

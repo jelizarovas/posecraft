@@ -6,7 +6,7 @@ import {suiteServer} from './helpers/server-url.mjs';
 await fs.mkdir('test-results',{recursive:true});
 await fs.writeFile('test-results/part-gradient-fixture.html','<!doctype html><html><body></body></html>');
 const server=await suiteServer('part-gradient');
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{
  const page=await browser.newPage();
  await page.goto(server.base+'/test-results/part-gradient-fixture.html');

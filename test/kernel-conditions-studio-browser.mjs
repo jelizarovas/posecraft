@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Studio handler conditions on a scene graph that holds roles but no variables (Fire-2 review):
 // "Add condition" starts a role condition, a second handler for the same event starts conditioned,
 // and removing a role that a handler condition names is refused with that handler listed.

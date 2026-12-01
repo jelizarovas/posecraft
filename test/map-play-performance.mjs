@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Diagnostic: actual standalone game, including follow camera and slow-CPU emulation.
 // CPU submission time excludes GPU completion. Emulation is not a phone benchmark.
 import fs from 'node:fs/promises';

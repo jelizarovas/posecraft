@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 await mkdir('test-results',{recursive:true});
 await writeFile('test-results/roadmap-fixture.html','<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
 const server=await suiteServer('roadmap');
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{
 const page=await browser.newPage({viewport:{width:1280,height:950}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(server.base+'/test-results/roadmap-fixture.html');

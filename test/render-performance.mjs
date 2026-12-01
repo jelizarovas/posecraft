@@ -3,7 +3,7 @@ import os from 'node:os';
 import {chromium} from '@playwright/test';
 import {suiteServer} from './helpers/server-url.mjs';
 await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/render-performance.html','<!doctype html><body></body>');
-const server=await suiteServer('render-performance');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const server=await suiteServer('render-performance');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{const page=await browser.newPage({viewport:{width:1000,height:800}});await page.goto(server.base+'/test-results/render-performance.html');const results=await page.evaluate(async()=>{
  const [{createGym},{sampleClip,forwardKinematics},{evaluateDrawing},{renderCanvas},{mountSVG}]=await Promise.all([import('/examples/gym.js'),import('/src/index.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/src/svg.js')]);
  const source=createGym(),pack=source.packs[source.actors.find(a=>a.id==='atlas').pack],template=source.actors.find(a=>a.id==='atlas'),cases=[];

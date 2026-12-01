@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +19,10 @@ try{
  await page.locator('[data-shot="inside"]').click();await page.waitForFunction(()=>document.querySelector('#film-caption').textContent.includes('workshop'));
  await page.locator('[data-panel="reference"]').click();
  // Generate an original two-color video in the browser to verify local decoding.
- const media=await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=320;c.height=180;const ctx=c.getContext('2d'),stream=c.captureStream(12),recorder=new MediaRecorder(stream,{mimeType:'video/webm'}),chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);const result=new Promise(resolve=>recorder.onstop=async()=>resolve([...new Uint8Array(await new Blob(chunks).arrayBuffer())]));recorder.start();for(let i=0;i<18;i++){ctx.fillStyle=i<9?'#ea5555':'#3377cc';ctx.fillRect(0,0,320,180);await new Promise(r=>setTimeout(r,85));}recorder.stop();stream.getTracks().forEach(t=>t.stop());return result;});
+ // Headless Edge's MediaRecorder occasionally emits a WebM it cannot decode (MEDIA_ERR_SRC_NOT_SUPPORTED); record again until a scratch video decodes it.
+ const media=await page.evaluate(async()=>{const record=async()=>{const c=document.createElement('canvas');c.width=320;c.height=180;const ctx=c.getContext('2d'),stream=c.captureStream(12),recorder=new MediaRecorder(stream,{mimeType:'video/webm'}),chunks=[];recorder.ondataavailable=e=>chunks.push(e.data);const result=new Promise(resolve=>recorder.onstop=async()=>resolve([...new Uint8Array(await new Blob(chunks).arrayBuffer())]));recorder.start();for(let i=0;i<18;i++){ctx.fillStyle=i<9?'#ea5555':'#3377cc';ctx.fillRect(0,0,320,180);await new Promise(r=>setTimeout(r,85));}recorder.stop();stream.getTracks().forEach(t=>t.stop());return result;};
+  const decodes=bytes=>new Promise(resolve=>{const v=document.createElement('video'),url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'video/webm'})),done=ok=>{clearTimeout(timer);URL.revokeObjectURL(url);v.removeAttribute('src');resolve(ok);},timer=setTimeout(()=>done(false),10000);v.muted=true;v.preload='auto';v.onloadeddata=()=>done(true);v.onerror=()=>done(false);v.src=url;});
+  for(let attempt=0;attempt<4;attempt++){const bytes=await record();if(await decodes(bytes))return bytes;}throw new Error('MediaRecorder produced no decodable WebM in four attempts');});
  await page.locator('#media-file').setInputFiles({name:'original-test.webm',mimeType:'video/webm',buffer:Buffer.from(media)});await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
  await page.locator('#source-time').fill('1.1');await page.locator('#capture').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('posecraft.director.v1')).shots.find(s=>s.id==='inside').reference);
  await page.locator('#reference-overlay:not(.hidden)').waitFor();await page.locator('#reference-difference').check();assert.equal(await page.locator('#reference-overlay').evaluate(e=>getComputedStyle(e).mixBlendMode),'difference');

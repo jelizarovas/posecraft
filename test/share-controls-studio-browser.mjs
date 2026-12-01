@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Studio controls added for authored campfire sharing (Fire-3 review): a recipe's "When it finishes" hold, a
 // moveTo's Facing, and a shared object's artwork path and outline. Each edit saves, survives a reload and undoes.
 //   POSECRAFT_URL=http://127.0.0.1:<port> node test/share-controls-studio-browser.mjs

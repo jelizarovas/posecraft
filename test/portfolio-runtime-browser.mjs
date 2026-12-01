@@ -1,4 +1,5 @@
 import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -34,7 +35,7 @@ try{
  const start=await time();await reduced.waitForTimeout(250);assert.equal(await time(),start);
  await reduced.locator('.wwwzard-runtime[tabindex="0"]:visible').click();assert.equal(await time(),start);
  const checkout=process.env.POSECRAFT_URL&&new URL(process.env.POSECRAFT_URL).origin;
- assert(!requests.some(url=>checkout&&url.startsWith(checkout)||/\/src\/|\/examples\//.test(url)),'production portfolio uses built installed-package assets');
+ assert(!requests.some(url=>!!checkout&&new URL(url).origin===checkout||/\/src\/|\/examples\//.test(url)),'production portfolio uses built installed-package assets');
  assert.deepEqual(errors,[]);
  const report={passed:true,productionURL:base,desktopAndMobile:true,physicalPhone:false,reducedMotion:true,navigationCycles:3,sourceCheckoutRequests:false};
  await fs.writeFile('test-results/portfolio-runtime/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

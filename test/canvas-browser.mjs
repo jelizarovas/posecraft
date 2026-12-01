@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {suiteServer} from './helpers/server-url.mjs';
 await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/renderer-fixture.html','<!doctype html><html><head><meta charset="utf-8"><title>Renderer parity</title></head><body></body></html>');
-const server=await suiteServer('canvas');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const server=await suiteServer('canvas');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 try{const page=await browser.newPage({viewport:{width:1320,height:1050}});await page.goto(server.base+'/test-results/renderer-fixture.html');const report=await page.evaluate(async()=>{
  const [{rendererFixture,rendererFrame,crossingMeshFixture},{evaluateDrawing},{renderCanvas,pickDrawing,mountCanvas},{renderDepthCanvas},{renderSVG,mountSVG},{SceneController},{createDemo},{createGym}]=await Promise.all([import('/test/fixtures/renderer-scenes.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/src/canvas-depth.js'),import('/src/svg.js'),import('/src/scene.js'),import('/examples/showcase.js'),import('/examples/gym.js')]);
  document.body.innerHTML='<style>body{margin:16px;background:#eef1f3;color:#263243;font:14px system-ui}main{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}.card{background:white;padding:12px;border-radius:12px}.pair{display:flex;gap:8px}.pair>*{width:50%;height:240px;object-fit:contain}h3{margin:0 0 8px;font-size:15px}</style><h2>Shared evaluated drawing · SVG / Canvas</h2><main></main>';const results=[];

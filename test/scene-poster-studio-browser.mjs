@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Studio's "Export poster" downloads the shared scene-poster contract for the open scene:
 // the same bytes as exportScenePoster on the saved document, static and theme-merged.
 import {chromium} from '@playwright/test';

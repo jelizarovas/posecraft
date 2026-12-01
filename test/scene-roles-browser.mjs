@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Character roles in the browser: a one-joint Draw & Rig character opens in Studio as a character, the bottle's
 // articulated ship is a prop (in Studio and the gallery) whose role is editable and saved, and Studio selects
 // Wwwzard rather than the first actor on the characters layer (the projects scene's shadow).

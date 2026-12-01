@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // End-to-end Edge checks for the re-authored Corner Shop:
 // 1. Direct prop/object/actor clicks on sign, lamp, lit bulb and Rusty in BOTH SVG and Canvas.
 // 2. Self-contained website export (compileScene) loads and plays the repair quest via direct SVG click.

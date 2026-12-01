@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Visual review for the lineup Wwwzard's quiet emotions. Renders the real
 // expression-ensemble document with the runtime SVG renderer, cropped to the
 // seated unit at embed size (340 px wide), and captures the live lineup page.

@@ -1,4 +1,5 @@
 import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Studio joint-driver editor: shows the Wwwzard wrist drivers, edits a stop
 // with undo/redo, then authors a new driver on a second rig (Ona's head) and
 // proves it survives project save/reopen and changes the rendered pose.
