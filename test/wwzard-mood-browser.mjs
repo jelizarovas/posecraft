@@ -4,9 +4,9 @@ import {suiteServer} from './helpers/server-url.mjs';
 
 const server=await suiteServer('wwzard-mood'),base=server.base;
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
-const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const errors=[];let page;
 try{
+  page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base+'/wwwzard.html');
   await page.waitForFunction(()=>window.posecraft?.controller);
   await page.evaluate(()=>{const dispatch=posecraft.dispatch;window.sentEvents=[];posecraft.dispatch=(...args)=>{sentEvents.push(args[0]);return dispatch(...args);};});

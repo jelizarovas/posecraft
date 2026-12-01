@@ -1,5 +1,6 @@
 import './scene-tools.css';
 import {createEmitter,removeGroup as removeSceneGroup,removeSceneEntity} from '../src/scene-graph.js';
+import {documentChanges} from './document-changes.js';
 import {createAttachmentTools} from './attachment-tools.js';
 import {isCharacterActor} from '../src/scene-cast.js';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7,7 +8,7 @@ const icon=name=>`<span class="material-symbols-outlined" aria-hidden="true">${n
 const set=(path,value)=>({op:'set',path,value});
 const lists={group:'groups',actor:'actors',prop:'props',emitter:'emitters'};
 const layers=['background','characters','foreground'];
-export function createSceneTools({getDocument,getFrame,getSelection,select,commit,editEntity,play,pause,isPlaying,getTime,setTime,getSceneTime=()=>0,setSceneTime=()=>{},contacts,behaviors,objects,flows,actorBehaviors,game}){
+export function createSceneTools({getDocument,getFrame,getSelection,select,commit,editEntity,play,pause,isPlaying,getTime,setTime,getSceneTime=()=>0,setSceneTime=()=>{},notify=()=>{},contacts,behaviors,objects,flows,actorBehaviors,game}){
  const attachments=createAttachmentTools({getDocument,getFrame,commit});
  let contactActor=null;let effectPage='settings';const collapsed=new Set();
  const doc=()=>getDocument(),sel=()=>getSelection();
@@ -16,8 +17,9 @@ export function createSceneTools({getDocument,getFrame,getSelection,select,commi
  const groupOptions=(current,exclude=[])=>'<option value="">Scene root</option>'+(doc().groups||[]).filter(g=>!exclude.includes(g.id)).map(g=>`<option value="${esc(g.id)}" ${current===g.id?'selected':''}>${esc(g.name)}</option>`).join('');
  const field=(name,label,value,type='number',attrs='')=>`<label class="field">${label}<input id="scene-${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
  function patch(values){if(Object.entries(values).every(([key,value])=>(Object.is(entity()?.[key],value)||key==='depth'&&JSON.stringify(entity()?.[key])===JSON.stringify(value))))return;const s=sel(),collection=lists[s.kind],items=structuredClone(doc()[collection]),index=items.findIndex(e=>e.id===s.id);Object.assign(items[index],values);for(const key of Object.keys(items[index]))if(items[index][key]===undefined)delete items[index][key];const commands=[set([collection],items)];if(values.depth)commands.push(set(['requiredFeatures'],[...new Set([...(doc().requiredFeatures||[]),'scene-depth'])]));commit(commands);}
- function applyDocument(next){const commands=['groups','actors','props','emitters','lighting','ensemble','contacts','behaviorGraph','interactions','presentation','fluid','objects','objectGames','motionLayers','actorBehaviors','scroll','poseBindings','game','requiredFeatures'].filter(key=>next[key]!==undefined||doc()[key]!==undefined).map(key=>next[key]===undefined?{op:'delete',path:[key]}:set([key],next[key]));commit(commands);}
- function removeEmitter(id){applyDocument(removeSceneEntity(doc(),'emitter',id));}
+ // Commit every top-level key the edit changed, so undo restores the exact document.
+ function applyDocument(next){commit(documentChanges(doc(),next));}
+ function removeEmitter(id){let next;try{next=removeSceneEntity(doc(),'emitter',id);}catch(e){notify(e.message);return;}applyDocument(next);}
  function removeGroup(id){applyDocument(removeSceneGroup(doc(),id));}
  function descendantIds(id){const result=[id];for(let i=0;i<result.length;i++)for(const g of doc().groups||[])if(g.parent===result[i]&&!result.includes(g.id))result.push(g.id);return result;}
  function choose(kind,id){if(kind!=='actor'||id!==contactActor)contactActor=null;select({kind,id});}

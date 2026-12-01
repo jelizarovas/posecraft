@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
- const page=await browser.newPage(),external=[];page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:')&&!r.url().startsWith('blob:'))external.push(r.url());});await page.goto(base+'/director.html');
+ const page=await browser.newPage(),external=[];page.on('request',r=>{const url=new URL(r.url());if(url.origin!==new URL(base).origin&&!['data:','blob:'].includes(url.protocol))external.push(r.url());});await page.goto(base+'/director.html');
  const path=process.env.POSECRAFT_PREVIEW==='1'?'/assets/'+fs.readdirSync('dist/assets').find(n=>n.startsWith('vision-worker-')):'/studio/vision-worker.js';
  const results=await page.evaluate(async({images,url,base})=>{
   // Accelerate the SDK telemetry timer to verify it cannot send requests.

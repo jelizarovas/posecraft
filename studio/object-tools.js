@@ -1,4 +1,5 @@
 import {removeSceneEntity} from '../src/scene-graph.js';
+import {documentChanges} from './document-changes.js';
 import {evaluatedProps} from '../src/scene-attachments.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const set=(path,value)=>({op:'set',path,value});
@@ -53,9 +54,9 @@ export function createObjectTools({getDocument,commit,getController,notify=()=>{
   $('object-drop').onclick=()=>command({type:'release',object:object.id,...(live()?.owner?{actor:live().owner.actor}:{}),vx:0,vy:0});
   $('object-transfer').onclick=()=>{const from=$('object-transfer-from').value;if(!from||live()?.owner?.actor!==from)return notify('Transfer refused: the selected actor is not the live owner.');if(!owner.value||!joint.value)return notify('Select the receiving actor and joint.');command({type:'transfer',object:object.id,from,actor:owner.value,joint:joint.value});};
   $('object-remove').onclick=()=>{
-   const next=removeSceneEntity(doc,'object',object.id),frame=getController()?.frame(),placed=frame?evaluatedProps(doc,frame):[];
+   let next;try{next=removeSceneEntity(doc,'object',object.id);}catch(e){return notify(e.message);}const frame=getController()?.frame(),placed=frame?evaluatedProps(doc,frame):[];
    for(const prop of next.props||[])if(doc.props.find(p=>p.id===prop.id)?.attachment?.object===object.id){const live=placed.find(p=>p.id===prop.id);if(live&&!live.hidden)Object.assign(prop,{x:live.x,y:live.y,rotation:((live.rotation+180)%360+360)%360-180});}
-   save(['objects','objectGames','props','contacts','behaviorGraph','actorBehaviors','game'].filter(key=>next[key]!==undefined).map(key=>set([key],next[key])));
+   save(documentChanges(doc,next));
   };
   const panel=$('object-game'),used=new Set((doc.objectGames||[]).filter(g=>g!==game).flatMap(g=>g.participants.map(p=>p.actor))),available=doc.actors.filter(a=>!used.has(a.id)&&defaultCatchParticipant(doc,a.id));
   if(!dynamic){panel.innerHTML='<p class="note">Catch needs a ball with mass greater than zero.</p>';return;}
