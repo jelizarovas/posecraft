@@ -12,7 +12,6 @@ import {createActorBehaviorTools} from './actor-behavior-tools.js';
 import {createFlowTools} from './flow-tools.js';
 import {createObjectTools} from './object-tools.js';
 import {createMeshTools} from './mesh-tools.js';
-import {mountBottleControls} from '../src/bottle-browser.js';
 import {createBehaviorTools} from './behavior-tools.js';
 import {mountScenePointers} from '../src/pointer-browser.js';
 import {createContactTools} from './contact-tools.js';
@@ -25,9 +24,11 @@ import {createTimelineTools} from './timeline-tools.js';
 import {findDemo,loadDemo} from '../examples/demo-catalog.js';
 import { library, starter, upgradeLibraryDocument } from '../examples/library.js';
 import { DocumentStore } from '../src/commands.js';
-import { SceneController } from '../src/scene.js';
+// The core controller; ensemble and fluid providers load only for scenes that use them.
+import { SceneController } from '../src/scene-controller.js';
+import {currentSceneProviders,loadSceneProviders} from '../src/scene-providers.js';
 import {createIllustrationController, supportsIllustration} from '@posecraft/runtime';
-import { WorkerSceneController } from '../src/worker.js';
+import { WorkerSceneController } from '../src/worker-controller.js';
 import {canUseIllustrationPreview,currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
 import { mountSVG, renderSVG } from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
@@ -60,7 +61,8 @@ const media = matchMedia('(prefers-reduced-motion: reduce)');
 let store;
 try {const raw=localStorage.getItem(key),old=JSON.parse(raw)||await openInitialScene(),upgrade=upgradeLibraryDocument(old);store=new DocumentStore(upgrade.document);if(upgrade.changed){localStorage.setItem(key+'.before-responses',raw);localStorage.setItem(key,JSON.stringify(store.document));}}catch{store=new DocumentStore(await openInitialScene());}
 if(fromDraw){try{const raw=localStorage.getItem('posecraft.studio-transfer.v1');if(raw){const incoming=new DocumentStore(JSON.parse(raw));localStorage.setItem(key,JSON.stringify(incoming.document));store=incoming;localStorage.removeItem('posecraft.studio-transfer.v1');}}catch(error){console.warn('Draw transfer was not opened:',error.message);}}
-let pointers,bottleControls,projectFiles;
+let pointers,bottleControls,projectFiles,bottleBrowser=null;
+const loadBottleBrowser=async doc=>{if(doc.fluid&&!bottleBrowser)bottleBrowser=await import('../src/bottle-browser.js');};
 let selected=primaryActor(store.document)?.id, joint='head', clip='idle', controller, renderer, playing=!media.matches;
 let poseChannel='rotation',lightPanel='surface',morphPartId=null,morphLayerIndex=-1,depthPartId=null;
 let inspector='pose', tab='timeline', previewTime=0, overrides={}, bones=true, limits=true, dragMode=false, motionMode='system';
@@ -100,7 +102,7 @@ function mount(){
  if(!controller){$('art').innerHTML='';$('status').textContent=prepareError||'Preparing…';return;}
  renderer=(sceneSelection?mountRenderer:mountSVG)($('art'),store.document,frame(),{bones:!sceneSelection&&!selectedProp&&inspector!=='surface'&&bones,limits:!sceneSelection&&limits,selectedActor:selectedProp||sceneSelection?undefined:selected,selectedJoint:joint,physicsDebug:!sceneSelection&&inspector==='feel',colliders:!sceneSelection&&colliders,selectedProp});
  pointers=mountScenePointers($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection&&!behaviorTools.isCapturingPointer?.()&&!actorBehaviorTools.isCapturingPointer?.(),onInteract:()=>{playing=true;pendingPause=false;controller?.play();}});
- bottleControls=mountBottleControls($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection,onInteract:()=>{playing=true;pendingPause=false;controller?.play();},onStatus:toast});
+ bottleControls=store.document.fluid&&bottleBrowser?bottleBrowser.mountBottleControls($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection,onInteract:()=>{playing=true;pendingPause=false;controller?.play();},onStatus:toast}):null;
  behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');
 }
 function refresh(){if(!controller||!renderer)return;renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');updateTime();if($('rotation')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}}
@@ -118,18 +120,19 @@ function rebuild(){
   if(pendingSeek!==null){const t=pendingSeek;pendingSeek=null;effectsTime=t;controller.seek(t);}
   if(pendingPause){pendingPause=false;controller.pause();}
  };
+ // Both paths take providers loaded for this scene: a scene without an ensemble or fluid fetches neither.
  const runtimeCandidate=canUseIllustrationPreview(store.document);
- const features=runtimeCandidate?currentPreviewFeatures(store.document):null;
- if(!runtimeCandidate){
-  activate(new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{reducedMotion:reduced()}));
- }else if(features){
-  activate(createIllustrationController(store.document,{...features,reducedMotion:reduced()}));
+ const create=features=>runtimeCandidate?createIllustrationController(store.document,{...features,reducedMotion:reduced()}):new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{...features,reducedMotion:reduced()});
+ const features=(!store.document.fluid||bottleBrowser)&&(runtimeCandidate?currentPreviewFeatures:currentSceneProviders)(store.document);
+ if(features){
+  activate(create(features));
  }else{
   behaviorTools.attachController?.(null);
-  loadPreviewFeatures(store.document).then(loaded=>{
+  const doc=store.document;
+  Promise.all([(runtimeCandidate?loadPreviewFeatures:loadSceneProviders)(doc),loadBottleBrowser(doc)]).then(([loaded])=>{
    if(mine!==rebuildToken)return;
-   if(!loaded||!supportsIllustration(store.document,loaded))throw new Error('Scene runtime providers could not be loaded.');
-   activate(createIllustrationController(store.document,{...loaded,reducedMotion:reduced()}));
+   if(!loaded||runtimeCandidate&&!supportsIllustration(doc,loaded))throw new Error('Scene runtime providers could not be loaded.');
+   activate(create(loaded));
    mount();if(sceneSelection)drawInspector();refresh();last=null;
   }).catch(e=>{
    if(mine!==rebuildToken)return;

@@ -19,7 +19,10 @@ try{
  assert.ok(cache.some(url=>/\/assets\/campfire-[^/]+\.js$/.test(url)),'lazy campfire demo chunk precached');
  await page.goto(url+'?demo=campfire-night');await page.locator('#art svg').waitFor();await page.waitForFunction(()=>document.querySelectorAll('#actors option').length>=4);
  assert.ok((await page.locator('#actors option').allTextContents()).some(name=>/camper|Ona|Moss|Clover/i.test(name)),'campfire cast loaded offline');
+ // Ensemble and fluid providers are lazy chunks too; they must be precached for offline scenes.
+ for(const name of ['ensemble-legacy','bottle-fluid','bottle-browser'])assert.ok(cache.some(url=>new RegExp(`/assets/${name}-[^/]+\.js$`).test(url)),`lazy ${name} chunk precached`);
+ await page.goto(url+'?demo=ship-in-a-bottle');await page.locator('#art svg').waitFor();await page.waitForFunction(()=>!/Preparing|Could not load/.test(document.getElementById('status')?.textContent||''));
  await page.screenshot({path:'test-results/studio-offline.png'});assert.deepEqual(errors,[]);
  let bytes=0;for(const entry of cache)bytes+=(await fs.stat(path.join(root,new URL(entry).pathname.slice(prefix.length)))).size;
- console.log(JSON.stringify({offline:true,nestedPath:true,draftRecovered:true,offlineDemo:'campfire-night',cachedFiles:cache.length,cachedBytes:bytes}));
+ console.log(JSON.stringify({offline:true,nestedPath:true,draftRecovered:true,offlineDemos:['campfire-night','ship-in-a-bottle'],cachedFiles:cache.length,cachedBytes:bytes}));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

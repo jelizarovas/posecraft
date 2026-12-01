@@ -14,8 +14,11 @@ export interface Frame {speech?:Array<{actor:string;id:string;text:string}>;acto
 export interface SceneEvent {type:string;actor?:string;time:number;[key:string]:unknown}
 export const STEP:number;
 export function compilePack(pack:CharacterPack):unknown;
+/** Ensemble and fluid simulation constructors; `scene.js` supplies both, `scene-providers.js` loads them lazily. */
+export interface SceneProviders {ensembleFactory?:new (document:SceneDocument)=>unknown;fluidFactory?:new (document:SceneDocument)=>unknown}
+export const sceneProviders:Readonly<Required<SceneProviders>>;
 export class SceneController {
- constructor(document:SceneDocument, options?:{reducedMotion?:boolean;checkpoints?:CheckpointOptions|false});
+ constructor(document:SceneDocument, options?:{reducedMotion?:boolean;checkpoints?:CheckpointOptions|false}&SceneProviders);
  invalidateCheckpoints():void;checkpointStats():CheckpointStats;
  document:SceneDocument;time:number;playing:boolean;animationPlaying:boolean;reducedMotion:boolean;log:unknown[];size?:{width:number;height:number};
  setInput(actor:string,name:string,value:string|number|boolean):void;
