@@ -1,10 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:950}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:5247/wwwzard.html');await page.waitForFunction(()=>!!window.posecraft);
+ await page.goto(posecraftURL()+'/wwwzard.html');await page.waitForFunction(()=>!!window.posecraft);
  const point=(x,y)=>page.evaluate(({x,y})=>{const p=new DOMPoint(x,y).matrixTransform(document.querySelector('#illustration svg').getScreenCTM());return{x:p.x,y:p.y};},{x,y});
  const from=await point(195,280),to=await point(150,280);
  await page.mouse.move(from.x,from.y);await page.waitForTimeout(20);await page.mouse.move(to.x,to.y);

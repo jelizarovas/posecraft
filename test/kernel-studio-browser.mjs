@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5405').replace(/\/$/,'');
+const base=posecraftURL();
 const key='posecraft.studio.v2.demo.game-of-catch';
 const shotDir='test-results/kernel-studio';
 await fs.mkdir(shotDir,{recursive:true});

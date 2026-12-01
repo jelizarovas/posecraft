@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import {demoCatalog} from '../examples/showcase.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>{window.activeWorkers=0;window.maxWorkers=0;window.cameraRequests=0;const Native=window.Worker;window.Worker=class extends Native{constructor(...args){super(...args);this.alive=true;window.maxWorkers=Math.max(window.maxWorkers,++window.activeWorkers);}terminate(){if(this.alive){this.alive=false;window.activeWorkers--;}super.terminate();}};navigator.mediaDevices.getUserMedia=()=>{window.cameraRequests++;throw Error('No camera in gallery');};});
 const choose=async id=>{await page.locator(`[data-demo="${id}"]`).click();await page.waitForTimeout(250);await page.locator('#demo-art svg').waitFor();};

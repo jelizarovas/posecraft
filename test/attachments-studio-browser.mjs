@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {createCatch} from '../examples/catch.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5189').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
 const fixture=createCatch();fixture.objectGames=[];fixture.props.push({id:'gift',name:'Gift artwork',layer:'characters',x:350,y:200,width:36,height:24,rotation:0,fill:'#b86b8e',collider:{enabled:true,width:36,height:24,x:0,y:0,friction:.5,bounce:.2}});
 const position=()=>page.locator('#art [data-prop="gift"]').evaluate(el=>{const m=el.transform.baseVal.consolidate().matrix;return {x:m.e,y:m.f,rotation:Math.atan2(m.b,m.a)*180/Math.PI};}),samePosition=(actual,expected)=>{for(const key of ['x','y','rotation'])assert.ok(Math.abs(actual[key]-expected[key])<.02,`${key}: ${actual[key]} / ${expected[key]}`);};

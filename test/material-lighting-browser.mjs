@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createDrawing} from '../src/vector-authoring.js';
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5247',browser=await chromium.launch({channel:'msedge',headless:true}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({channel:'msedge',headless:true}),errors=[];
 await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/material-review.html','<!doctype html><html><body></body></html>');
 try{
  const page=await browser.newPage({viewport:{width:1280,height:520}});page.on('pageerror',error=>errors.push(error.message));await page.goto(base+'/test-results/material-review.html');

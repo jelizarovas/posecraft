@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {gymPreparationReviews} from '../examples/gym-preparation.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),review=gymPreparationReviews.find(r=>r.clip==='tired-breaths');
+const base=posecraftURL(),review=gymPreparationReviews.find(r=>r.clip==='tired-breaths');
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];
 page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 async function seek(t){await page.locator('#demo-scrub').fill(String(t));await page.locator('#demo-scrub').dispatchEvent('input');await page.waitForFunction(t=>Math.abs(+document.querySelector('#demo-art svg').dataset.sceneTime-t)<.025,t);}

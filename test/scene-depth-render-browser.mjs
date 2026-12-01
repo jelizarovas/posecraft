@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:850,height:540}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/__scene-depth-test__',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><head></head><body></body></html>'}));await page.goto(base+'/__scene-depth-test__');
  await page.evaluate(async()=>{

@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 // Official MediaPipe test fixtures live only in ignored test-results, never in shipped assets.
 const face=fs.readFileSync('test-results/vision-face.jpg').toString('base64');
 const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:'))external.push(r.url());});

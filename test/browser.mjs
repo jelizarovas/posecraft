@@ -1,3 +1,4 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import {assertDocument} from '../src/schema.js';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'no-preference'});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,'');
+const base=posecraftURL();
 fs.mkdirSync('test-results',{recursive:true});
 const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2')));
 const rotation=selector=>page.locator(selector).first().getAttribute('transform').then(v=>{const r=v.match(/rotate\(([^)]+)\)/);if(r)return Number(r[1]);const m=v.match(/matrix\(([^)]+)\)/)[1].split(/[ ,]+/).map(Number);return Math.atan2(m[1],m[0])*180/Math.PI;});

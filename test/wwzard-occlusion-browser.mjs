@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 
-const server=await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:5193,strictPort:true,hmr:false},appType:'mpa'});
-await server.listen();
+const server=await suiteServer('wwzard-occlusion');
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
- const page=await browser.newPage();await page.goto((process.env.POSECRAFT_URL||'http://127.0.0.1:5193')+'/wwwzard.html',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.posecraft);
+ const page=await browser.newPage();await page.goto(server.base+'/wwwzard.html',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.posecraft);
  const result=await page.evaluate(async()=>{
   const [{createWwzardIllustration},{IllustrationController},{evaluateDrawing},{renderCanvas},{renderSVG},{BehaviorRuntime},{ScenePointerInteraction}]=await Promise.all([import('/examples/wwzard-illustration.js'),import('/src/illustration.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/src/svg.js'),import('/src/behaviors.js'),import('/src/pointer-interactions.js')]);
   const providers={behaviorFactory:BehaviorRuntime,pointerFactory:ScenePointerInteraction};

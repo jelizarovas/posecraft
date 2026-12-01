@@ -1,8 +1,9 @@
+import {portfolioURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 
-const base=process.env.PORTFOLIO_URL||'http://127.0.0.1:5255';
+const base=portfolioURL();
 const browser=await chromium.launch({headless:true,channel:'msedge'}),errors=[],requests=[];
 await fs.mkdir('test-results/portfolio-runtime',{recursive:true});
 try{
@@ -32,7 +33,8 @@ try{
  const time=()=>reduced.locator('.wwwzard-runtime svg').getAttribute('data-scene-time');
  const start=await time();await reduced.waitForTimeout(250);assert.equal(await time(),start);
  await reduced.locator('.wwwzard-runtime[tabindex="0"]:visible').click();assert.equal(await time(),start);
- assert(!requests.some(url=>/localhost:5247|127\.0\.0\.1:5247|\/src\/|\/examples\//.test(url)),'production portfolio uses built installed-package assets');
+ const checkout=process.env.POSECRAFT_URL&&new URL(process.env.POSECRAFT_URL).origin;
+ assert(!requests.some(url=>checkout&&url.startsWith(checkout)||/\/src\/|\/examples\//.test(url)),'production portfolio uses built installed-package assets');
  assert.deepEqual(errors,[]);
  const report={passed:true,productionURL:base,desktopAndMobile:true,physicalPhone:false,reducedMotion:true,navigationCycles:3,sourceCheckoutRequests:false};
  await fs.writeFile('test-results/portfolio-runtime/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

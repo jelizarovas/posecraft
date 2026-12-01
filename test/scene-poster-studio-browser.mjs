@@ -1,10 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 // Studio's "Export poster" downloads the shared scene-poster contract for the open scene:
 // the same bytes as exportScenePoster on the saved document, static and theme-merged.
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {exportScenePoster} from '../src/scene-poster.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5416').replace(/\/$/,'');
+const base=posecraftURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const errors=[];
 try{

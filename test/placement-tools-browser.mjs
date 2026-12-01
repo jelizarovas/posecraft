@@ -1,9 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1440,height:950}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5178',change=async(id,value)=>{await page.locator('#'+id).fill(String(value));await page.locator('#'+id).dispatchEvent('change');},saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2.demo.campfire-night')));
+const base=posecraftURL(),change=async(id,value)=>{await page.locator('#'+id).fill(String(value));await page.locator('#'+id).dispatchEvent('change');},saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2.demo.campfire-night')));
 try{
  await page.routeWebSocket('**',socket=>socket.close());await page.goto(base+'/?demo=campfire-night');await page.locator('#scene-behaviors').click();await page.locator('[data-behavior-page="stats"]').click();
  for(const [name,value] of [['propX',400],['propY',270],['location',0]]){await change('stat-name',name);await change('stat-initial',value);await change('stat-new-max',800);await page.locator('#stat-add').click();}

@@ -38,7 +38,7 @@ Browser tests can establish repeatable poses, finite geometry, working controls,
 
 The test report should identify the browser, viewport, device-pixel ratio, review clip and frame time. No visual-quality or performance claim should rely only on a triangle count or a single screenshot.
 
-Run `node test/atlas-three-browser.mjs` against the production preview at port 5199, or set `POSECRAFT_URL` to another served build. The test checks synchronized frame identifiers, recorded review poses, live state, resource-count stability across repeated scrubs, reduced motion and optional loading. Reports and review screenshots are written to `test-results/atlas-three-*`. Stable resource counts during scrubbing do not prove disposal or absence of every possible memory leak.
+Run `node test/atlas-three-browser.mjs` with `POSECRAFT_URL` set to a served production preview. The test checks synchronized frame identifiers, recorded review poses, live state, resource-count stability across repeated scrubs, reduced motion and optional loading. Reports and review screenshots are written to `test-results/atlas-three-*`. Stable resource counts during scrubbing do not prove disposal or absence of every possible memory leak.
 
 `node test/atlas-three-performance.mjs` records a separate performance report. It warms up for 20 delivered frames, then measures 90 updates for each desktop/mobile viewport with the SVG comparison shown and hidden. It reports median and 95th-percentile CPU submission, SVG update, worker simulation and observed delivery intervals. It applies no pass/fail speed threshold. Both viewports run in the same headless desktop browser; the narrow viewport is not a phone benchmark.
 

@@ -63,9 +63,10 @@ export function removeSceneEntity(document,kind,id){
   const prune=list=>(list||[]).filter(keep).map(action=>action.type==='reserve'&&Array.isArray(action.pool)?{...action,pool:action.pool.filter(actor=>actor!==id)}:action);
   for(const state of Object.values(graph.states))state.actions=prune(state.actions);
   // Event filters that name the removed actor can never fire again.
-  // So do role conditions that compare a holder with it.
-  const names=e=>e.match?.actor===id||[].concat(e.when??[]).some(c=>c?.role!==undefined&&c.value===id);
-  if(kind==='actor'){if(graph.edges)graph.edges=graph.edges.filter(e=>!names(e));if(graph.handlers)graph.handlers=graph.handlers.filter(h=>!names(h));}
+  // So do role conditions that require a holder to be it; a condition that a holder is not it always holds and is dropped.
+  const named=c=>c?.role!==undefined&&c.value===id,names=e=>e.match?.actor===id||[].concat(e.when??[]).some(c=>named(c)&&c.op!=='neq');
+  const unlink=e=>{const when=[].concat(e.when??[]).filter(c=>!named(c));if(when.length!==[].concat(e.when??[]).length){if(when.length)e.when=when.length===1?when[0]:when;else delete e.when;}return e;};
+  if(kind==='actor'){if(graph.edges)graph.edges=graph.edges.filter(e=>!names(e)).map(unlink);if(graph.handlers)graph.handlers=graph.handlers.filter(h=>!names(h)).map(unlink);}
   for(const handler of graph.handlers||[])handler.actions=prune(handler.actions);
   for(const activity of Object.values(graph.activities||{})){for(const key of ['onStart','onSuccess','onFailure'])activity[key]=prune(activity[key]);for(const variant of [...activity.variants,...activity.failureVariants||[]])if(variant.onSuccess)variant.onSuccess=prune(variant.onSuccess);}
  }

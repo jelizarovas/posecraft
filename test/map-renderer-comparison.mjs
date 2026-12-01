@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {stubViteClient} from './helpers/vite-client-stub.mjs';
-const base=process.env.POSECRAFT_URL||'http://localhost:5246',rate=Number(process.env.MAP_CPU_RATE||1);
+const base=posecraftURL(),rate=Number(process.env.MAP_CPU_RATE||1);
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),results=[];
 try{
   for(const renderer of ['canvas2d','webgl2']){

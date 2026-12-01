@@ -1,3 +1,4 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
@@ -5,7 +6,7 @@ try{
  const page=await browser.newPage({viewport:{width:700,height:550}}),errors=[];
  await page.routeWebSocket(/.*/,socket=>socket.close());page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/tree-fence-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><style>body{margin:0}#map{width:700px;height:550px}</style><div id="map"></div>'}));
- await page.goto('http://localhost:5246/tree-fence-fixture');
+ await page.goto(posecraftURL()+'/tree-fence-fixture');
  const results=[];
  for(const [name,y]of [['front',6],['behind',5]]){
   const result=await page.evaluate(async({y,name})=>{

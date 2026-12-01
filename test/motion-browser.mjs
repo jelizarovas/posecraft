@@ -1,6 +1,7 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>{window.sensorPermissions=0;window.sensorPermission='granted';Object.defineProperty(window,'DeviceMotionEvent',{configurable:true,value:{requestPermission:async()=>{window.sensorPermissions++;return window.sensorPermission;}}});window.emitMotion=()=>{const e=new Event('devicemotion');Object.defineProperties(e,{acceleration:{value:{x:12,y:8,z:0}},rotationRate:{value:{alpha:40,beta:20,gamma:30}}});dispatchEvent(e);};});
 const home=()=>page.waitForFunction(()=>[...document.querySelectorAll('#demo-art [data-actor]')].length===3&&[...document.querySelectorAll('#demo-art [data-actor]')].every(e=>e.dataset.recovery==='home'),null,{timeout:25000});

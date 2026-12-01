@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(30000);
  await page.goto(base+'/demos.html?legacy=1#gym-routine');await page.locator('#scene-full-set').click();await page.locator('#demo-scrub').fill('42');await page.locator('#demo-scrub').dispatchEvent('input');await page.waitForFunction(()=>Math.abs(+document.querySelector('#demo-art svg')?.dataset.sceneTime-42)<.03);

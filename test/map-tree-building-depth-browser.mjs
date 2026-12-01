@@ -1,3 +1,4 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
@@ -5,7 +6,7 @@ try{
  const page=await browser.newPage({viewport:{width:700,height:650}}),errors=[];
  await page.routeWebSocket(/.*/,socket=>socket.close());page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/tree-building-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><style>body{margin:0}#map{width:700px;height:650px}</style><div id="map"></div>'}));
- await page.goto('http://localhost:5246/tree-building-fixture');
+ await page.goto(posecraftURL()+'/tree-building-fixture');
  const result=await page.evaluate(async()=>{
   const {mountMap}=await import('/src/map-browser.js'),{createTownMap}=await import('/examples/town-map.js');
   const map=createTownMap();map.actors=[];

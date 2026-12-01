@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 
-const server=await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:0,hmr:false},appType:'mpa'});
-await server.listen();
-const base=server.resolvedUrls.local[0].replace(/\/$/,'');
+const server=await suiteServer('wwzard-mood'),base=server.base;
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
 const errors=[];page.on('pageerror',error=>errors.push(error.message));

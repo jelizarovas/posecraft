@@ -1,6 +1,7 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5189').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);let demo='game-of-catch';const saved=()=>page.evaluate(demo=>JSON.parse(localStorage.getItem('posecraft.studio.v2.demo.'+demo)),demo),change=async(selector,value)=>{const el=page.locator(selector);await el.fill(String(value));await el.dispatchEvent('change');};
 try{
  await page.goto(base+'/?demo='+demo);await page.locator('#scene-workspace').click();await page.locator('#scene-objects').click();await page.locator('#object-navigation-enabled').check();assert.deepEqual((await saved()).objectGames[0].navigation,{bounds:{x:40,y:220,width:720,height:160},cellSize:16,clearance:18,maxNodes:64});assert.ok((await saved()).requiredFeatures.includes('navigation'));

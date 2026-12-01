@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),key='posecraft.studio.v2.demo.game-of-catch';
+const base=posecraftURL(),key='posecraft.studio.v2.demo.game-of-catch';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(12000);
 const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),change=async(selector,value)=>{const el=page.locator(selector);await el.fill(String(value));await el.dispatchEvent('change');};

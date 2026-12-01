@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 
 await fs.mkdir('test-results',{recursive:true});
 await fs.writeFile('test-results/part-gradient-fixture.html','<!doctype html><html><body></body></html>');
-const server=await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:5192,strictPort:true,hmr:false},appType:'mpa'});
-await server.listen();
+const server=await suiteServer('part-gradient');
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage();
- await page.goto('http://127.0.0.1:5192/test-results/part-gradient-fixture.html');
+ await page.goto(server.base+'/test-results/part-gradient-fixture.html');
  const pixels=await page.evaluate(async()=>{
   const [{SceneController},{evaluateDrawing},{renderCanvas},{renderSVG}]=await Promise.all([
    import('/src/scene.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/src/svg.js'),

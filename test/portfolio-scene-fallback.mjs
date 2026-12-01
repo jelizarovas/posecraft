@@ -1,3 +1,4 @@
+import {portfolioURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
@@ -6,7 +7,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  let aborted=0;
  await page.route('**/wwwzard-stories.scene-*.js',async route=>{aborted++;await route.abort();});
- await page.goto((process.env.PORTFOLIO_URL||'http://192.168.0.17:5256')+'/stories');
+ await page.goto(portfolioURL()+'/stories');
  await page.locator('.portfolio-character .section-wwwzard-motion').waitFor();
  await page.waitForTimeout(700);
  assert.equal(aborted,1);

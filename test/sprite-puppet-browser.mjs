@@ -1,3 +1,4 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -10,7 +11,7 @@ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||(proce
 try{
   const page=await browser.newPage({viewport:{width:900,height:660},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(process.env.POSECRAFT_PUPPET_URL||'http://127.0.0.1:5261/puppet.html');
+  await page.goto(posecraftURL()+'/puppet.html');
   await page.locator('#track option').first().waitFor({state:'attached'});
   const canvas=page.locator('canvas');
   const scrub=t=>page.locator('#time').evaluate((input,value)=>{input.value=value;input.dispatchEvent(new Event('input'));},String(t));
@@ -203,7 +204,7 @@ try{
   const resumed=await embeddedPixels();assert.ok(resumed.every((p,i)=>p!==sleeping[i]));
   await page.evaluate(()=>document.querySelectorAll('iframe').forEach(f=>f.remove()));
   assert.equal(await page.getByRole('textbox').inputValue(),'still responsive');
-  const origin=new URL(process.env.POSECRAFT_PUPPET_URL||'http://127.0.0.1:5261/puppet.html').origin;
+  const origin=new URL(posecraftURL()+'/puppet.html').origin;
   const probe=await browser.newPage();await probe.goto(origin+'/puppet.html');
   const contracts=await probe.evaluate(async origin=>{
     const at=path=>origin+path;

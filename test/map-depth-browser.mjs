@@ -1,3 +1,4 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
@@ -5,7 +6,7 @@ import {mapPropOccludesActor} from '../src/map-depth.js';
 
 const house={id:'inn',kind:'house',x:4,y:4,width:3,height:2};
 for(const [point,behind]of [[{x:5.5,y:6.5},false],[{x:7.5,y:4.5},false],[{x:5.5,y:3.5},true],[{x:3.5,y:5.5},true],[{x:7.5,y:3.5},false],[{x:3.5,y:6.5},false]])assert.equal(mapPropOccludesActor(house,point),behind);
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5197').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 await mkdir('test-results',{recursive:true});
 try{
   const page=await browser.newPage({viewport:{width:680,height:500}}),errors=[];page.on('pageerror',e=>errors.push(e.message));

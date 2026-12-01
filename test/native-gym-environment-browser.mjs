@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5232',browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));await page.routeWebSocket('**',socket=>socket.close());
 try{
  await page.goto(base+'/demos.html?native=1#gym-routine');await page.waitForFunction(()=>window.posecraftWorkout?.view?.frame,null,{timeout:60000});

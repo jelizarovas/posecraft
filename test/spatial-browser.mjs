@@ -1,6 +1,7 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
 const slider=async(id,value)=>{await page.locator(`[data-spatial-control="${id}"]`).fill(String(value));await page.locator(`[data-spatial-control="${id}"]`).dispatchEvent('input');await page.waitForTimeout(120);};
 try{
  await page.goto(base+'/demos.html#turn-and-pose');await page.locator('#study-turn').waitFor();await slider('body',0);assert.equal(await page.locator('#demo-art [data-part="face-2"]').getAttribute('visibility'),'visible');

@@ -1,9 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
- const page=await browser.newPage({viewport:{width:800,height:360}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/__mesh-render__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><head></head><body></body></html>'}));await page.goto('http://127.0.0.1:5178/__mesh-render__');
+ const page=await browser.newPage({viewport:{width:800,height:360}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/__mesh-render__',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><head></head><body></body></html>'}));await page.goto(posecraftURL()+'/__mesh-render__');
  await page.evaluate(async()=>{
   const [{createDrawing},{forwardKinematics},{renderSVG,mountSVG}]=await Promise.all([import('/src/vector-authoring.js'),import('/src/index.js'),import('/src/svg.js')]);
   const doc=createDrawing();doc.bounds={width:360,height:300};doc.requiredFeatures=['spatial-rig','skinned-mesh'];const p=doc.packs.drawing;p.spatial=true;p.joints=[{id:'root',parent:null,x:100,y:100,length:0,rotation:0,min:-180,max:180},{id:'arm',parent:'root',x:60,y:0,length:70,rotation:0,min:-180,max:180}];

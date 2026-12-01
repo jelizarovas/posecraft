@@ -1,8 +1,9 @@
+import {portfolioURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,channel:'msedge'});
-const base=process.env.PORTFOLIO_URL||'http://127.0.0.1:5255';
+const base=portfolioURL();
 await fs.mkdir('test-results/laptop-toggle',{recursive:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];

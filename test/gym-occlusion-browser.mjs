@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {sampleClip} from '../src/index.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:950},reducedMotion:'reduce'}),errors=[],panels=[];page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(e.message));await page.routeWebSocket('**',socket=>socket.close());await page.goto(base+'/demos.html?legacy=1#gym-routine');
  const pending=page.waitForEvent('download');await page.locator('#download-demo').click();const doc=JSON.parse(await fs.readFile(await(await pending).path(),'utf8')),pack=doc.packs.atlas;

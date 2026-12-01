@@ -1,10 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 // Studio controls added for authored campfire sharing (Fire-3 review): a recipe's "When it finishes" hold, a
 // moveTo's Facing, and a shared object's artwork path and outline. Each edit saves, survives a reload and undoes.
-//   POSECRAFT_URL=http://127.0.0.1:5413 node test/share-controls-studio-browser.mjs
+//   POSECRAFT_URL=http://127.0.0.1:<port> node test/share-controls-studio-browser.mjs
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5413').replace(/\/$/,'');
+const base=posecraftURL();
 const key='posecraft.studio.v2.demo.game-of-catch';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:1440,height:950}}),errors=[];

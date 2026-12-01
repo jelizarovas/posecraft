@@ -1,3 +1,4 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 // The batched chunk painter (`drawChunks`) reimplements material blending in
 // software for speed. This keeps it in agreement with the canonical per-tile
 // material path (`drawReady`) on real woodland art, transitions and slopes.
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5246').replace(/\/$/,'');
+const base=posecraftURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 await mkdir('test-results',{recursive:true});
 try{

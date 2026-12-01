@@ -1,5 +1,6 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from'node:assert/strict';import{chromium}from'@playwright/test';
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5223',browser=await chromium.launch({headless:true,channel:'msedge'}),page=await browser.newPage();
+const base=posecraftURL(),browser=await chromium.launch({headless:true,channel:'msedge'}),page=await browser.newPage();
 try{await page.route('**/test-results/game-worker',r=>r.fulfill({contentType:'text/html',body:'<main></main>'}));await page.goto(base+'/test-results/game-worker');const result=await page.evaluate(async()=>{
  const[{SceneController},{WorkerSceneController},{createDemo}]=await Promise.all([import('/src/scene.js'),import('/src/worker.js'),import('/examples/showcase.js')]);const doc=createDemo('shake-and-settle');for(const a of doc.actors)a.behavior={...a.behavior,mode:'animated',autoRecover:false};const full=new SceneController(doc),worker=new WorkerSceneController(doc);await worker.ready;const left=[],right=[];full.subscribe(e=>left.push(e));worker.subscribe(e=>right.push(e));
  const exchange=fn=>new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('worker timeout')),5000);worker.onFrame=()=>{clearTimeout(timeout);worker.onFrame=null;resolve();};fn();});

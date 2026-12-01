@@ -1,9 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 // Campfire story beats in the gallery, found by behaviour (phase, owner, events)
 // rather than at fixed scene times.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {campfirePage,distance,STEP} from './helpers/campfire-page.mjs';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const camp=campfirePage(page),{seek,find,first,opacity,peaks,point,giverPalm,receiverPalm,shadowY,snack,toast}=camp;
 async function start(event){await page.locator('#demo-reset').click();if(event==='share')await page.locator('#camp-share').click();else await page.locator('#camp-reaction').selectOption(event);}

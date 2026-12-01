@@ -1,10 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 // Switching demos while the next one is still loading: the previous demo's controls, caption and
 // test hook must disappear at once (its controller is already disposed), a slow load must not let
 // a later choice be overwritten, and a failed load must show an error with a working retry.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,'');
+const base=posecraftURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));

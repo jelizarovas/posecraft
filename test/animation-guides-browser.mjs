@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
-let server;const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5196').replace(/\/$/,'');if(!process.env.POSECRAFT_URL){server=await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:5196,strictPort:true,hmr:false},appType:'mpa'});await server.listen();}
+const server=await suiteServer('animation-guides'),base=server.base;
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -22,4 +22,4 @@ try{
  await page.setViewportSize({width:1366,height:900});await page.goto(base+'/?demo=gym-routine');await page.locator('#art svg').waitFor();await page.locator('#character-workspace').click();await page.locator('#actors').selectOption('atlas');await page.locator('#clip').selectOption('full-set');await page.locator('[data-select-joint=rightHand]').click();await page.locator('#key-time').fill('42');await page.locator('#key-time').press('Tab');await page.locator('#animation-guides summary').click();await page.locator('#guide-onion').check();await page.locator('#guide-path').check();await page.locator('[data-guide-path] circle').first().waitFor();assert.equal(await page.locator('[data-guide-path] circle').count(),31);assert.equal(await page.locator('.animation-preview-overlay [data-actor]').count(),2);assert.equal(await page.locator('.animation-preview-overlay [data-actor=atlas]').count(),2);
  await page.locator('#key-time').fill('4');await page.locator('#key-time').dispatchEvent('change');await page.locator('#key-time').fill('5');await page.locator('#key-time').dispatchEvent('change');await page.waitForFunction(()=>document.querySelector('[data-guide-side=after]')?.getAttribute('data-guide-time')==='5.15'&&document.querySelector('[data-guide-path]'));assert.equal(await page.locator('[data-guide-side=before]').getAttribute('data-guide-time'),'4.85');await page.locator('#animation-guides summary').click();await page.screenshot({path:'test-results/animation-guides-gym.png'});
  assert.deepEqual(errors,[]);console.log('Pose guides: onion spacing, boundaries, path, paused caching, playback hiding, unchanged document, reload and mobile pass.');
-}finally{await browser.close();await server?.close();}
+}finally{await browser.close();await server.close();}

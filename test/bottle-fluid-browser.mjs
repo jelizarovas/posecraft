@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
 await page.addInitScript(()=>{window.sensorPermissions=0;window.sensorPermission='granted';Object.defineProperty(window,'DeviceMotionEvent',{configurable:true,value:{requestPermission:async()=>{window.sensorPermissions++;return window.sensorPermission;}}});window.emitMotion=()=>{const e=new Event('devicemotion');Object.defineProperties(e,{acceleration:{value:{x:9,y:-3,z:0}},accelerationIncludingGravity:{value:{x:5,y:6,z:0}},rotationRate:{value:{alpha:65,beta:0,gamma:0}}});dispatchEvent(e);};});
 const point=(x,y)=>page.locator('#demo-art svg').evaluate((el,p)=>{const q=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM());return {x:q.x,y:q.y};},{x,y});
 const vessel=()=>page.locator('#demo-art [data-actor="glass"]').getAttribute('transform'),water=()=>page.locator('#demo-art [data-part="deep-water"]').getAttribute('d'),sail=()=>page.locator('#demo-art [data-part="main-canvas"]').getAttribute('d');

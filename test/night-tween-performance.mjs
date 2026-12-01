@@ -1,8 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 // Scene frame rate while the day/night `night` input tweens, against idle.
-// Usage: POSECRAFT_URL=http://127.0.0.1:5173 [CPU=4] [HEADED=1] [STEP_RATE=240] [STRICT=1] node test/night-tween-performance.mjs
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),cpu=Number(process.env.CPU||1);
+// Usage: POSECRAFT_URL=http://127.0.0.1:<port> [CPU=4] [HEADED=1] [STEP_RATE=240] [STRICT=1] node test/night-tween-performance.mjs
+const base=posecraftURL(),cpu=Number(process.env.CPU||1);
 const browser=await chromium.launch({headless:process.env.HEADED!=='1',...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:1440,height:900}}),cdp=await page.context().newCDPSession(page),errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(base+'/test/fixtures/night-tween.html'+(process.env.STEP_RATE?'?stepRate='+process.env.STEP_RATE:''));await page.waitForSelector('[data-posecraft-ready="true"]');await page.waitForTimeout(1500);

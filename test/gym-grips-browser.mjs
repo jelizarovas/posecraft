@@ -1,9 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {gymGripReviews} from '../examples/gym.js';
 import {assertDocument} from '../src/schema.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));
 async function seek(t){t=Math.round(t*25)/25;await page.locator('#demo-scrub').fill(String(t));await page.locator('#demo-scrub').dispatchEvent('input');await page.waitForFunction(t=>Math.abs(+document.querySelector('#demo-art svg').dataset.sceneTime-t)<.03,t);}
 // Hands are drawn by Atlas's skinned mesh, so measure the solved contacts the frame reports instead of grip marker parts.
 const grips=()=>page.evaluate(()=>{const active=window.posecraftGallery.frame.contacts?.filter(c=>c.active)||[],gap=side=>{const c=active.find(c=>c.id.endsWith('-'+side));return c?c.error:Infinity;};return {left:gap('left'),right:gap('right')};});

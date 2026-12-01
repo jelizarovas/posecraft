@@ -1,39 +1,19 @@
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {suiteServer} from './helpers/server-url.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
 
-const repo = fileURLToPath(new URL('..', import.meta.url));
-const port = 5295;
-const server = spawn(process.execPath, [path.join(repo, 'node_modules/vite/bin/vite.js'), '--host', '0.0.0.0', '--port', String(port), '--strictPort'], {
-  cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
-});
-let log = '';
-const started = new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error(`Vite did not listen on ${port}\n${log}`)), 30000);
-  const onData = chunk => {
-    log += chunk.toString();
-    if (log.includes(`:${port}`)) { clearTimeout(timer); resolve(); }
-  };
-  server.stdout.on('data', onData);
-  server.stderr.on('data', onData);
-  server.on('exit', code => { clearTimeout(timer); reject(new Error(`Vite exited ${code}\n${log}`)); });
-});
-async function stop(){
-  if (server.exitCode !== null || server.killed) return;
-  if (process.platform === 'win32') {
-    await new Promise(resolve => spawn('taskkill', ['/pid', String(server.pid), '/t', '/f'], {stdio: 'ignore', windowsHide: true}).on('exit', resolve));
-  } else server.kill('SIGTERM');
-}
+// POSECRAFT_URL, else a Vite server with the project config on POSECRAFT_PORT or a free port.
+const server = await suiteServer('map-audio', {configFile: path.join(fileURLToPath(new URL('..', import.meta.url)), 'vite.config.js')});
+const stop = () => server.close();
 
 const browser = await chromium.launch({headless: true, ...(process.platform === 'win32' ? {channel: 'msedge'} : {})}).catch(error => stop().then(() => { throw error; }));
 try {
-  await started;
   const page = await browser.newPage({viewport: {width: 1280, height: 720}});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${port}/play.html`);
+  await page.goto(server.base + '/play.html');
   await page.waitForFunction(() => window.mapPlay?.view);
   await page.evaluate(() => mapPlay.view.ready);
   await page.evaluate(() => mapPlay.townLife?.dispose());
@@ -75,7 +55,7 @@ try {
   assert.equal(saved.sound, false);
   assert.equal(typeof saved.volume, 'number');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({passed: true, surface: heard.step.surface, gain: heard.step.gain, port}));
+  console.log(JSON.stringify({passed: true, surface: heard.step.surface, gain: heard.step.gain, base: server.base}));
 } finally {
   await browser.close();
   await stop();

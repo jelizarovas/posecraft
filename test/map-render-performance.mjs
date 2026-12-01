@@ -1,10 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 // Diagnostic only: hardware timings are recorded, never pass/fail thresholds.
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5251').replace(/\/$/,''),label=process.env.MAP_PERF_LABEL||'baseline';
+const base=posecraftURL(),label=process.env.MAP_PERF_LABEL||'baseline';
 await fs.mkdir('.tmp',{recursive:true});await fs.mkdir('test-results',{recursive:true});
 const revision=process.env.MAP_PERF_REV;
 const readSource=file=>revision?execFileSync('git',['-c','safe.directory=C:/apps/posecraft','show',`${revision}:${file}`],{encoding:'utf8'}):fs.readFile(file,'utf8');

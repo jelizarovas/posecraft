@@ -1,7 +1,8 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(e.message));await fs.mkdir('test-results',{recursive:true});await page.goto(base+'/demos.html?legacy=1#gym-routine');
  const choices=[['turnaround',6],['floor-walk',4],['hang-switch',3.5],['drink-at-bar',6.2],['rack-contemplate-rise',4],['window-look-bench',6],['mirror-flex-bench',4],['wipe-forehead-bar',2.2]];

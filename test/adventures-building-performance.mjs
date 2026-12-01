@@ -1,4 +1,5 @@
-// Run after building Adventures. Set ADVENTURES_REPO for a non-sibling checkout.
+// Run after building Adventures. Set ADVENTURES_REPO for a non-sibling checkout. The --dev and --serve
+// servers listen on PORT, or on a free port they print.
 // node --experimental-strip-types test/adventures-building-performance.mjs [width]
 // BENCH_HEADED=1 measures foreground presentation. BROWSER_CHANNEL can select Chrome.
 // A 60 Hz display has 16.7 ms per frame. Report the slow frames as well as the mean.
@@ -68,7 +69,7 @@ if(process.argv.includes('--dev')){
   const {createServer:createVite}=await import(pathToFileURL(requireGame.resolve('vite')));
   const dev=await createVite({root:game,configFile:path.join(game,'vite.config.ts'),
     optimizeDeps:{entries:['index.html']},
-    server:{host:'0.0.0.0',port:Number(process.env.PORT||5272),strictPort:true,
+    server:{host:'0.0.0.0',port:Number(process.env.PORT)||0,strictPort:!!process.env.PORT,
       watch:{ignored:['**/hosting-dist/**','**/.firebase/**','**/tmp/**','**/*.log']}},
     plugins:[{name:'local-test-town',transformIndexHtml:()=>[{tag:'script',injectTo:'head-prepend',
       children:'if(!localStorage.getItem('+JSON.stringify(SAVE_KEY)+'))localStorage.setItem('+JSON.stringify(SAVE_KEY)+','+JSON.stringify(seed)+');'}]}]});
@@ -107,7 +108,7 @@ const server=createServer(async(req,res)=>{
     }else createReadStream(file).pipe(res);
   } catch {res.writeHead(404).end();}
 });
-await new Promise(resolve=>server.listen(preview?Number(process.env.PORT||5262):0,preview?'0.0.0.0':'127.0.0.1',resolve));
+await new Promise(resolve=>server.listen(preview?Number(process.env.PORT)||0:0,preview?'0.0.0.0':'127.0.0.1',resolve));
 if(preview){
   console.log('Crowded-lot preview on port '+server.address().port);
   await new Promise(()=>{});

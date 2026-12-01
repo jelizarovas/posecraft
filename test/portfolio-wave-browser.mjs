@@ -1,7 +1,8 @@
+import {portfolioURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=process.env.PORTFOLIO_URL||'http://192.168.0.17:5256';
+const base=portfolioURL();
 const browser=await chromium.launch({headless:true,channel:'msedge'});
 try{
  const page=await browser.newPage({viewport:process.env.MOBILE==='1'?{width:390,height:844}:{width:1280,height:900}}),errors=[];

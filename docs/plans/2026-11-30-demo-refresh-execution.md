@@ -91,7 +91,7 @@ Merged on `refresh/demo-pages` after independent reviews: lazy demo loading (d42
 
 Open after alpha.8:
 - Website budget: 102,363 / 102,400 B gzip (37 B left). Any further root-path code needs a trim first.
-- The campfire scene graph uses 31 of 32 handlers; the per-giver share handler triples are the place to recover slots.
+- Campfire handlers: 31 → 27 of 32. The share receiver handlers are one per pair (the giver's reservation leaves only its partner in the pair's pool); retries stay per giver because a retry moves the `giver` role mid-event and later handlers see the new holder, so the per-giver order decides whether the new giver retries again (a cascade the "one chance" comment does not intend). Per-pair retries would reach 25 but change that behavior; a kernel change that judges an event's handlers against one snapshot would fix the cascade and is a separate, behavior-changing decision. Old saves upgrade on re-conversion; removing an actor now drops only `neq` role conditions that name it instead of the whole handler.
 - Physics-scene live gaze/walk previews and Canvas kernel guides; Studio still loads ensemble and fluid eagerly through the synchronous `SceneController` (~25 KiB gz); Planck on Studio's main thread; Studio cannot edit shared overlay libraries.
 - Art notes for the user: campfire toss readability, walker scale, the reload gesture, abort vanish, the receiver's own marshmallow, back-row dark faces, Wwwzard still look-alikes (neutral/happy/focused, sad/angry).
-- Browser suites that hardcode ports or need the portfolio server could not run here; physical-phone evidence is pending.
+- Browser suites name no port: `POSECRAFT_URL` is required (`test/helpers/server-url.mjs`), `POSECRAFT_PREVIEW=1` marks a production build, self-starting suites use `POSECRAFT_URL` or their own Vite on `POSECRAFT_PORT`/a free port with a private deps cache, and portfolio suites skip without `PORTFOLIO_URL`. Physical-phone evidence is pending.

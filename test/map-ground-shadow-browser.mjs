@@ -1,9 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage();await page.routeWebSocket(/.*/,socket=>socket.close());
- await page.goto('http://localhost:5246/play.html');
+ await page.goto(posecraftURL()+'/play.html');
  const result=await page.evaluate(async()=>{
   const [{mapPropShadowGeometry,drawMapPropShadow},{woodlandArt},{loadMapArt}]=await Promise.all([import('/src/map-ground-shadow.js'),import('/examples/woodland-map.js'),import('/src/map-art.js')]);
   const prop={id:'tree',kind:'tree',art:'oak',x:5,y:5,width:1,height:1};

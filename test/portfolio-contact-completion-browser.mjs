@@ -1,7 +1,8 @@
+import {portfolioURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=process.env.PORTFOLIO_URL||'http://192.168.0.17:5256';
+const base=portfolioURL();
 const browser=await chromium.launch({headless:true,channel:'msedge'});
 const output='test-results/contact-completion';await fs.mkdir(output,{recursive:true});
 const draft={'Your name':'Preview Visitor','Email or phone':'preview@example.invalid','Company name':'Sample Studio','A role, a project, or a quick hello':'An illustration','Write your message':'Please keep these exact submitted words.'};

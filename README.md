@@ -127,7 +127,7 @@ An IK chain contains `id`, `upper`, `lower`, and `bend`, either -1 or 1. Its opt
 
 ## Local development
 
-Run `npm test` for the core, scene, and wwwzard regression suite. With the dev server at port 5178, run `npm run test:browser` for the Studio and React browser checks. Windows uses installed Edge; on Linux install Playwright Chromium first. Set `POSECRAFT_URL` to test another base URL, including a Pages project subpath. Run `npm run check:package` to inspect package contents without publishing.
+Run `npm test` for the core, scene, and wwwzard regression suite. Browser suites take every server from the environment and name no port, so parallel worktrees can each run their own: start a dev server on a free port (`npm run dev -- --port <port> --strictPort`) and run, for example, `POSECRAFT_URL=http://127.0.0.1:<port> npm run test:browser` for the Studio and React browser checks. `POSECRAFT_URL` may also be a Pages project subpath; set `POSECRAFT_PREVIEW=1` when it serves a production build. Suites that can start their own Vite use `POSECRAFT_URL` when set, otherwise `POSECRAFT_PORT` or a free port, with a private deps cache under `node_modules/.vite-suites/`. Portfolio suites need the external site in `PORTFOLIO_URL` and skip without it. Windows uses installed Edge; on Linux install Playwright Chromium first. Run `npm run check:package` to inspect package contents without publishing.
 
 The Career OS portfolio installs the runtime archive and owns its exported scene. Its production build does not require a sibling Posecraft checkout.
 

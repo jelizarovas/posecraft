@@ -3,14 +3,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 import {createWwzardIllustration} from '../examples/wwzard-illustration.js';
 import {compileScene} from '../tools/compile-scene.mjs';
 
-const supplied=process.env.BASE_URL||process.env.POSECRAFT_URL;
-const server=supplied?null:await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:0,hmr:false},appType:'mpa'});
-if(server)await server.listen();
-const base=(supplied||server.resolvedUrls.local[0]).replace(/\/$/,'');
+const server=await suiteServer('wwzard-illustration'),base=server.base;
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const errors=[];
 await fs.mkdir('test-results',{recursive:true});
@@ -128,4 +125,4 @@ try{
   const report={environment:{platform:process.platform,arch:process.arch,node:process.version,cpu:os.cpus()[0]?.model,browser:host.userAgent,renderer:host.renderer,physicalPhone:false,emulation:'390px viewport and reduced-motion media in desktop Edge'},desktop:{viewport:host.viewport,baseline,one,three,closedThree,domNodes:host.domNodes,svgNodes:host.svgNodes,jsHeapBytes:host.heapBytes,painting},reuse,compiled:{runtime:compiledManifest.runtime,runtimeRequests},mobile,offscreen:{hiddenAdvanceSeconds:hiddenEnd-hiddenStart,resumedTimeSeconds:resumed},preview:{preservedTime:preview.time,preservedBehaviorState:preview.behavior.state}};
   await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/wwzard-browser-performance.json',JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report));
-}finally{await context.close();await browser.close();if(server)await server.close();}
+}finally{await context.close();await browser.close();await server.close();}

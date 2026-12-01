@@ -1,6 +1,7 @@
+import {portfolioURL} from './helpers/server-url.mjs';
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
-const base=process.env.PORTFOLIO_URL||'http://192.168.0.17:5256',throttle=Number(process.env.CPU_THROTTLE||1),name=process.env.PERF_REPORT||'current';
+const base=portfolioURL(),throttle=Number(process.env.CPU_THROTTLE||1),name=process.env.PERF_REPORT||'current';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
