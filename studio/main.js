@@ -30,6 +30,7 @@ import { SceneController } from '../src/scene-controller.js';
 import {currentSceneProviders,loadSceneProviders} from '../src/scene-providers.js';
 import {createIllustrationController, supportsIllustration} from '@posecraft/runtime';
 import { WorkerSceneController } from '../src/worker-controller.js';
+import {mountGuideOverlay,guideLayer as guideLayerOf,scenePoint as scenePointIn} from './guide-overlay.js';
 import {canUseIllustrationPreview,currentPreviewFeatures,loadPreviewFeatures} from './illustration-features.js';
 import { mountSVG, renderSVG } from '../src/svg.js';
 import {mountRenderer} from '../src/render-mount.js';
@@ -98,15 +99,20 @@ function channel(){return pack()?.spatial||['x','y'].includes(poseChannel)?poseC
 function channelRange(){return editChannels[channel()]||rigJoint();}
 function baseValue(){return overrides[joint+'.'+channel()]??sampleClip({...pack().clips[clip],loop:false},previewTime)[joint+'.'+channel()]??(channel()==='rotation'?rigJoint().rotation:channel()==='opacity'?1:0);}
 function frame(){if(!controller)return null;if(actor()&&tab==='timeline'&&!sceneSelection)controller.previewClip(selected,clip,previewTime,overrides);const value=controller.frame();if(value!==effectFrameSource||effectsTime!==effectFrameTime){effectFrameSource=value;effectFrameTime=effectsTime;effectFrame={...value,effectsTime};}return effectFrame;}
+// Canvas scenes draw guides on an SVG layer (studio/guide-overlay.js) that follows the camera and resizes the bitmap.
+let guideOverlay=null;
+const syncGuideOverlay=f=>guideOverlay?.sync(f);
+const guideLayer=()=>guideLayerOf($('art'));
 function mount(){
- bottleControls?.dispose();pointers?.dispose();renderer?.dispose();bottleControls=null;pointers=null;renderer=null;
+ bottleControls?.dispose();pointers?.dispose();renderer?.dispose();bottleControls=null;pointers=null;renderer=null;guideOverlay?.dispose();guideOverlay=null;
  if(!controller){$('art').innerHTML='';$('status').textContent=prepareError||'Preparing…';return;}
  renderer=(sceneSelection?mountRenderer:mountSVG)($('art'),store.document,frame(),{bones:!sceneSelection&&!selectedProp&&inspector!=='surface'&&bones,limits:!sceneSelection&&limits,selectedActor:selectedProp||sceneSelection?undefined:selected,selectedJoint:joint,physicsDebug:!sceneSelection&&inspector==='feel',colliders:!sceneSelection&&colliders,selectedProp});
+ guideOverlay=mountGuideOverlay($('art'),store.document,renderer,frame(),{onError:e=>toast(e.message)});
  pointers=mountScenePointers($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection&&!behaviorTools.isCapturingPointer?.()&&!actorBehaviorTools.isCapturingPointer?.(),onInteract:()=>{playing=true;pendingPause=false;controller?.play();}});
  bottleControls=store.document.fluid&&bottleBrowser?bottleBrowser.mountBottleControls($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection,onInteract:()=>{playing=true;pendingPause=false;controller?.play();},onStatus:toast}):null;
- behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');
+ behaviorTools.update(frame(),guideLayer(),sceneSelection?.kind==='behavior');
 }
-function refresh(){if(!controller||!renderer)return;renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');updateTime();if($('rotation')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}}
+function refresh(){if(!controller||!renderer)return;renderer.update(frame());syncGuideOverlay(frame());animationGuides.update();meshTools.update(frame(),guideLayer(),inspector==='surface'&&!sceneSelection&&!selectedProp);contactTools.update(frame(),guideLayer(),sceneTools.contactsActive());behaviorTools.update(frame(),guideLayer(),sceneSelection?.kind==='behavior');updateTime();if($('rotation')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}}
 function rebuild(){
  bottleControls?.dispose();pointers?.dispose();controller?.dispose();controller=null;pendingSeek=null;pendingPause=false;
  if(sceneSelection&&!['behavior','actor-behavior','objects','scroll','motion-layers','game'].includes(sceneSelection.kind)&&!store.document[{group:'groups',actor:'actors',prop:'props',emitter:'emitters'}[sceneSelection.kind]]?.some(e=>e.id===sceneSelection.id))sceneSelection=null;if(!prop())selectedProp=null;if(!actor())selected=store.document.actors[0]?.id;
@@ -116,8 +122,11 @@ function rebuild(){
  const mine=++rebuildToken;prepareError=null;
  const activate=next=>{
   controller=next;
+  // A worker that stops (failed module, crash) is cleared: its last frame stays off screen, Feel and other
+  // tools see no controller, and the body mode can still be changed back through transact+rebuild.
+  if(next.stats?.execution==='worker'){const report=next.onError;next.onError=error=>{report?.(error);if(next.stats.execution==='failed')lost(next,error);};}
   behaviorTools.attachController?.(controller);
-  controller.subscribe(e=>{sound.handle(e);if(e.type==='error')toast(e.message);});
+  controller.subscribe(e=>{sound.handle(e);if(e.type==='error'&&!prepareError)toast(e.message);});
   if(pendingSeek!==null){const t=pendingSeek;pendingSeek=null;effectsTime=t;controller.seek(t);}
   if(pendingPause){pendingPause=false;controller.pause();}
  };
@@ -126,14 +135,14 @@ function rebuild(){
  const create=features=>runtimeCandidate?createIllustrationController(store.document,{...features,reducedMotion:reduced()}):new (typeof Worker==='undefined'?SceneController:WorkerSceneController)(store.document,{...features,reducedMotion:reduced()});
  const features=(!store.document.fluid||bottleBrowser)&&(runtimeCandidate?currentPreviewFeatures:currentSceneProviders)(store.document);
  if(features){
-  activate(create(features));
+  try{activate(create(features));}catch(e){controller=null;prepareError='Could not start the scene simulation: '+e.message+' Set physical actors back to Animated, or reload Studio to retry.';toast(prepareError);}
  }else{
   behaviorTools.attachController?.(null);
   const doc=store.document;
   Promise.all([(runtimeCandidate?loadPreviewFeatures:loadSceneProviders)(doc),loadBottleBrowser(doc)]).then(([loaded])=>{
    if(mine!==rebuildToken)return;
    if(!loaded||runtimeCandidate&&!supportsIllustration(doc,loaded))throw new Error('Scene runtime providers could not be loaded.');
-   activate(create(loaded));
+   try{activate(create(loaded));}catch(e){controller=null;throw e;}
    mount();if(sceneSelection)drawInspector();refresh();last=null;
   }).catch(e=>{
    if(mine!==rebuildToken)return;
@@ -145,6 +154,12 @@ function rebuild(){
  $('undo').disabled=!store.past.length;$('redo').disabled=!store.future.length;
  $('delete').disabled=$('duplicate').disabled=!actor();
  drawProps();drawLibrary();drawHierarchy();drawInspector();drawTimeline();drawDemo();mount();updateTime();last=null;
+}
+function lost(failed,error){
+ if(controller!==failed)return;
+ bottleControls?.dispose();pointers?.dispose();bottleControls=null;pointers=null;controller=null;behaviorTools.attachController?.(null);
+ prepareError='The scene simulation stopped: '+error.message+' Set physical actors back to Animated, or reload Studio to retry.';
+ mount();toast(prepareError);
 }
 function drawLibrary(){
  // The original SVG wwwzard stays for upgrading old documents and the archived page, not for new scenes.
@@ -259,13 +274,19 @@ function drawLighting(){
 
 function changeBehavior(patch){
  if(!actor())return;const index=store.document.actors.indexOf(actor()),next=behaviorConfig({...actor().behavior,...patch});
- try{controller?.setBehavior(selected,next);store.transact([set(['actors',index,'behavior'],next)]);persist();drawInspector();$('undo').disabled=!store.past.length;refresh();}catch(e){toast(e.message);}
+ // The runtime illustration controller plays animated actors only. A physical mode moves the scene to the
+ // simulation worker (rebuild picks it), so Planck never steps on Studio's main thread.
+ // Without a live controller (still preparing, or a stopped worker) the change is committed and the scene rebuilt,
+ // so an author can always return an actor to Animated.
+ if(!controller||controller.stats?.execution==='failed'||next.mode!=='animated'&&canUseIllustrationPreview(store.document)){transact([set(['actors',index,'behavior'],next)]);return;}
+ try{controller.setBehavior(selected,next);}catch(e){toast(e.message);return;}
+ store.transact([set(['actors',index,'behavior'],next)]);persist();drawInspector();$('undo').disabled=!store.past.length;$('redo').disabled=!store.future.length;refresh();
 }
 function runInteraction(name){
  if(!actor()||!controller)return;
  if(['drop','toss'].includes(name)&&behaviorConfig(actor().behavior).mode==='animated')changeBehavior({mode:name==='toss'?'floating':'protective'});
  if(reduced()&&['drop','toss'].includes(name)){toast('Choose Motion on to test falls and floating.');return;}
- controller.interact(selected,name);refresh();
+ try{controller?.interact(selected,name);}catch(e){toast(e.message);}refresh();
 }
 function drawFeel(){
  const a=actor(),b=behaviorConfig(a.behavior),hasPhysics=!!pack().physics;
@@ -396,13 +417,13 @@ function drawPropInspector(){
  else{for(const k of ['width','height','x','y','friction','bounce'])$('box-'+k).onchange=e=>editProp({collider:{...c,[k]:Number(e.target.value)}});$('prop-enabled').onchange=e=>editProp({collider:{...c,enabled:e.target.checked}});$('fit-box').onclick=()=>editProp({collider:{...c,x:0,y:0,width:p.width,height:p.height}});}
  $('remove-prop').onclick=()=>{const next=removeSceneEntity(store.document,'prop',p.id);transact(['props','contacts','game'].filter(k=>next[k]!==undefined).map(k=>set([k],next[k])));};
 }
-function scenePoint(x,y){const svg=$('art').querySelector('svg');if(svg)return new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());const rect=($('art').querySelector('canvas')||$('art')).getBoundingClientRect();return {x:(x-rect.left)/rect.width*store.document.bounds.width,y:(y-rect.top)/rect.height*store.document.bounds.height};}
+function scenePoint(x,y){return scenePointIn($('art'),store.document,x,y);}
 $('props').onchange=e=>selectProp(e.target.value);
 $('add-prop').onclick=()=>{sceneSelection=null;const {width:w,height:h}=store.document.bounds,id='prop-'+Date.now().toString(36),width=Math.min(220,w*.65),height=20;selectedProp=id;propPanel='shape';transact([set(['props'],[...(store.document.props||[]),{id,name:'Platform',x:w/2,y:h-15,width,height,rotation:0,fill:'#b9c8c2',collider:{enabled:true,width,height,x:0,y:0,friction:.75,bounce:.1}}])]);};
 $('show-colliders').onclick=()=>{colliders=!colliders;$('show-colliders').classList.toggle('active',colliders);mount();};
 function localPoint(actorId,x,y){const g=$('art').querySelector(`[data-actor="${actorId}"]`);return new DOMPoint(x,y).matrixTransform(g.getScreenCTM().inverse());}
 $('stage').addEventListener('pointerdown',e=>{if(e.button===0&&(behaviorTools.handlePointerDown?.(e,scenePoint)||actorBehaviorTools.handlePointerDown?.(e,scenePoint))){e.stopPropagation();$('stage').setPointerCapture(e.pointerId);}},true);
-$('stage').addEventListener('pointermove',e=>{if(behaviorTools.handlePointerMove?.(e,scenePoint)||actorBehaviorTools.handlePointerMove?.(e,scenePoint)){e.stopPropagation();if(controller)behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');}},true);
+$('stage').addEventListener('pointermove',e=>{if(behaviorTools.handlePointerMove?.(e,scenePoint)||actorBehaviorTools.handlePointerMove?.(e,scenePoint)){e.stopPropagation();if(controller)behaviorTools.update(frame(),guideLayer(),sceneSelection?.kind==='behavior');}},true);
 $('stage').addEventListener('pointerup',e=>{if(behaviorTools.handlePointerUp?.()||actorBehaviorTools.handlePointerUp?.()){e.stopPropagation();}},true);
 $('stage').addEventListener('pointercancel',()=>{behaviorTools.handlePointerUp?.();actorBehaviorTools.handlePointerUp?.();},true);
 $('stage').onpointerdown=e=>{
@@ -427,9 +448,9 @@ function tick(now){const dt=last===null||document.hidden?0:Math.min((now-last)/1
  if(scenario){const t=(now-scenario.start)/1000;offset={x:scenario.origin.x+Math.sin(Math.min(t/.9,1)*Math.PI*2)*95,y:scenario.origin.y-Math.sin(Math.min(t/.9,1)*Math.PI)*25};$('stage').style.transform=`translate(${offset.x}px,${offset.y}px)`;if(t>.9)scenario=null;}
  if(playing&&!reduced())effectsTime+=dt;controller.animationPlaying=sceneSelection?playing:tab==='timeline'||playing;controller.sampleHost({...offset,time:now/1000});controller.step(drag?.type==='prop'?0:dt);
  if(playing&&!reduced()&&pack()&&!sceneSelection){if(tab==='timeline')previewTime=(previewTime+dt)%pack().clips[clip].duration;else{const r=selectedRuntime();previewTime=r.runtime.layers[0].time%pack().clips[pack().states[r.runtime.layers[0].state].clip].duration;}}
- renderer.update(frame());animationGuides.update();meshTools.update(frame(),$('art').querySelector('svg'),inspector==='surface'&&!sceneSelection&&!selectedProp);updateTime();if(playing&&$('rotation')&&document.activeElement!==$('rotation-number')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}
+ renderer.update(frame());syncGuideOverlay(frame());animationGuides.update();meshTools.update(frame(),guideLayer(),inspector==='surface'&&!sceneSelection&&!selectedProp);updateTime();if(playing&&$('rotation')&&document.activeElement!==$('rotation-number')){$('rotation').value=baseValue();$('rotation-number').value=Math.round(baseValue()*(['bend','opacity'].includes(channel())?100:10))/(['bend','opacity'].includes(channel())?100:10);}
  const s=selectedRuntime()?.spring;
- behaviorTools.update(controller.frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');contactTools.update(frame(),$('art').querySelector('svg'),sceneTools.contactsActive());actorBehaviorTools.update?.(controller.frame());
+ behaviorTools.update(controller.frame(),guideLayer(),sceneSelection?.kind==='behavior');contactTools.update(frame(),guideLayer(),sceneTools.contactsActive());actorBehaviorTools.update?.(controller.frame());
  $('status').textContent=sceneSelection?`Scene · ${store.document.groups?.length||0} folders · ${store.document.emitters?.length||0} effects`:`${(n=>n+' character'+(n===1?'':'s'))(sceneCharacters(store.document).length)} · ${controller.stats?'Worker '+controller.stats.computeMs.toFixed(1)+' ms':'Main thread'} · ${title(joint)} · ${title(selectedRuntime()?.response.state||'calm')}${Object.keys(overrides).length?' · Unsaved pose, add a key':''}`;
  if($('scene-time')&&document.activeElement!==$('scene-time'))$('scene-time').value=Math.min(+$('scene-time').max,controller.frame().time);
  if($('effect-time')&&document.activeElement!==$('effect-time'))$('effect-time').value=Math.min(60,effectsTime);

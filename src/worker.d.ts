@@ -23,6 +23,10 @@ export class WorkerSceneController {
  pointer(command:PointerCommand):void;
  dispatch(event:string,payload?:BehaviorPayload):boolean;setVariable(name:string,value:boolean|number):void;
  triggerEnsemble(type:'conversation'|'doze'|'meteor'|'share'|'share-missed'|'share-help'|'burn'|'fire-off'|'fire-relight'|'fire-on'|'food-throw'|'face-shoo',payload?:BehaviorPayload):void;
+ /** Host look/walk preview (lookAt, moveTo, cancelMotion), logged for seek and replay. Needs a graph-kernel scene. */
+ kernelAction(action:Extract<import('./behaviors.js').KernelAction,{type:'lookAt'|'moveTo'|'cancelMotion'}>):boolean;
+ /** Live gaze and locomotion state, or null without a graph kernel. */
+ kernelState():{gaze:Record<string,unknown>|null;locomotion:Record<string,unknown>|null}|null;
  walkTo(actor:string,x:number):void;
  setInput(actor:string,name:string,value:string|number|boolean):void;setBehavior(actor:string,settings:BehaviorSettings):void;interact(actor:string,type:Interaction,strength?:number):void;
  previewClip(actor:string,clip:string,time:number,overrides?:Record<string,number>):Frame;clearPreview(actor:string):void;

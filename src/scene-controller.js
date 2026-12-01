@@ -4,6 +4,7 @@ import {BehaviorKernel} from './behavior-kernel.js';
 import {GazeRuntime} from './gaze.js';
 import {LocomotionRuntime} from './locomotion.js';
 import {kernelNeeded} from './kernel-refs.js';
+import {kernelActionError} from './kernel-validation.js';
 import {applyMotionLayers} from './motion-layers.js';
 import {ReplayCheckpoints} from './replay-checkpoints.js';
 import {captureIllustrationState,restoreIllustrationState} from './illustration-checkpoint.js';
@@ -133,6 +134,14 @@ export class SceneController {
     const frame=this.frame().actors.find(f=>f.id===actorId);a.recovery=new RecoveryMotion(this.document,a.actor,a.pack,frame,{walkX:x});
     if(!this.replaying)this.record({type:'walk',actor:actorId,x});
   }
+  /** A host-issued look or walk (Studio's live previews), run as a graph would issue it and logged so seek and replay repeat it. */
+  kernelAction(action){
+    if(!this.kernel||!['lookAt','moveTo','cancelMotion'].includes(action?.type)||!this.document.actors.some(a=>a.id===action.actor))throw new Error('Kernel actions need a graph kernel scene, a lookAt, moveTo or cancelMotion type and an actor in the scene.');
+    const safe=structuredClone(action),error=kernelActionError(this.document,safe,{});if(error)throw new Error(error);
+    if(!this.replaying)this.record({type:'kernel',action:safe});this.kernel.action(safe);if(this.reducedMotion&&!this.applyingGraph)settleGraphs(this);return true;
+  }
+  /** Live gaze and walk state for inspectors: plain data, the same from a worker. */
+  kernelState(){const k=this.kernel;return k?structuredClone({gaze:k.gaze?.state??null,locomotion:k.locomotion?.state??null}):null;}
   previewClip(actorId, clip, time, overrides = {}) {
     const a = this.actors.find(a => a.actor.id === actorId);
     if (!a || !a.pack.clips[clip] || !Number.isFinite(time) || time < 0 || time > a.pack.clips[clip].duration) throw new Error('Invalid clip preview.');
@@ -278,7 +287,7 @@ export class SceneController {
     this.animationPlaying=true;this.reducedMotion=false;this.replaying=true;this.reset();let cursor=0,lastCheckpoint=0,replayedTicks=0;
     try {
       if(checkpoint){restoreIllustrationState(this,checkpoint.state);cursor=checkpoint.cursor;lastCheckpoint=checkpoint.time;}
-      const apply = () => { while (cursor < log.length && log[cursor].time <= this.time + 1e-9) { const e = log[cursor++]; if(e.type==='actor-variable')this.setActorVariable(e.actor,e.name,e.value);else if(e.type==='object')this.objectCommand(e.command);else if(e.type==='fluid'){this.replayFluidManualStep=e.manualStep;this.fluidInput(e.command);this.replayFluidManualStep=false;}else if(e.type==='pointer')this.pointer(e.command,!!e.reset);else if(e.type==='dispatch')this.dispatch(e.event,e.payload);else if(e.type==='variable')this.setVariable(e.name,e.value);else if(e.type==='ensemble')this.triggerEnsemble(e.event,e.payload);else if (e.type === 'input') this.setInput(e.actor, e.name, e.value); else if(e.type==='behavior')this.setBehavior(e.actor,e.value);else if(e.type==='walk')this.walkTo(e.actor,e.x);else if(e.type==='interaction')this.interact(e.actor,e.interaction,e.strength);else this.setAcceleration(e.ax, e.ay); } };
+      const apply = () => { while (cursor < log.length && log[cursor].time <= this.time + 1e-9) { const e = log[cursor++]; if(e.type==='actor-variable')this.setActorVariable(e.actor,e.name,e.value);else if(e.type==='object')this.objectCommand(e.command);else if(e.type==='fluid'){this.replayFluidManualStep=e.manualStep;this.fluidInput(e.command);this.replayFluidManualStep=false;}else if(e.type==='pointer')this.pointer(e.command,!!e.reset);else if(e.type==='dispatch')this.dispatch(e.event,e.payload);else if(e.type==='variable')this.setVariable(e.name,e.value);else if(e.type==='ensemble')this.triggerEnsemble(e.event,e.payload);else if (e.type === 'input') this.setInput(e.actor, e.name, e.value); else if(e.type==='behavior')this.setBehavior(e.actor,e.value);else if(e.type==='walk')this.walkTo(e.actor,e.x);else if(e.type==='kernel')this.kernelAction(e.action);else if(e.type==='interaction')this.interact(e.actor,e.interaction,e.strength);else this.setAcceleration(e.ax, e.ay); } };
       while(this.time+STEP<=time+1e-9){apply();this.tick();replayedTicks++;if(pool.enabled&&this.time-lastCheckpoint>=pool.interval-1e-9){
         // Planck bodies require solver/contact snapshots; never cache transforms alone.
         if(this.actors.every(a=>a.behavior.mode==='animated'&&!a.physics&&!a.recovery)){try{pool.store(this.time,cursor,captureIllustrationState(this));}catch(error){pool.reason=error.message;}}else pool.reason='Physical solver states replay from the last animated checkpoint or zero.';

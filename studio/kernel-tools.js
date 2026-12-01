@@ -1,4 +1,5 @@
-import {resolveTarget} from '../src/scene-targets.js';
+import {resolveTarget,rootJoint} from '../src/scene-targets.js';
+import {PROFILE} from '../src/profile-band.js';
 import {spatialKinematics} from '../src/spatial.js';
 import {forwardKinematics} from '../src/index.js';
 import {
@@ -440,6 +441,22 @@ function anchorReferences(doc,name){
  return [...new Set(refs)];
 }
 
+/**
+ * Live look/walk previews share one path for every controller: SceneController and the simulation
+ * worker take a logged `kernelAction` (seek and replay repeat it); the runtime illustration
+ * controller runs its kernel directly. A rejected action reaches the author as a notice.
+ */
+function runKernelAction(c,action,kind){
+ if(c?.kernelAction){c.kernelAction(action);return true;}
+ if(c?.kernel?.[kind]){c.kernel.action(action);return true;}
+ return false;
+}
+/** Gaze and locomotion state as plain data, from the controller or the worker's latest frame. */
+function kernelLive(c){
+ if(c?.kernelState)return c.kernelState();
+ return c?.kernel?{gaze:c.kernel.gaze?.state??null,locomotion:c.kernel.locomotion?.state??null}:null;
+}
+
 /** Create the stateful manager for kernel tabs, live inspector, and canvas overlays. */
 export function createKernelTools({getDocument,change,graph,getController,play,notify,rerender}){
  let selectedRole='',selectedGaze='',selectedLoco='',selectedAnchor='';
@@ -586,9 +603,8 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
    if(el)el.onchange=()=>{if(el.value.trim()==='')return patch(item=>{delete item[key];});if(!numValid(el))return notify(msg);patch(item=>{item[key]=Number(el.value);});};
   }
   const runPreview=(x,y)=>{
-   const c=getController();
-   if(!c?.kernel?.gaze)return notify('Live gaze preview needs the main-thread illustration controller.');
-   c.kernel.action({type:'lookAt',actor:entry.actor,target:{type:'point',x,y}});
+   if(!Number.isFinite(x)||!Number.isFinite(y))return notify('Pick or enter a look target first.');
+   try{if(!runKernelAction(getController(),{type:'lookAt',actor:entry.actor,target:{type:'point',x,y}},'gaze'))return notify('The scene is still preparing. Try the look preview again.');}catch(error){return notify(error.message);}
    play();
   };
   $('gaze-guides').onchange=e=>{showGazeGuide=e.target.checked;};
@@ -596,7 +612,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   $('gaze-preview-y').onchange=e=>{if(numValid(e.target)){gazePreview.y=Number(e.target.value);runPreview(gazePreview.x,gazePreview.y);}};
   $('gaze-preview-pick').onclick=()=>startPick('Click on the canvas to preview gaze look-target.',(x,y)=>{gazePreview={x:round1(x),y:round1(y)};runPreview(gazePreview.x,gazePreview.y);});
   $('gaze-preview-run').onclick=()=>runPreview(gazePreview.x,gazePreview.y);
-  $('gaze-preview-clear').onclick=()=>{const c=getController();if(c?.kernel?.gaze){c.kernel.action({type:'lookAt',actor:entry.actor,target:{type:'clear'}});play();}};
+  $('gaze-preview-clear').onclick=()=>{try{if(runKernelAction(getController(),{type:'lookAt',actor:entry.actor,target:{type:'clear'}},'gaze'))play();}catch(error){notify(error.message);}};
   $('gaze-remove').onclick=()=>{
    const refs=[];
    for(const g of [d.behaviorGraph,...(d.actorBehaviors||[]).map(s=>s.graph)].filter(Boolean))for(const a of graphActionLists(g).flat())if(a?.type==='lookAt'&&(a.actor===selectedGaze||roleMayHold(d,a.actor,selectedGaze)))refs.push(a.type);
@@ -626,7 +642,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
     +`<div class="two-col">${select('loco-space','Moves',[['pose','Root pose offset'],['placement','Placement and ground (feet)']],entry.space||'pose')}${select('loco-posture','Posture while away',[['','None'],...Object.keys(pack.clips).map(c=>[c,c])],entry.posture||'')}</div>`
     +(pack.spatial?input('loco-turn','Turn to face the walk (°/s)',entry.turn??'','number','min="1" max="2000" step="any" placeholder="Off"'):'')
     +(Object.keys(d.anchors||{}).length?`<fieldset class="kernel-sub"><legend>Anchor spots</legend><p class="note">Where this actor stands when it walks to an anchor. Leave blank to walk to the anchor itself (minus the stop distance).</p>${Object.keys(d.anchors).map((name,k)=>`<div class="two-col">${input('loco-spot-x-'+k,name+' · X',entry.spots?.[name]?.x??'','number','min="-10000" max="10000" step="any" placeholder="Anchor"')}${input('loco-spot-y-'+k,name+' · Y',entry.spots?.[name]?.y??'','number','min="-10000" max="10000" step="any" placeholder="Anchor"')}</div>${button('loco-spot-pick-'+k,'Pick spot for '+name)}`).join('')}</fieldset>`:'')
-    +`<fieldset class="kernel-sub"><legend>Avoid circle (drawn on canvas)</legend><label class="face-auto"><input id="loco-avoid-enabled" type="checkbox" ${entry.avoid?'checked':''} ${entry.mode==='arc'?'disabled':''}>Enable avoid circle${entry.mode==='arc'?' (required for arc)':''}</label><label class="face-auto"><input id="loco-guides" type="checkbox" ${showAvoid?'checked':''}>Show avoid circle on canvas</label>${entry.avoid?`<div class="two-col">${input('loco-avoid-x','Center X',entry.avoid.x,'number','min="-10000" max="10000" step="any" required')}${input('loco-avoid-y','Center Y',entry.avoid.y,'number','min="-10000" max="10000" step="any" required')}</div>${input('loco-avoid-radius','Radius (px)',entry.avoid.radius,'number','min="1" max="2000" step="any" required')}${button('loco-avoid-pick','Place center on canvas')}`:''}</fieldset>`
+    +`<fieldset class="kernel-sub"><legend>Avoid circle (drawn on canvas)</legend><label class="face-auto"><input id="loco-avoid-enabled" type="checkbox" ${entry.avoid?'checked':''} ${entry.mode==='arc'?'disabled':''}>Enable avoid circle${entry.mode==='arc'?' (required for arc)':''}</label><label class="face-auto"><input id="loco-guides" type="checkbox" ${showAvoid?'checked':''}>Show walk guides on canvas (avoid circle, anchor spots, facing)</label>${entry.avoid?`<div class="two-col">${input('loco-avoid-x','Center X',entry.avoid.x,'number','min="-10000" max="10000" step="any" required')}${input('loco-avoid-y','Center Y',entry.avoid.y,'number','min="-10000" max="10000" step="any" required')}</div>${input('loco-avoid-radius','Radius (px)',entry.avoid.radius,'number','min="1" max="2000" step="any" required')}${button('loco-avoid-pick','Place center on canvas')}`:''}</fieldset>`
     +`<fieldset class="kernel-sub"><legend>Try walk now</legend><div class="two-col">${input('loco-preview-x','Goal X',locoPreview.x??0,'number','min="0" max="'+d.bounds.width+'" step="any"')}${input('loco-preview-y','Goal Y',locoPreview.y??0,'number','min="0" max="'+d.bounds.height+'" step="any"')}</div><div class="two-col">${button('loco-preview-pick','Pick & walk')}${button('loco-preview-walk','Walk to point')}</div>${button('loco-preview-cancel','Cancel walk')}</fieldset>`
     +button('loco-remove','Remove locomotion profile'):'');
   wirePickBanner(fields);
@@ -671,16 +687,15 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
    $('loco-avoid-pick').onclick=()=>startPick('Click on the canvas to place the avoid circle center.',(x,y)=>patch(item=>{item.avoid={...item.avoid,x:round1(x),y:round1(y)};}));
   }
   const runWalk=(x,y)=>{
-   const c=getController();
-   if(!c?.kernel?.locomotion)return notify('Live walk preview needs the main-thread illustration controller.');
-   c.kernel.action({type:'moveTo',actor:entry.actor,target:{type:'point',x,y}});
+   if(!Number.isFinite(x)||!Number.isFinite(y))return notify('Pick or enter a walk goal first.');
+   try{if(!runKernelAction(getController(),{type:'moveTo',actor:entry.actor,target:{type:'point',x,y}},'locomotion'))return notify('The scene is still preparing. Try the walk preview again.');}catch(error){return notify(error.message);}
    play();
   };
   $('loco-preview-x').onchange=e=>{if(numValid(e.target))locoPreview.x=Number(e.target.value);};
   $('loco-preview-y').onchange=e=>{if(numValid(e.target))locoPreview.y=Number(e.target.value);};
   $('loco-preview-pick').onclick=()=>startPick('Click on the canvas to walk this actor there.',(x,y)=>{locoPreview={x:round1(x),y:round1(y)};runWalk(locoPreview.x,locoPreview.y);});
   $('loco-preview-walk').onclick=()=>runWalk(locoPreview.x,locoPreview.y);
-  $('loco-preview-cancel').onclick=()=>{const c=getController();if(c?.kernel?.locomotion){c.kernel.action({type:'cancelMotion',actor:entry.actor});play();}};
+  $('loco-preview-cancel').onclick=()=>{try{if(runKernelAction(getController(),{type:'cancelMotion',actor:entry.actor},'locomotion'))play();}catch(error){notify(error.message);}};
   $('loco-remove').onclick=()=>{
    const refs=[];
    for(const g of [d.behaviorGraph,...(d.actorBehaviors||[]).map(s=>s.graph)].filter(Boolean))for(const a of graphActionLists(g).flat())if(['moveTo','cancelMotion'].includes(a?.type)&&(a.actor===selectedLoco||roleMayHold(d,a.actor,selectedLoco)))refs.push(a.type);
@@ -770,8 +785,9 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   const timers=[...(g?.timers||[]).map(t=>({scope:'scene',time:g.time||0,...t})),...(c?.actorBehaviors?.scopes||[]).flatMap(s=>(s.runtime.timers||[]).map(t=>({scope:s.spec.actor,time:s.runtime.time||0,...t})))];
   setLiveSection('live-timers',timers.length?timers.map(t=>`<div class="kernel-live-row"><strong>${esc(t.id)}</strong><span>${esc(t.scope)} → ${esc(t.event)} in ${Math.max(0,t.due/1e6-t.time).toFixed(2)}s</span></div>`).join(''):'<p class="note">No running timers.</p>');
 
-  const walks=c?.kernel?.locomotion?.state?.walks||{};
-  const offsets=c?.kernel?.locomotion?.state?.offsets||{};
+  const live=kernelLive(c);
+  const walks=live?.locomotion?.walks||{};
+  const offsets=live?.locomotion?.offsets||{};
   const walkEntries=Object.entries(walks);
   const offsetEntries=Object.entries(offsets).filter(([a])=>!walks[a]);
   setLiveSection('live-walks',walkEntries.length||offsetEntries.length
@@ -781,7 +797,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
    ].join('')
    :'<p class="note">No active walks.</p>');
 
-  const gazeState=c?.kernel?.gaze?.state||{};
+  const gazeState=live?.gaze||{};
   const gazeEntries=Object.entries(gazeState);
   setLiveSection('live-gaze',gazeEntries.length
    ?gazeEntries.map(([a,s])=>`<div class="kernel-live-row"><strong>${esc(a)}</strong><span>${s.target?esc(formatTarget(s.target)):'easing to neutral'} (${s.x.map(v=>Math.round(v)+'°').join(', ')})</span></div>`).join('')
@@ -813,8 +829,12 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   const doc=getDocument();
   const drawAnchors=showAnchors&&activePage==='anchors'&&doc.anchors&&Object.keys(doc.anchors).length>0;
   const drawAvoid=showAvoid&&activePage==='locomotion'&&(doc.locomotion||[]).some(e=>e.avoid);
+  const walker=showAvoid&&activePage==='locomotion'?(doc.locomotion||[]).find(e=>e.actor===selectedLoco):null;
+  const walkerActor=walker&&doc.actors.find(a=>a.id===walker.actor),walkerPack=walkerActor&&doc.packs[walkerActor.pack];
+  const drawSpots=!!walker&&Object.keys(walker.spots||{}).some(name=>doc.anchors?.[name]);
+  const drawBand=!!walker?.turn&&!!walkerPack?.spatial&&!!frame?.actors?.some(a=>a.id===walker.actor);
   const drawGaze=showGazeGuide&&activePage==='gaze'&&selectedGaze&&gazePreview.x!==null&&gazePreview.y!==null;
-  if(!drawAnchors&&!drawAvoid&&!drawGaze){layer?.remove();return;}
+  if(!drawAnchors&&!drawAvoid&&!drawGaze&&!drawSpots&&!drawBand){layer?.remove();return;}
   if(!layer){
    layer=document.createElementNS('http://www.w3.org/2000/svg','g');
    layer.dataset.kernelGuides='';
@@ -836,6 +856,36 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
      +`<text x="${cx+9}" y="${cy-8}" font-size="10" fill="${color}" pointer-events="none">avoid: ${esc(e.actor)}</text>`
      +`</g>`);
    }
+  }
+  // Where the selected walker stands for each anchor: a foot mark joined to the anchor it serves.
+  if(drawSpots){
+   for(const [name,spot] of Object.entries(walker.spots||{})){
+    const t=doc.anchors?.[name];if(!t)continue;
+    const anchor=t.type==='point'?{x:t.x,y:t.y}:(frame?resolveTarget(doc,frame,t):null);
+    chunks.push(`<g data-spot-guide="${esc(name)}" pointer-events="none">`
+     +(anchor?`<path d="M${anchor.x} ${anchor.y}L${spot.x} ${spot.y}" stroke="#3a7d7c" stroke-width="1.2" stroke-dasharray="2 3" fill="none"/>`:'')
+     +`<ellipse cx="${spot.x}" cy="${spot.y}" rx="9" ry="3.5" fill="#3a7d7c" fill-opacity=".18" stroke="#3a7d7c" stroke-width="1.5"/>`
+     +`<text x="${spot.x+11}" y="${spot.y+12}" font-size="10" fill="#3a7d7c">${esc(walker.actor)} · ${esc(name)}</text>`
+     +`</g>`);
+   }
+  }
+  // Turn-to-face: a floor dial at the walker's feet. The shaded wedges are the edge-on profile band the
+  // walker never holds; the needle is the root yaw on screen (0° faces the viewer).
+  if(drawBand){
+   // Drawn at the ground point the walker is measured from: a placement-space walk moves the frame
+   // placement and ground line, a pose-space walk only the live offset.
+   const f=frame.actors.find(a=>a.id===walker.actor),p=f.placement||walkerActor.transform,yaw=f.pose?.[rootJoint(walkerPack)+'.yaw']??0;
+   const o=walker.space==='placement'?null:kernelLive(getController())?.locomotion?.offsets?.[walker.actor];
+   const t={x:p.x+(o?.x||0),y:(f.groundY??walkerActor.groundY??p.y)+(o?.y||0),scale:p.scale};
+   const rx=30*Math.abs(t.scale||1),ry=rx*.38,at=deg=>[t.x+rx*Math.sin(deg*Math.PI/180),t.y+ry*Math.cos(deg*Math.PI/180)];
+   const wedge=side=>{const pts=[];for(let d=90-PROFILE;d<=90+PROFILE+1e-9;d+=4)pts.push(at(side*d));return `M${t.x} ${t.y}`+pts.map(([x,y])=>`L${x.toFixed(1)} ${y.toFixed(1)}`).join('')+'Z';};
+   const edge=Math.abs(Math.abs(((yaw%360)+540)%360-180)-90)<PROFILE,[nx,ny]=at(yaw);
+   chunks.push(`<g data-band-guide="${esc(walker.actor)}" data-edge-on="${edge}" pointer-events="none">`
+    +`<ellipse cx="${t.x}" cy="${t.y}" rx="${rx}" ry="${ry}" fill="none" stroke="#8a7e95" stroke-width="1" opacity=".6"/>`
+    +`<path d="${wedge(1)}${wedge(-1)}" fill="#c94d3b" fill-opacity=".16"/>`
+    +`<path d="M${t.x} ${t.y}L${nx.toFixed(1)} ${ny.toFixed(1)}" stroke="${edge?'#c94d3b':'#2f74c0'}" stroke-width="2" stroke-linecap="round"/>`
+    +`<text x="${t.x+rx+4}" y="${t.y+3}" font-size="10" fill="#8a7e95">facing ${Math.round(((yaw%360)+540)%360-180)}°</text>`
+    +`</g>`);
   }
   if(drawAnchors){
    for(const [name,t] of Object.entries(doc.anchors||{})){
@@ -929,11 +979,7 @@ export function createKernelTools({getDocument,change,graph,getController,play,n
   dragHandle.moved=true;
   if(dragHandle.kind==='gaze'){
    gazePreview={x:dragHandle.x,y:dragHandle.y};
-   const c=getController();
-   if(c?.kernel?.gaze&&selectedGaze){
-    c.kernel.action({type:'lookAt',actor:selectedGaze,target:{type:'point',x:dragHandle.x,y:dragHandle.y}});
-    play();
-   }
+   try{if(selectedGaze&&runKernelAction(getController(),{type:'lookAt',actor:selectedGaze,target:{type:'point',x:dragHandle.x,y:dragHandle.y}},'gaze'))play();}catch(error){notify(error.message);}
   }
   return true;
  }

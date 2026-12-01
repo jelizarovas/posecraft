@@ -41,6 +41,10 @@ new PerformanceRetargeter(scene.packs[scene.actors[0].pack]);
 background.walkTo("ona",200);
 background.setBehavior("ona",{autoRecover:true});
 player.walkTo("ona",200);
+const looked:boolean=player.kernelAction({type:"lookAt",actor:"ona",target:{type:"point",x:10,y:20}});background.kernelAction({type:"moveTo",actor:"ona",target:{type:"anchor",name:"door"}});background.kernelAction({type:"cancelMotion",actor:"ona"});
+const liveKernel=player.kernelState()??background.kernelState();void looked;void liveKernel?.gaze;
+// @ts-expect-error kernelAction takes look and walk commands only
+player.kernelAction({type:"say",id:"hi",actor:"ona",text:"hi"});
 import {PhoneMotion,MotionSignal} from "posecraft/device-motion";
 const phone=new PhoneMotion({onStatus:message=>console.log(message)});
 phone.signal.sample(performance.now()).ax;
