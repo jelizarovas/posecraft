@@ -144,24 +144,40 @@ function shapeFromBend(clip, shape, from = .42) {
 }
 
 function feelingClips(clips) {
-  const {work, curious, frustrated, greet, rest} = clips;
+  const {work, curious, greet, rest} = clips;
   const chin = heldPose(curious, 1);
-  // Earlier in the clench, so the near fist rests on the keys rather than at
-  // the keyboard's front corner, where the angry lean would push it into the desk.
-  const fists = heldPose(frustrated, .4);
   const farOnly = amount => { const pose = withdrawn(rest, amount); for (const key of Object.keys(pose)) if (!/^(right|farRetract)/.test(key)) delete pose[key]; return pose; };
   const nearOnly = amount => { const pose = withdrawn(rest, amount); for (const key of Object.keys(pose)) if (/^(right|farRetract)/.test(key)) delete pose[key]; return pose; };
   return {
     // His ordinary state is the work loop itself.
     'feel-neutral': retime(work, work.duration),
-    // Quicker, steadier keystrokes, hunched toward the screen.
-    'feel-focused': retime(work, 3.6, {'torso.y': wave(3.6, .8, 4, 0, .8), 'torso.bend': hold(3.6, .4), 'hatTip.bend': wave(3.6, .05, 2, 0, .05)}),
-    // Light bounce on every phrase; the hat tip swings after the body.
+    // Pressed in toward the screen: shoulders hunched and slid forward, the
+    // brim held level just over the lid, the crown stiff. Quick, even typing
+    // with no bob; he creeps a little closer, then resets with a short breath.
+    'feel-focused': retime(work, 3.6, {
+      'torso.x': [[0, 7], [2.8, 9.5], [3.1, 9.5], [3.6, 7]],
+      'torso.y': [[0, 2.5], [2.8, 3.5], [3.1, 2], [3.6, 2.5]],
+      'torso.bend': hold(3.6, .42),
+      // The lean tips the torso; the arms turn back by the same angle so
+      // both hands slide forward on the keys instead of sinking into them.
+      'torso.rotation': hold(3.6, 2.5),
+      'leftArm.rotation': hold(3.6, -2.5),
+      'rightArm.rotation': hold(3.6, -2.5),
+      'head.rotation': [[0, 2], [2.8, 3], [3.1, 1], [3.6, 2]],
+      'hat.rotation': hold(3.6, -7),
+      'hatTip.bend': [[0, -.12], [3.6, -.12]],
+    }),
+    // Sitting back with the chin up: the brim tipped back toward the sky,
+    // shoulders high, a springy bounce on every phrase with the head bobbing
+    // a beat behind and the crown swinging wide after it. Hands stay typing.
     'feel-happy': retime(work, 4, {
-      'torso.y': wave(4, 2.2, 4, Math.PI / 2, -2.2),
-      'hat.y': wave(4, 1.6, 4, Math.PI / 2 - .6, -1.6),
-      'hatTip.bend': wave(4, .16, 4, -.9, .16),
-      'head.rotation': wave(4, 2.5, 2, 0, -1),
+      'torso.y': wave(4, 1.8, 4, Math.PI / 2, -3),
+      // Cancels the work loop's small hunch: he stays upright all phrase.
+      'torso.bend': hold(4, -.075),
+      'head.rotation': wave(4, 2.5, 4, Math.PI / 2 - .5, -10),
+      'hat.rotation': wave(4, 2.5, 4, Math.PI / 2 - 1, -6.5),
+      'hat.y': wave(4, 1.4, 4, Math.PI / 2 - .6, -1.6),
+      'hatTip.bend': wave(4, .22, 4, -.9, .22),
     }),
     // Throws the near hand up and pumps it, far hand bouncing on its lifted
     // cuff, then drops back to the keys for a beat before the next burst.
@@ -172,27 +188,32 @@ function feelingClips(clips) {
       'rightArm.bend': [[0, 0], [.4, farLift(5)], [up + .3, farLift(7)], [up + .6, farLift(5)], [up + .9, farLift(7)], [up + 1.2, farLift(5)], [down + .3, farLift(5)], [down + .6, 0], [3.2, 0]],
       'head.rotation': [[0, 0], [up, -4], [up + .4, 0], [up + .8, -4], [up + 1.2, 0], [3.2, 0]],
     })),
-    // Sinks forward and down: a deep hunch, head dropped toward the keys,
-    // brim low and level, both hands slid limp off the keys. A long still
-    // beat, one small breath in that lifts the shoulders and brim, then a
-    // heavier settle; the crown flops a beat after the brim lands.
-    'feel-sad': poseLoop(6, {...withdrawn(rest, maxWithdraw), 'leftHand.rotation': 4, 'rightHand.rotation': 10, 'torso.x': 4, 'torso.y': 3, 'torso.bend': .44, 'torso.rotation': 2, 'head.rotation': 7, 'hat.rotation': 3, 'hat.y': 1, 'hatTip.bend': .5}, {
-      'torso.y': [[0, 0], [2, 0], [3, -2.5], [3.3, -2.5], [4.5, 1.2], [5.2, .4], [6, 0]],
-      'torso.bend': [[0, 0], [2, 0], [3, -.14], [3.3, -.14], [4.5, .05], [6, 0]],
-      'head.rotation': [[0, 0], [2.1, 0], [3.1, -4], [3.35, -4], [4.6, 2], [6, 0]],
-      'hat.rotation': [[0, 0], [2.2, 0], [3.2, -2], [3.45, -2], [4.7, 1.5], [6, 0]],
-      'hatTip.bend': [[0, 0], [2.3, 0], [3.35, -.18], [3.6, -.18], [4.65, -.1], [5, .3], [5.4, .22], [6, 0]],
+    // Deflated: pulled back from the desk and sunk low, both hands slid limp
+    // off the keys into his lap, the head hung so the brim points at the
+    // floor and the crown flopped over it. Long stillness, one shaky breath
+    // in that barely lifts him, then a heavier sigh lower than before.
+    'feel-sad': poseLoop(6, {...withdrawn(rest, maxWithdraw), 'leftHand.rotation': 4, 'rightHand.rotation': 10, 'torso.x': -4, 'torso.y': 6, 'torso.bend': .38, 'head.rotation': 13, 'hat.rotation': 9, 'hat.y': 2.5, 'hatTip.bend': .95}, {
+      'torso.y': [[0, 0], [2, 0], [3, -2], [3.3, -2], [4.5, 1.2], [5.2, .5], [6, 0]],
+      'torso.bend': [[0, 0], [2, 0], [3, -.1], [3.3, -.1], [4.5, .06], [6, 0]],
+      'head.rotation': [[0, 0], [2.1, 0], [3.1, -4], [3.35, -4], [4.6, 1.5], [6, 0]],
+      'hat.rotation': [[0, 0], [2.2, 0], [3.2, -2.5], [3.45, -2.5], [4.7, 1.5], [6, 0]],
+      'hatTip.bend': [[0, 0], [2.3, 0], [3.35, -.25], [3.6, -.25], [4.65, -.1], [5, .05], [6, 0]],
       'leftHand.rotation': [[0, 0], [2, 0], [3, -3], [4.4, 1], [6, 0]],
       'rightHand.rotation': [[0, 0], [2.1, 0], [3.1, -3], [4.5, 1], [6, 0]],
     }),
-    // Clenched fists on the keyboard: a tremor and two hammering wrist beats
-    // per cycle, hunched with the crown bristling.
-    'feel-angry': poseLoop(1.8, {...fists, 'nearFist.bend': 1, 'torso.bend': .45, 'hatTip.bend': .2}, {
-      'leftHand.rotation': [[0, 0], [.18, -9], [.3, 3], [.45, 0], [.9, 0], [1.08, -9], [1.2, 3], [1.35, 0], [1.8, 0]],
-      'rightHand.rotation': [[0, 0], [.5, 0], [.68, 9], [.8, -3], [.95, 0], [1.4, 0], [1.58, 9], [1.7, -3], [1.8, 0]],
-      'torso.y': [[0, 0], [.3, 1.5], [.45, 0], [.8, 1.5], [.95, 0], [1.2, 1.5], [1.35, 0], [1.7, 1.5], [1.8, 0]],
-      'hatTip.bend': [[0, 0], [.3, .35], [.5, 0], [.8, .3], [1, 0], [1.2, .35], [1.4, 0], [1.7, .3], [1.8, 0]],
-      'torso.x': wave(1.8, .6, 6),
+    // Sat up tall and squared off, leaning at the screen with the near fist
+    // raised beside the brim and shaking at it, the brim jammed down steep
+    // and the crown bristling upright. Twice a cycle the far fist lifts and
+    // slams the keys (its arm turns back against the lean so it lands on
+    // them); the body jolts with it and the hat jumps.
+    'feel-angry': poseLoop(2.4, {...chestHand(.52), 'nearFist.bend': 1, 'leftArm.rotation': -3, 'leftHand.rotation': -6, 'rightHand.rotation': 8, 'rightArm.rotation': -5, 'torso.rotation': 5, 'torso.x': 6, 'torso.y': -2, 'torso.bend': .15, 'head.rotation': 7, 'hat.rotation': 7, 'hatTip.bend': 0}, {
+      'leftHand.rotation': shiver(2.4, 7, 4),
+      'waveNear.bend': shiver(2.4, .03, .02, 1.3),
+      'rightArm.bend': [[0, 0], [.55, 0], [.8, farLift(9)], [.9, 0], [1.75, 0], [2, farLift(9)], [2.1, 0], [2.4, 0]],
+      'rightHand.rotation': [[0, 0], [.55, 0], [.8, -6], [.9, 9], [1.1, 0], [1.75, 0], [2, -6], [2.1, 9], [2.3, 0], [2.4, 0]],
+      'torso.y': [[0, 0], [.8, -1], [.92, 2.5], [1.2, 0], [2, -1], [2.12, 2.5], [2.4, 0]],
+      'hat.y': [[0, 0], [.9, 0], [.98, -2.5], [1.25, 0], [2.1, 0], [2.18, -2.5], [2.4, 0]],
+      'hatTip.bend': [[0, 0], [.92, .3], [1.2, 0], [2.12, .3], [2.4, 0]],
     }),
     // Thrown back with the near hand flung up to the shoulder, fingers
     // spread, the far one lifted high off the keys behind the lid; the hat
@@ -302,9 +323,9 @@ function feelingClips(clips) {
 // that keep the hands on the keys avoid it.
 const expressions = {
   neutral: {},
-  happy: {'head.rotation': -3, 'hat.rotation': -2},
+  happy: {'head.rotation': -4, 'hat.rotation': -3},
   excited: {'head.rotation': -5, 'hat.rotation': -3, 'torso.x': -1},
-  sad: {'torso.y': 3, 'head.rotation': 7, 'hat.rotation': 5, 'hat.y': 1},
+  sad: {'torso.y': 2, 'head.rotation': 4, 'hat.rotation': 3, 'hat.y': 1},
   angry: {'head.rotation': 5, 'hat.rotation': 7},
   surprised: {'torso.rotation': -4, 'head.rotation': -6, 'hat.rotation': -8},
   sleepy: {'torso.y': 2, 'torso.rotation': -4, 'torso.x': -3, 'head.rotation': -5, 'hat.rotation': 7, 'hat.y': 2},
@@ -312,7 +333,7 @@ const expressions = {
   scared: {'torso.rotation': -3, 'torso.x': -2, 'torso.y': 3, 'head.rotation': 5, 'hat.rotation': 5, 'hat.y': 2},
   hurt: {'torso.rotation': 3, 'torso.y': 2, 'head.rotation': -4, 'hat.rotation': -4},
   dizzy: {},
-  focused: {'head.rotation': 7, 'hat.rotation': 3, 'torso.x': 2},
+  focused: {'head.rotation': 4, 'torso.x': 2},
   relieved: {'torso.rotation': -3, 'torso.x': -2, 'torso.y': 1, 'head.rotation': 2, 'hat.rotation': 2},
   wink: {'hat.rotation': 3},
 };
