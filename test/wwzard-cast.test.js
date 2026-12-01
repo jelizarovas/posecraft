@@ -5,7 +5,7 @@ import {createWwzardCastPack, wwzardEmotions} from '../examples/wwzard-cast.js';
 import {assertDocument, validateDocument} from '../src/schema.js';
 import {SceneController, STEP} from '../src/scene.js';
 import {EpisodeController} from '../src/episode.js';
-import {armGaps, clampedChannels, drawnShape, wristDrift, wristSlip} from './helpers/wwzard-geometry.js';
+import {armGaps, clampedChannels, drawnShape, lidOcclusion, wristDrift, wristSlip} from './helpers/wwzard-geometry.js';
 import {poseDefaults, spatialKinematics} from '../src/spatial.js';
 import {interpolate} from '../src/index.js';
 
@@ -287,4 +287,21 @@ test('quiet emotions use their own hand shapes and silhouettes', () => {
   const range = Math.max(...seen.flatMap(a => seen.map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))));
   assert.ok(range * pxPerUnit >= 2, `shiver range ${(range * pxPerUnit).toFixed(2)} px`);
   assert.ok(step * pxPerUnit <= .8, `shiver step ${(step * pxPerUnit).toFixed(2)} px`);
+});
+
+// The near hand rests against the laptop lid's near edge at the keys, so the
+// lid (drawn above him) always covers a sliver of it. No emotion may push
+// the hand further behind the lid than his ordinary working pose does; a
+// leaning torso or a swaying orbit used to hide up to 38% of the palm.
+test('no emotion pushes the near hand further behind the lid than neutral', () => {
+  const pack = createDemo('expression-ensemble').packs.wwzard, worst = {};
+  for (const emotion of wwzardEmotions) {
+    const c = new SceneController(createDemo('expression-ensemble'));
+    c.setInput('wwzard', 'emotion', emotion); advance(c, 1.5);
+    let most = 0;
+    for (let t = 0; t < pack.clips['feel-' + emotion].duration; t += 1 / 15) { advance(c, 1 / 15); most = Math.max(most, lidOcclusion(pack, wizard(c).pose)); }
+    worst[emotion] = +most.toFixed(3);
+  }
+  assert.ok(worst.neutral <= .17, `neutral hides ${(worst.neutral * 100).toFixed(1)}% of the near hand`);
+  for (const emotion of wwzardEmotions) assert.ok(worst[emotion] <= worst.neutral + .015, `${emotion} hides ${(worst[emotion] * 100).toFixed(1)}% of the near hand (neutral ${(worst.neutral * 100).toFixed(1)}%)`);
 });
