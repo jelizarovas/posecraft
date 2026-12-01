@@ -6,14 +6,16 @@ const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const INHERIT=Object.freeze({$inherit:true});
 
-// Smallest RFC 7386 patch from base to value; the caller verifies that it reproduces the value.
-function patchFrom(base,value){
+// Smallest RFC 7386 patch from base to value; the caller verifies that it reproduces the value. `eq` decides which
+// values are unchanged: exact JSON for the exporter, content in any key order for Studio (`deep`).
+function patchFrom(base,value,eq=same){
   if(!plain(base)||!plain(value))return value;
   const patch={};
   for(const key of Object.keys(base))if(!Object.hasOwn(value,key))patch[key]=null;
-  for(const [key,item] of Object.entries(value))if(!same(base[key],item))patch[key]=patchFrom(base[key],item);
+  for(const [key,item] of Object.entries(value))if(!eq(base[key],item))patch[key]=patchFrom(base[key],item,eq);
   return patch;
 }
+const empty=value=>plain(value)&&!Object.keys(value).length;
 const merge=(base,patch)=>{if(!plain(patch))return patch;const out=plain(base)?{...base}:{};for(const [k,v] of Object.entries(patch)){if(v===null)delete out[k];else out[k]=merge(out[k],v);}return out;};
 // JSON with object keys sorted at every depth; arrays keep their order.
 const sorted=value=>Array.isArray(value)?value.map(sorted):plain(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])])):value;
@@ -21,7 +23,7 @@ const sameContent=(a,b)=>JSON.stringify(sorted(a))===JSON.stringify(sorted(b));
 // With `deep`, every equal value anywhere inside an object becomes {$inherit:true}, however short, so a later
 // library edit of it still reaches the scene; differing objects are described recursively.
 function deriveValue(value,base){
-  if(same(value,base))return INHERIT;
+  if(sameContent(value,base))return INHERIT;
   if(plain(value)&&plain(base))return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,Object.hasOwn(base,k)?deriveValue(v,base[k]):v]));
   return value;
 }
@@ -31,8 +33,11 @@ function itemEntries(items,baseItems,deep){
   return items.map(item=>{
     const base=byId.get(item.id);
     if(!base)return item;
-    if(same(base,item))return item.id;
-    const patch=patchFrom(base,item);
+    const eq=deep?sameContent:same;
+    if(eq(base,item))return item.id;
+    const patch=patchFrom(base,item,eq);
+    // Studio never writes an empty patch: an item equal to the library item in content is listed by id.
+    if(deep&&empty(patch))return item.id;
     // Patching appends keys the library item lacks. The exporter falls back to the whole item when that would change
     // the key order; `deep` (Studio) keeps the item inherited and accepts the merge's key order, so a library key
     // added after a scene key never detaches the item from the library.
@@ -43,10 +48,14 @@ function itemEntries(items,baseItems,deep){
 /** Describe `pack` against a library pack: inherit equal fields and map entries, reference equal joints and parts.
  * `deep: true` also inherits equal values deeper inside changed map entries (Studio overlay commits use it). */
 export function derivePack(pack,base,{library,pack:packId,deep=false}){
-  if(same(pack,base))return {$library:library,$pack:packId};
+  // Studio (`deep`) compares content in any key order, so a key deleted and restored does not detach anything.
+  const eq=deep?sameContent:same;
+  if(eq(pack,base))return {$library:library,$pack:packId};
+  // A pack with no keys is written as an empty literal: a bare reference would mean the whole library pack.
+  if(deep&&empty(pack))return {};
   const out={$library:library,$pack:packId};
   for(const [key,value] of Object.entries(pack)){
-    if(Object.hasOwn(base,key)&&same(base[key],value))out[key]=INHERIT;
+    if(Object.hasOwn(base,key)&&eq(base[key],value))out[key]=INHERIT;
     else if((key==='joints'||key==='parts')&&Array.isArray(value))out[key]=itemEntries(value,base[key],deep);
     else if(deep&&plain(value)&&plain(base[key]))out[key]=deriveValue(value,base[key]);
     else if(plain(value)&&plain(base[key]))out[key]=Object.fromEntries(Object.entries(value).map(([k,v])=>[k,Object.hasOwn(base[key],k)&&same(base[key][k],v)&&JSON.stringify(v).length>16?INHERIT:v]));

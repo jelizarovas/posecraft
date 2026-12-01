@@ -286,18 +286,26 @@ test('review2 2: a library key added after an overlay patch key never detaches t
   assert.equal(crown.fill,'#445566');assert.equal(crown.stroke,'#101010');assert.equal(crown.opacity,.9);
 });
 
-test('review2 3a: deleting a library part that another scene lists is refused, naming the scene and path',()=>{
+test('review2 3a / review3 2: bare ids are inheritance; only another scene\u2019s own patch refuses a deletion',()=>{
   const ws=open(),home=resolveSharedScene(ws,'wwwzard'),snapshot=JSON.stringify(ws);
-  const without=id=>edit(home,[{op:'set',path:['packs','wwzard','parts'],value:home.packs.wwzard.parts.filter(p=>p.id!==id)}]);
+  const without=(scene,id)=>edit(scene,[{op:'set',path:['packs','wwzard','parts'],value:scene.packs.wwzard.parts.filter(p=>p.id!==id)}]);
+  // magic-1: Contact lists it by id only, so deleting it from Home's library reaches Contact.
+  const magic=commitLibrary(ws,'wwwzard',without(home,'magic-1'));
+  assert.equal(magic.sceneOnly,false);assert.equal(libPart(magic.workspace,'magic-1'),undefined);
+  assert.equal(part(resolveSharedScene(magic.workspace,'wwwzard-contact'),'magic-1'),undefined);
+  assert.equal(contactEntry(magic.workspace,'magic-1'),undefined);
+  // right-sleeve: Contact has its own patch, so Home's deletion is refused with the scene, path and the way out.
   const sleeve=ws.overlays['wwwzard-contact'].scene.packs.wwzard.parts.findIndex(e=>e.$inherit==='right-sleeve');
-  assert.throws(()=>commitLibrary(ws,'wwwzard',without('right-sleeve')),new RegExp(`Shared scene "wwwzard-contact" still uses part "right-sleeve" from library "wwwzard\\.character" at packs\\.wwzard\\.parts\\[${sleeve}\\] with its own patch\\..*Nothing was committed`));
-  assert.throws(()=>commitLibrary(ws,'wwwzard',without('magic-1')),/Shared scene "wwwzard-contact" still uses part "magic-1" .*packs\.wwzard\.parts\[\d+\]\. Remove it from that scene first/);
+  assert.throws(()=>commitLibrary(ws,'wwwzard',without(home,'right-sleeve')),new RegExp(`Shared scene "wwwzard-contact" has its own patch for part "right-sleeve" from library "wwwzard\\.character" at packs\\.wwzard\\.parts\\[${sleeve}\\]\\. Delete it from the library while editing "wwwzard-contact" \\(Shared library\\).*Nothing was committed`));
   assert.equal(JSON.stringify(ws),snapshot);
-  // Removed from Contact first, the shared deletion goes through.
+  // That way out works: Contact deletes it in library mode and Home, inheriting every part, follows.
   const contact=resolveSharedScene(ws,'wwwzard-contact');
-  const step=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','parts'],value:contact.packs.wwzard.parts.filter(p=>p.id!=='magic-1')}])).workspace;
-  const done=commitLibrary(step,'wwwzard',without('magic-1'));
-  assert.equal(libPart(done.workspace,'magic-1'),undefined);
+  const done=commitLibrary(ws,'wwwzard-contact',without(contact,'right-sleeve'));
+  assert.equal(libPart(done.workspace,'right-sleeve'),undefined);
+  assert.equal(part(resolveSharedScene(done.workspace,'wwwzard'),'right-sleeve'),undefined);
+  // And the other way out: remove it from Contact only, then Home deletes it from the library.
+  const step=commitSharedSceneEdit(ws,'wwwzard-contact',without(contact,'right-sleeve')).workspace;
+  assert.equal(libPart(commitLibrary(step,'wwwzard',without(home,'right-sleeve')).workspace,'right-sleeve'),undefined);
 });
 
 test('review2 3b: deleting a library object prunes nested inherit markers and keeps the scene’s own keys',()=>{
@@ -357,4 +365,52 @@ test('review2 6: without a committed revision, a library commit records the edit
   // With a committed revision, Studio's bump is not recorded.
   const normal=commitLibrary(ws,'wwwzard',edited);
   assert.equal(normal.sceneOnly,false);assert.equal(normal.workspace.overlays.wwwzard.scene.revision,revision);
+});
+
+// ---- Third review regressions (830f2af) ----
+test('review3 1A: deleting and restoring a nested key leaves no empty patch, so a later library deletion is shared',()=>{
+  let ws=open();
+  let contact=resolveSharedScene(ws,'wwwzard-contact');
+  const depth=part(contact,'robe-wrinkle').spatial.sceneDepth;
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'delete',path:partPath(contact,'robe-wrinkle','spatial','sceneDepth')}])).workspace;
+  contact=resolveSharedScene(ws,'wwwzard-contact');
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:partPath(contact,'robe-wrinkle','spatial','sceneDepth'),value:depth}])).workspace;
+  assert.equal(contactEntry(ws,'robe-wrinkle'),'robe-wrinkle','listed by id, not {$inherit, spatial:{}}');
+  contact=resolveSharedScene(ws,'wwwzard-contact');
+  const result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'delete',path:partPath(contact,'robe-wrinkle','spatial')}]));
+  assert.equal(result.sceneOnly,false);
+  assert.equal(libPart(result.workspace,'robe-wrinkle').spatial,undefined);
+  assert.equal(part(resolveSharedScene(result.workspace,'wwwzard'),'robe-wrinkle').spatial,undefined);
+});
+
+test('review3 1B: deleting and restoring a key in Home keeps every part inherited, so later additions reach Home',()=>{
+  let ws=open();
+  let home=resolveSharedScene(ws,'wwwzard');
+  const transform=part(home,'hat-crown').transform;
+  ws=commitSharedSceneEdit(ws,'wwwzard',edit(home,[{op:'delete',path:partPath(home,'hat-crown','transform')}])).workspace;
+  home=resolveSharedScene(ws,'wwwzard');
+  ws=commitSharedSceneEdit(ws,'wwwzard',edit(home,[{op:'set',path:partPath(home,'hat-crown','transform'),value:transform}])).workspace;
+  assert.deepEqual(ws.overlays.wwwzard.scene.packs.wwzard.parts,{$inherit:true});
+  assert.equal(JSON.stringify(ws.overlays.wwwzard),JSON.stringify(open().overlays.wwwzard).replace(/"revision":\d+/,`"revision":${ws.overlays.wwwzard.scene.revision}`));
+  const contact=resolveSharedScene(ws,'wwwzard-contact'),edited=structuredClone(contact);
+  edited.packs.wwzard.parts.splice(partIndex(edited,'hat-band')+1,0,{id:'star-pin',joint:'hat',d:'M0 0L6 0L3 6Z',fill:'#ffd34d'});
+  const result=commitLibrary(ws,'wwwzard-contact',edited);
+  assert.equal(result.sceneOnly,false);
+  assert.ok(part(resolveSharedScene(result.workspace,'wwwzard'),'star-pin'),'Home picks up the shared part');
+});
+
+test('review3 1: deep derivation ignores key order; the exporter (non-deep) does not',async()=>{
+  const {derivePack}=await import('../src/scene-overlay-export.js');
+  const ws=open(),base=lib(ws),reordered=structuredClone(base);
+  const crown=reordered.parts.find(p=>p.id==='hat-crown'),{transform}=crown;delete crown.transform;crown.transform=transform;
+  assert.deepEqual(derivePack(reordered,base,{library:'wwwzard.character',pack:'wwzard',deep:true}),{$library:'wwwzard.character',$pack:'wwzard'});
+  const exported=derivePack(reordered,base,{library:'wwwzard.character',pack:'wwzard'});
+  assert.ok(Array.isArray(exported.parts),'the exporter still describes the exact key order');
+});
+
+test('review3 3: an empty pack derives to an explicit empty pack, not a whole-pack reference',async()=>{
+  const {derivePack}=await import('../src/scene-overlay-export.js');
+  const base=lib(open());
+  assert.deepEqual(derivePack({},base,{library:'wwwzard.character',pack:'wwzard',deep:true}),{});
+  assert.deepEqual(derivePack(base,base,{library:'wwwzard.character',pack:'wwzard',deep:true}),{$library:'wwwzard.character',$pack:'wwzard'});
 });

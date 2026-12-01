@@ -161,6 +161,41 @@ try{
   await toast(page,'Opened 2 shared scenes');
   assert.doesNotMatch(await page.locator('#shared-status').textContent(),/set not saved/);
 
+  // 12. A refused commit does not trap the user in a scene (review3 2). The authoring module is served with a switch
+  // that makes commits fail, standing in for any refusal.
+  const failing=/scene-overlay-authoring\.js/;
+  await page.route(failing,async route=>{
+    const response=await route.fetch(),text=await response.text();
+    const body=text.replace('export function commitSharedSceneEdit(','export function commitSharedSceneEdit(...args){if(globalThis.failSharedCommit)throw new Error("Simulated refusal.");return realCommitSharedSceneEdit(...args);}\nfunction realCommitSharedSceneEdit(');
+    assert.notEqual(body,text,'commit switch installed');await route.fulfill({response,body});
+  });
+  await page.reload();await page.locator('#shared-scenes:not(.hidden)').waitFor();
+  assert.equal(await page.locator('#shared-scene').inputValue(),'wwwzard');
+  await setPivot(page,'x',homeHead.x+11);await page.evaluate(()=>{window.failSharedCommit=true;});
+  page.once('dialog',dialog=>{assert.match(dialog.message(),/Simulated refusal[\s\S]*Leave this scene anyway/);dialog.dismiss();});
+  await page.locator('#shared-scene').selectOption('wwwzard-contact');
+  await page.waitForFunction(()=>document.querySelector('#shared-scenes').dataset.pending==='true');
+  assert.equal(await page.locator('#shared-scene').inputValue(),'wwwzard','Cancel keeps the edits in Home');
+  assert.equal(head(await draft(page)).x,homeHead.x+11);
+  page.once('dialog',dialog=>dialog.accept());
+  const uncommitted=page.waitForEvent('download');
+  await page.locator('#shared-scene').selectOption('wwwzard-contact');
+  const saved11=await uncommitted;assert.equal(saved11.suggestedFilename(),'wwwzard-uncommitted.posecraft.json');
+  await saved11.saveAs(at('wwwzard-uncommitted.posecraft.json'));
+  assert.equal(head(JSON.parse(fs.readFileSync(at('wwwzard-uncommitted.posecraft.json'),'utf8'))).x,homeHead.x+11,'the uncommitted edit is in the download');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2')).packs.plane);
+  assert.equal(await page.locator('#shared-scene').inputValue(),'wwwzard-contact');
+  await page.evaluate(()=>{window.failSharedCommit=false;});
+  await page.unroute(failing);
+
+  // 13. A recovery set that no longer matches the draft is backed up before it is dropped (review3 4).
+  await setPivot(page,'y',contactHead.y+4);await page.locator('#shared-commit').click();await toast(page,'Stored in wwwzard-contact.overlay.json');
+  await page.evaluate(()=>{const doc=JSON.parse(localStorage.getItem('posecraft.studio.v2'));doc.id='another-draft';localStorage.setItem('posecraft.studio.v2',JSON.stringify(doc));});
+  const dropped=page.waitForEvent('download');await page.reload();
+  assert.equal((await dropped).suggestedFilename(),'shared-scenes-backup.posecraft-shared.json');
+  await page.waitForFunction(()=>localStorage.getItem('posecraft.studio.v2.shared')===null);
+  assert.equal(await panelHidden(),true);
+
   assert.deepEqual(errors,[]);
   console.log(`Studio shared scenes passed: library commit reached Home and Contact (${original[FILES[0]].hash} -> ${character.hash}), Contact overlay patch stayed local, reload recovery, save/reopen and export of 6 files. Screenshots and exported files in test-results/shared-scenes/.`);
 }finally{await browser.close();}

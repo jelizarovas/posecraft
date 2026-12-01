@@ -10,7 +10,7 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
  let api=null,workspace=null,active=null,baseline=null,target='overlay',unsaved=false,loading=false;
  // `changes` counts workspace changes, so an export only marks the set saved if nothing changed while it wrote.
  // `epoch` counts document replacements, so a restore that finishes late never replaces newer work.
- let changes=0,epoch=0;
+ let changes=0,epoch=0,lastError='';
  const panel=document.createElement('section');
  panel.id='shared-scenes';panel.className='shared-scenes hidden';panel.setAttribute('aria-label','Shared scenes');
  host.after(panel);
@@ -46,7 +46,7 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
   if(!workspace)return true;
   if(!pending()){if(!quiet)notify('No edits to commit.');return true;}
   let result;
-  try{result=api.commitSharedSceneEdit(workspace,active,getDocument(),{target,baseline});}catch(error){notify(error.message);return false;}
+  try{result=api.commitSharedSceneEdit(workspace,active,getDocument(),{target,baseline});}catch(error){lastError=error.message;notify(error.message);return false;}
   workspace=result.workspace;baseline=api.resolveSharedScene(workspace,active);unsaved=true;changes++;store();render();
   const scenes=result.changedScenes.map(title).join(', ')||'none';
   notify(target==='library'
@@ -54,7 +54,16 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
    :`Stored in ${active}.overlay.json as a patch. Scenes changed: ${scenes}.`);
   return true;
  }
- function switchTo(name){if(name===active)return;if(!commit({quiet:true})){render();return;}show(name);}
+ // A commit that is refused must not trap the user in the scene: they can stay and fix the edit, or leave with the
+ // uncommitted scene downloaded first, so nothing is lost.
+ function leave(){
+  if(commit({quiet:true}))return true;
+  const file=`${active}-uncommitted.posecraft.json`;
+  if(!(environment.confirm?.(`These edits could not be committed: ${lastError}\n\nLeave this scene anyway? The edited scene is downloaded as ${file} first. Cancel keeps the edits here.`)))return false;
+  download(file,JSON.stringify(getDocument(),null,2));
+  return true;
+ }
+ function switchTo(name){if(name===active)return;if(!leave()){render();return;}show(name);}
  async function open(files){
   // Only a successful open replaces the document; one that a newer open or load overtook while reading is dropped.
   const started=epoch;
@@ -93,7 +102,7 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
  }
  function close(){
   if(!workspace)return;
-  if(pending()&&!commit({quiet:true}))return;
+  if(pending()&&!leave())return;
   if(unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(api.saveSharedScenes(workspace)));
   epoch++;changes++;workspace=null;active=null;baseline=null;unsaved=false;store();render();notify('Shared scene set closed. Studio keeps the current scene as an ordinary draft.');
  }
@@ -119,7 +128,11 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
     const opened=api.openSharedScenes([{name:'recovery',doc:saved.set}]).workspace,scene=api.resolveSharedScene(opened,saved.active);
     if(scene.id!==getDocument().id)throw new Error('draft changed');
     workspace=opened;active=saved.active;baseline=scene;target=saved.target==='library'?'library':'overlay';unsaved=!!saved.unsaved;changes++;render();return true;
-   }catch{if(!workspace&&epoch===started)try{storage.removeItem(storageKey);}catch{}return false;}
+   }catch{
+    // The recovery set no longer matches the draft (or cannot be read): back it up before dropping it.
+    if(!workspace&&epoch===started){if(saved.unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(saved.set));try{storage.removeItem(storageKey);}catch{}}
+    return false;
+   }
   },
   wire(){input.onchange=async e=>{if(e.target.files.length)await open(e.target.files);e.target.value='';};}
  };

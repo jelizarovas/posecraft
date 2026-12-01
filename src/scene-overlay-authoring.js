@@ -106,12 +106,12 @@ function put(out,key,value){if(value===DELETE)delete out[key];else out[key]=valu
 // An overlay value (resolveValue semantics: the listed keys are exactly the scene's keys).
 function valueToLibrary(lib,ov,old,next,kept,atPack=false){
   if(isInherit(ov))return next===undefined?DELETE:clone(next);
-  if(same(old,next))return lib;
+  if(sameContent(old,next))return lib;
   if(!plain(ov)||!plain(lib)||!plain(next)){kept();return lib;}
   const out=clone(lib);
   for(const key of Object.keys(ov)){
     const a=own(old,key),b=own(next,key);
-    if(same(a,b))continue;
+    if(sameContent(a,b))continue;
     if(atPack&&(key==='joints'||key==='parts')&&Array.isArray(ov[key])&&Array.isArray(lib[key])&&Array.isArray(b))out[key]=itemsToLibrary(lib[key],ov[key],a||[],b,kept);
     else if(Object.hasOwn(lib,key))put(out,key,valueToLibrary(lib[key],ov[key],a,b,kept));
     else kept();
@@ -122,12 +122,12 @@ function valueToLibrary(lib,ov,old,next,kept,atPack=false){
 // An inherited item's merge patch (mergePatch semantics: keys the patch does not set are inherited).
 function patchToLibrary(lib,patch,old,next,kept){
   if(patch===undefined)return next===undefined?DELETE:clone(next);
-  if(same(old,next))return lib;
+  if(sameContent(old,next))return lib;
   if(!plain(patch)||!plain(lib)||!plain(next)){kept();return lib;}
   const out=clone(lib);
   for(const key of new Set([...Object.keys(lib),...Object.keys(old||{}),...Object.keys(next)])){
     const a=own(old,key),b=own(next,key);
-    if(same(a,b))continue;
+    if(sameContent(a,b))continue;
     if(Object.hasOwn(patch,key)){
       // A patched key (including a scene-only key the patch adds, or removes with null) stays in the overlay.
       if(patch[key]!==null&&Object.hasOwn(lib,key))put(out,key,patchToLibrary(lib[key],patch[key],a,b,kept));
@@ -154,7 +154,7 @@ function itemsToLibrary(lib,entries,old,next,kept){
     if(!after.has(item.id))continue;
     out.push(patchToLibrary(item,patches.get(item.id),before.get(item.id),after.get(item.id),kept));
   }
-  for(const id of sceneOnly)if(!same(before.get(id),after.get(id)))kept();
+  for(const id of sceneOnly)if(!sameContent(before.get(id),after.get(id)))kept();
   const ids=new Set(out.map(item=>item.id));
   next.forEach((item,index)=>{
     if(before.has(item.id))return;
@@ -171,8 +171,8 @@ function itemsToLibrary(lib,entries,old,next,kept){
 
 // After a library changed: point the overlay at the new hashes and drop its {$inherit:true} references to library
 // values that no longer exist, keeping the overlay's own keys, so a shared deletion reaches every scene. A deleted
-// joint or part that the overlay lists by id (with or without its own patch) is refused instead of silently
-// dropped. A derived pack whose every listed key was deleted becomes an empty literal pack, never a whole-pack
+// joint or part the overlay lists by id alone is inherited, so it is dropped from the list too; one the overlay
+// has its own patch for is refused instead of silently discarding that patch. A derived pack whose every listed key was deleted becomes an empty literal pack, never a whole-pack
 // reference, so library keys the scene had left out do not come back; validation then decides.
 function pruneValue(ov,lib){
   if(!plain(ov)||isInherit(ov))return ov;
@@ -197,11 +197,12 @@ export function rebaseOverlay(overlay,libraries,name='overlay'){
       if(isInherit(value)&&!Object.hasOwn(base,key))continue;
       if((key==='joints'||key==='parts')&&Array.isArray(value)){
         const ids=new Set((Array.isArray(base[key])?base[key]:[]).map(item=>item.id));
-        value.forEach((entry,index)=>{
+        out[key]=value.filter((entry,index)=>{
           const used=typeof entry==='string'?entry:plain(entry)&&typeof entry.$inherit==='string'?entry.$inherit:null;
-          if(used!==null&&!ids.has(used))throw new Error(`Shared scene "${name}" still uses ${key==='joints'?'joint':'part'} "${used}" from library "${$library}" at packs.${id}.${key}[${index}]${typeof entry==='string'?'':' with its own patch'}. Remove it from that scene first (This scene only), then delete it from the library. Nothing was committed.`);
+          if(used===null||ids.has(used))return true;
+          if(typeof entry!=='string'&&Object.keys(entry).length>1)throw new Error(`Shared scene "${name}" has its own patch for ${key==='joints'?'joint':'part'} "${used}" from library "${$library}" at packs.${id}.${key}[${index}]. Delete it from the library while editing "${name}" (Shared library), or remove it there first (This scene only). Nothing was committed.`);
+          return false;
         });
-        out[key]=value;
       }else out[key]=pruneValue(value,base[key]);
     }
     packs[id]=Object.keys(out).length?{$library,$pack,...out}:{};
@@ -241,11 +242,11 @@ export function commitSharedSceneEdit(workspace,name,edited,{target='overlay',ba
   if(target==='library'){
     if(Object.hasOwn(baseline,'revision'))scene.revision=baseline.revision;
     else if(Object.hasOwn(scene,'revision'))kept();
-    for(const key of new Set([...Object.keys(baseline),...Object.keys(scene)]))if(key!=='packs'&&key!=='revision'&&!same(own(baseline,key),own(scene,key)))kept();
+    for(const key of new Set([...Object.keys(baseline),...Object.keys(scene)]))if(key!=='packs'&&key!=='revision'&&!sameContent(own(baseline,key),own(scene,key)))kept();
     const updates=dict(),refs=overlay.scene.packs;
     for(const id of new Set([...Object.keys(baseline.packs),...Object.keys(scene.packs)])){
       const ref=own(refs,id),before=own(baseline.packs,id),after=own(scene.packs,id);
-      if(same(before,after))continue;
+      if(sameContent(before,after))continue;
       if(!plain(ref)||typeof ref.$library!=='string'||!before||!after){kept();continue;}
       const library=updates[ref.$library]??=clone(libraries[ref.$library]);
       const {$library,$pack,...fields}=ref;
@@ -254,7 +255,7 @@ export function commitSharedSceneEdit(workspace,name,edited,{target='overlay',ba
     }
     for(const [id,library] of Object.entries(updates)){
       const {hash,...content}=library;
-      if(same(library,workspace.libraries[id]))continue;
+      if(sameContent(library,workspace.libraries[id]))continue;
       libraries[id]={...content,hash:libraryHash(content)};changedLibraries.push(id);
     }
   }
