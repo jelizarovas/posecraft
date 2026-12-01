@@ -8,6 +8,9 @@ const title=name=>name.replace(/^wwwzard-?/,'').replace(/[-.]/g,' ').trim()||'ho
 /** `load(doc)` replaces Studio's document (main.js calls `loaded()` from it); `backup(doc)` keeps the replaced draft. */
 export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{},notify,download,storage=globalThis.localStorage,storageKey,environment=globalThis}){
  let api=null,workspace=null,active=null,baseline=null,target='overlay',unsaved=false,loading=false;
+ // `changes` counts workspace changes, so an export only marks the set saved if nothing changed while it wrote.
+ // `epoch` counts document replacements, so a restore that finishes late never replaces newer work.
+ let changes=0,epoch=0;
  const panel=document.createElement('section');
  panel.id='shared-scenes';panel.className='shared-scenes hidden';panel.setAttribute('aria-label','Shared scenes');
  host.after(panel);
@@ -44,7 +47,7 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
   if(!pending()){if(!quiet)notify('No edits to commit.');return true;}
   let result;
   try{result=api.commitSharedSceneEdit(workspace,active,getDocument(),{target,baseline});}catch(error){notify(error.message);return false;}
-  workspace=result.workspace;baseline=api.resolveSharedScene(workspace,active);unsaved=true;store();render();
+  workspace=result.workspace;baseline=api.resolveSharedScene(workspace,active);unsaved=true;changes++;store();render();
   const scenes=result.changedScenes.map(title).join(', ')||'none';
   notify(target==='library'
    ?(result.changedLibraries.length?`Shared library ${result.changedLibraries.join(', ')} updated. Scenes changed: ${scenes}.${result.sceneOnly?' Edits the library does not define stay in this scene’s overlay.':''}`:`No shared library value changed; the edit stays in ${active}.overlay.json.`)
@@ -53,13 +56,14 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
  }
  function switchTo(name){if(name===active)return;if(!commit({quiet:true})){render();return;}show(name);}
  async function open(files){
+  epoch++;
   try{
    api=await authoring();
    const parsed=await Promise.all([...files].map(async file=>{if(file.size>5000000)throw new Error(`${file.name} exceeds 5 MB.`);try{return {name:file.name,doc:JSON.parse(await file.text())};}catch{throw new Error(`${file.name} is not JSON.`);}}));
    const opened=api.openSharedScenes(parsed);
    if(workspace&&unsaved)download('shared-scenes-before-open.posecraft-shared.json',JSON.stringify(api.saveSharedScenes(workspace)));
    backup(getDocument());
-   workspace=opened.workspace;unsaved=false;target='overlay';
+   workspace=opened.workspace;unsaved=false;target='overlay';changes++;
    show(api.sharedSceneNames(workspace)[0]);
    notify(`Opened ${api.sharedSceneNames(workspace).length} shared scenes and ${Object.keys(workspace.libraries).length} libraries.${opened.skipped.length?` Skipped ${opened.skipped.join(', ')}.`:''}`);
    return true;
@@ -73,36 +77,41 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
  async function exportFiles(){
   if(!commit({quiet:true}))return false;
   let files;try{files=api.exportSharedScenes(workspace);}catch(error){notify(error.message);return false;}
+  const exported=changes,set=workspace;
   try{
    if(typeof environment.showDirectoryPicker==='function'){
     const dir=await environment.showDirectoryPicker({mode:'readwrite'});
     for(const [name,text] of Object.entries(files)){const handle=await dir.getFileHandle(name,{create:true}),writable=await handle.createWritable();try{await writable.write(text);await writable.close();}catch(error){try{await writable.abort();}catch{}throw error;}}
    }else for(const [name,text] of Object.entries(files))download(name,text);
   }catch(error){if(error?.name!=='AbortError')notify(error.message);return false;}
-  unsaved=false;store();update();
+  // Commits made while the files were written are not in this export.
+  if(workspace===set&&changes===exported){unsaved=false;store();update();}
   notify(`Exported ${Object.keys(files).length} files: libraries, overlays and resolved scenes.`);return true;
  }
  function close(){
   if(!workspace)return;
   if(pending()&&!commit({quiet:true}))return;
   if(unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(api.saveSharedScenes(workspace)));
-  workspace=null;active=null;baseline=null;unsaved=false;store();render();notify('Shared scene set closed. Studio keeps the current scene as an ordinary draft.');
+  epoch++;changes++;workspace=null;active=null;baseline=null;unsaved=false;store();render();notify('Shared scene set closed. Studio keeps the current scene as an ordinary draft.');
  }
  return {
   open,commit,save,export:exportFiles,close,update,
   state:()=>({active,target,unsaved,pending:pending(),workspace}),
   /** Studio replaced its document. Any load this module did not start closes the set (after a backup if unsaved). */
-  loaded(){if(loading||!workspace)return;const keep=workspace;workspace=null;if(unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(api.saveSharedScenes(keep)));active=null;baseline=null;unsaved=false;store();render();},
+  loaded(){if(loading)return;epoch++;if(!workspace)return;changes++;const keep=workspace;workspace=null;if(unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(api.saveSharedScenes(keep)));active=null;baseline=null;unsaved=false;store();render();},
   /** Restore the set saved with the recovery draft, if the draft is still its active scene. */
   async restore(){
    let saved;try{saved=JSON.parse(storage.getItem(storageKey)||'null');}catch{saved=null;}
    if(!saved)return false;
+   const started=epoch;
    try{
     api=await authoring();
+    // The draft was replaced or another set opened while this loaded: keep a backup of unsaved work, then drop it.
+    if(epoch!==started){if(!workspace){if(saved.unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(saved.set));try{storage.removeItem(storageKey);}catch{}}return false;}
     const opened=api.openSharedScenes([{name:'recovery',doc:saved.set}]).workspace,scene=api.resolveSharedScene(opened,saved.active);
     if(scene.id!==getDocument().id)throw new Error('draft changed');
-    workspace=opened;active=saved.active;baseline=scene;target=saved.target==='library'?'library':'overlay';unsaved=!!saved.unsaved;render();return true;
-   }catch{try{storage.removeItem(storageKey);}catch{}return false;}
+    workspace=opened;active=saved.active;baseline=scene;target=saved.target==='library'?'library':'overlay';unsaved=!!saved.unsaved;changes++;render();return true;
+   }catch{if(!workspace&&epoch===started)try{storage.removeItem(storageKey);}catch{}return false;}
   },
   wire(){input.onchange=async e=>{if(e.target.files.length)await open(e.target.files);e.target.value='';};}
  };

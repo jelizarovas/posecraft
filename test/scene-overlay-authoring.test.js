@@ -113,11 +113,13 @@ test('a library commit keeps scene-only values in the overlay and reports it',()
 
 test('library edits that would break another scene are refused without changing the workspace',()=>{
   const ws=open(),home=resolveSharedScene(ws,'wwwzard'),snapshot=JSON.stringify(ws);
-  // Contact references hat-crown by id; removing it from the library would break Contact.
+  // The shared state host-arrive-left would play Home's clip "work", which Contact does not have.
+  const shared=edit(home,[{op:'set',path:['packs','wwzard','states','host-arrive-left','clip'],value:'work'}]);
+  assert.throws(()=>commitSharedSceneEdit(ws,'wwwzard',shared,{target:'library'}),/would break shared scene "wwwzard-contact".*Nothing was committed/s);
+  assert.equal(JSON.stringify(ws),snapshot);
+  assert.equal(commitSharedSceneEdit(ws,'wwwzard',shared).workspace.overlays['wwwzard-contact'],ws.overlays['wwwzard-contact']);
   const parts=home.packs.wwzard.parts.filter(p=>p.id!=='hat-crown');
   const edited=edit(home,[{op:'set',path:['packs','wwzard','parts'],value:parts}]);
-  assert.throws(()=>commitSharedSceneEdit(ws,'wwwzard',edited,{target:'library'}),/would break shared scene "wwwzard-contact".*hat-crown/);
-  assert.equal(JSON.stringify(ws),snapshot);
   // The same removal is fine as a Home-only overlay edit.
   const result=commitSharedSceneEdit(ws,'wwwzard',edited);
   assert.equal(part(resolveSharedScene(result.workspace,'wwwzard'),'hat-crown'),undefined);
@@ -132,4 +134,123 @@ test('opening refuses stale hashes, missing libraries and duplicate scenes',()=>
   assert.throws(()=>openSharedScenes([character,desk,home,{...home}]),/supplied twice/);
   assert.throws(()=>openSharedScenes([character,desk]),/at least one scene overlay/);
   assert.throws(()=>commitSharedSceneEdit(openSharedScenes([character,desk,home,contact]).workspace,'wwwzard',resolveScene(home.doc,[character.doc,desk.doc]),{target:'both'}),/target/);
+});
+
+// ---- Review regressions (4021b93) ----
+const lib=ws=>ws.libraries['wwwzard.character'].packs.wwzard;
+const libPart=(ws,id)=>lib(ws).parts.find(p=>p.id===id);
+const contactEntry=(ws,id)=>ws.overlays['wwwzard-contact'].scene.packs.wwzard.parts.find(e=>e===id||e.$inherit===id||e.id===id);
+const commitLibrary=(ws,name,doc)=>commitSharedSceneEdit(ws,name,doc,{target:'library'});
+
+test('review 1: library deletions from Contact succeed and reach Home; the desk library can be dropped',async()=>{
+  const {removeSceneEntity}=await import('../src/scene-graph.js');
+  const ws=open(),contact=resolveSharedScene(ws,'wwwzard-contact');
+  // Contact lists every part explicitly.
+  const noCrown=structuredClone(contact);noCrown.packs.wwzard.parts=noCrown.packs.wwzard.parts.filter(p=>p.id!=='hat-crown');
+  let result=commitLibrary(ws,'wwwzard-contact',noCrown);
+  assert.equal(result.sceneOnly,false);assert.equal(libPart(result.workspace,'hat-crown'),undefined);
+  for(const name of ['wwwzard','wwwzard-contact'])assert.equal(part(resolveSharedScene(result.workspace,name),'hat-crown'),undefined,name);
+  // A shared state: Home's {$inherit:true} entry for it is pruned with the library value.
+  const noState=structuredClone(contact);delete noState.packs.wwzard.states['host-depart-left'];
+  result=commitLibrary(ws,'wwwzard-contact',noState);
+  assert.equal(result.sceneOnly,false);assert.equal(lib(result.workspace).states['host-depart-left'],undefined);
+  assert.equal(resolveSharedScene(result.workspace,'wwwzard').packs.wwzard.states['host-depart-left'],undefined);
+  assert.equal(result.workspace.overlays.wwwzard.scene.packs.wwzard.states['host-depart-left'],undefined);
+  // Removing every pack that uses wwwzard.desk (with what refers to them) drops the reference; Home keeps it.
+  let noDesk=structuredClone(contact);const desk=['room','desk','keyboard','screen','sky'];
+  for(const id of desk)noDesk=removeSceneEntity(noDesk,'actor',id);
+  for(const id of desk)delete noDesk.packs[id];
+  for(const key of ['materialLighting','hostTransition','behaviorGraph','motionLayers'])delete noDesk[key];
+  assertDocument(noDesk);
+  result=commitLibrary(ws,'wwwzard-contact',noDesk);
+  assert.equal(result.sceneOnly,true);assert.deepEqual(result.changedLibraries,[]);
+  assert.deepEqual(Object.keys(result.workspace.overlays['wwwzard-contact'].libraries),['wwwzard.character']);
+  assert.equal(JSON.stringify(resolveSharedScene(result.workspace,'wwwzard-contact')),JSON.stringify({...noDesk,revision:contact.revision}));
+  assert.ok(exportSharedScenes(result.workspace)['wwwzard.desk.library.json'],'Home still exports the desk library');
+});
+
+test('review 1: a part added from Contact goes to the library and is not reported as scene-only',()=>{
+  const ws=open(),contact=resolveSharedScene(ws,'wwwzard-contact'),edited=structuredClone(contact);
+  const at=edited.packs.wwzard.parts.findIndex(p=>p.id==='hat-band')+1;
+  edited.packs.wwzard.parts.splice(at,0,{id:'star-pin',joint:'hat',d:'M0 0L6 0L3 6Z',fill:'#ffd34d'});
+  const result=commitLibrary(ws,'wwwzard-contact',edited);
+  assert.equal(result.sceneOnly,false);
+  const ids=lib(result.workspace).parts.map(p=>p.id);assert.equal(ids[ids.indexOf('hat-band')+1],'star-pin');
+  assert.equal(contactEntry(result.workspace,'star-pin'),'star-pin');
+  assert.ok(part(resolveSharedScene(result.workspace,'wwwzard'),'star-pin'),'Home inherits the new part');
+});
+
+test('review 2a: an array Contact overrides is never copied into the library',()=>{
+  const ws=open(),before=JSON.stringify(libPart(ws,'right-sleeve').spatial),contact=resolveSharedScene(ws,'wwwzard-contact');
+  assert.ok(Array.isArray(contactEntry(ws,'right-sleeve').spatial.morph.layers),'Contact overrides right-sleeve morph layers');
+  // An inherited key of the same part goes to the library; the overridden layers stay out of it.
+  let result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'set',path:partPath(contact,'right-sleeve','fill'),value:'#335577'}]));
+  assert.equal(result.sceneOnly,false);
+  assert.equal(libPart(result.workspace,'right-sleeve').fill,'#335577');
+  assert.equal(JSON.stringify(libPart(result.workspace,'right-sleeve').spatial),before);
+  assert.match(before,/queryLift/);assert.match(before,/hostBody/);assert.match(before,/hostArms/);
+  assert.equal(part(resolveSharedScene(result.workspace,'wwwzard'),'right-sleeve').fill,'#335577');
+  // Editing the overridden array itself in library mode keeps it in Contact.
+  const layers=structuredClone(part(contact,'right-sleeve').spatial.morph.layers);layers[0].frames[0].value=.4;
+  result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'set',path:partPath(contact,'right-sleeve','spatial','morph','layers'),value:layers}]));
+  assert.equal(result.sceneOnly,true);assert.deepEqual(result.changedLibraries,[]);
+  assert.equal(JSON.stringify(libPart(result.workspace,'right-sleeve').spatial),before);
+  assert.equal(part(resolveSharedScene(result.workspace,'wwwzard-contact'),'right-sleeve').spatial.morph.layers[0].frames[0].value,.4);
+});
+
+test('review 2b: Contact-only fields inside a library item do not leak into it',()=>{
+  const ws=open(),contact=resolveSharedScene(ws,'wwwzard-contact');
+  assert.equal(libPart(ws,'right-hand').spatial.morph.layers,undefined);
+  assert.ok(part(contact,'right-hand').spatial.morph.layers,'Contact adds right-hand morph layers');
+  const result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'set',path:partPath(contact,'right-hand','fill'),value:'#f0c0a0'}]));
+  assert.equal(result.sceneOnly,false);
+  const item=libPart(result.workspace,'right-hand'),original=libPart(ws,'right-hand');
+  assert.equal(item.fill,'#f0c0a0');assert.equal(item.spatial.morph.layers,undefined);
+  assert.equal(JSON.stringify({...item,fill:original.fill}),JSON.stringify(original));
+});
+
+test('review 2c: a value Contact overrides inside a shared state stays in Contact',()=>{
+  let ws=open();
+  const contact=resolveSharedScene(ws,'wwwzard-contact'),statePath=['packs','wwzard','states','host-arrive-left','transitions'];
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:statePath,value:[{to:'ready',duration:.2,when:{input:'action',equals:'ready'}}]}])).workspace;
+  assert.deepEqual(lib(ws).states['host-arrive-left'].transitions,[]);
+  const next=resolveSharedScene(ws,'wwwzard-contact');
+  const result=commitLibrary(ws,'wwwzard-contact',edit(next,[{op:'set',path:[...statePath,0,'duration'],value:.3},{op:'set',path:['packs','wwzard','states','host-arrive-left','clip'],value:'host-arrive-right'}]));
+  assert.equal(result.sceneOnly,true);
+  assert.deepEqual(lib(result.workspace).states['host-arrive-left'],{clip:'host-arrive-right',transitions:[]},'only the inherited clip moved to the library');
+  assert.equal(resolveSharedScene(result.workspace,'wwwzard-contact').packs.wwzard.states['host-arrive-left'].transitions[0].duration,.3);
+  assert.deepEqual(resolveSharedScene(result.workspace,'wwwzard').packs.wwzard.states['host-arrive-left'],{clip:'host-arrive-right',transitions:[]});
+});
+
+test('review 3: null values are written as values, not RFC 7386 deletions',()=>{
+  const ws=open(),home=resolveSharedScene(ws,'wwwzard'),index=home.packs.wwzard.joints.findIndex(j=>j.id==='torso');
+  const result=commitLibrary(ws,'wwwzard',edit(home,[{op:'set',path:['packs','wwzard','joints',index,'parent'],value:null}]));
+  const torso=lib(result.workspace).joints.find(j=>j.id==='torso');
+  assert.ok(Object.hasOwn(torso,'parent'));assert.equal(torso.parent,null);
+  for(const name of ['wwwzard','wwwzard-contact']){const joint=resolveSharedScene(result.workspace,name).packs.wwzard.joints.find(j=>j.id==='torso');assert.ok(Object.hasOwn(joint,'parent'),name);assert.equal(joint.parent,null);}
+  // As an overlay-only edit too.
+  const contact=resolveSharedScene(ws,'wwwzard-contact'),cIndex=contact.packs.wwzard.joints.findIndex(j=>j.id==='torso');
+  const overlay=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','joints',cIndex,'parent'],value:null}])).workspace;
+  const joint=resolveSharedScene(overlay,'wwwzard-contact').packs.wwzard.joints.find(j=>j.id==='torso');
+  assert.ok(Object.hasOwn(joint,'parent'));assert.equal(joint.parent,null);
+  assert.equal(resolveSharedScene(overlay,'wwwzard').packs.wwzard.joints.find(j=>j.id==='torso').parent,'root');
+});
+
+test('review 5: prototype-named scenes and fully validated set libraries',()=>{
+  const [character,desk,home]=FILES.map(read);
+  const ws=openSharedScenes([character,desk,{...home,name:'toString.overlay.json'},{...home,name:'hasOwnProperty.overlay.json'}]).workspace;
+  assert.deepEqual(Object.keys(ws.overlays),['toString','hasOwnProperty']);
+  const scene=resolveSharedScene(ws,'toString');
+  assert.deepEqual(commitSharedSceneEdit(ws,'toString',edit(scene,[{op:'set',path:partPath(scene,'hat-crown','fill'),value:'#010203'}])).changedScenes,['toString']);
+  assert.throws(()=>commitSharedSceneEdit(ws,'valueOf',scene),/No shared scene "valueOf"/);
+  assert.throws(()=>resolveSharedScene(ws,'constructor'),/No shared scene "constructor"/);
+  assert.equal(JSON.stringify(openSharedScenes([{name:'set.json',doc:JSON.parse(JSON.stringify(saveSharedScenes(ws)))}]).workspace),JSON.stringify(ws));
+  const set=saveSharedScenes(open());
+  const bad=libraries=>()=>openSharedScenes([{name:'set.json',doc:{...set,libraries}}]);
+  assert.throws(bad([null,...set.libraries]),/set\.json libraries\[0\]: expected a library/);
+  const unused={...set.libraries[1],id:'unused'};
+  assert.throws(bad([...set.libraries,unused]),/libraries\[2\]: library "unused" was edited after export/);
+  assert.throws(bad([...set.libraries,{...unused,packs:[]}]),/libraries\[2\]: library "unused" packs must be an object/);
+  assert.throws(bad([...set.libraries,{...unused,id:''}]),/libraries\[2\]: library id must be a non-empty string/);
+  assert.throws(bad([...set.libraries,{...unused,version:2}]),/libraries\[2\]: expected a library/);
 });

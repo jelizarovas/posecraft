@@ -34,7 +34,7 @@ try{
   // An in-memory directory stands in for the folder picker; the export writes through the same handle API.
   await page.addInitScript(()=>{
     window.exportedFiles={};
-    window.showDirectoryPicker=async()=>({getFileHandle:async name=>({createWritable:async()=>{let text='';return {write:async chunk=>{text+=chunk;},close:async()=>{window.exportedFiles[name]=text;},abort:async()=>{}};}})});
+    window.showDirectoryPicker=async()=>{await window.exportGate;return {getFileHandle:async name=>({createWritable:async()=>{let text='';return {write:async chunk=>{text+=chunk;},close:async()=>{window.exportedFiles[name]=text;},abort:async()=>{}};}})};};
   });
   await page.goto(base+'/');await page.locator('#clip').waitFor();
   await openSet(page,input);await toast(page,'Opened 2 shared scenes and 2 libraries');
@@ -108,6 +108,27 @@ try{
   await second.locator('#shared-close').click();await second.locator('#shared-scenes.hidden').waitFor({state:'attached'});
   assert.equal(await second.evaluate(()=>localStorage.getItem('posecraft.studio.v2.shared')),null);
   await fresh.close();
+
+  // 7. A commit made while an export is writing keeps the set unsaved (review 4a).
+  await page.evaluate(()=>{window.exportGate=new Promise(resolve=>{window.releaseExport=resolve;});});
+  await page.locator('#shared-export').click();
+  await setPivot(page,'x',homeHead.x+3);await page.locator('#shared-commit').click();
+  await toast(page,'Stored in wwwzard-contact.overlay.json as a patch');
+  await page.evaluate(()=>window.releaseExport());await toast(page,'Exported 6 files');
+  assert.match(await page.locator('#shared-status').textContent(),/set not saved/);
+  await page.evaluate(()=>{window.exportGate=undefined;});
+
+  // 8. A restore that finishes after the draft was replaced does not reattach the set (review 4b).
+  let releaseModule;const moduleGate=new Promise(resolve=>{releaseModule=resolve;});
+  await page.route(/scene-overlay-authoring\.js/,async route=>{await moduleGate;await route.continue();});
+  await page.reload();await page.locator('#clip').waitFor();
+  await page.locator('#file').setInputFiles({name:'contact.posecraft.json',mimeType:'application/json',buffer:Buffer.from(files['wwwzard-contact.scene.json'])});
+  await toast(page,'Project opened');
+  const backup=page.waitForEvent('download');releaseModule();
+  assert.equal((await backup).suggestedFilename(),'shared-scenes-backup.posecraft-shared.json');
+  await page.waitForFunction(()=>localStorage.getItem('posecraft.studio.v2.shared')===null);
+  assert.equal(await page.locator('#shared-scenes').evaluate(el=>el.classList.contains('hidden')),true);
+  await page.unroute(/scene-overlay-authoring\.js/);
 
   assert.deepEqual(errors,[]);
   console.log(`Studio shared scenes passed: library commit reached Home and Contact (${original[FILES[0]].hash} -> ${character.hash}), Contact overlay patch stayed local, reload recovery, save/reopen and export of 6 files. Screenshots and exported files in test-results/shared-scenes/.`);
