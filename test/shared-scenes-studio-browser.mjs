@@ -130,6 +130,37 @@ try{
   assert.equal(await page.locator('#shared-scenes').evaluate(el=>el.classList.contains('hidden')),true);
   await page.unroute(/scene-overlay-authoring\.js/);
 
+  // Hold the authoring module on the next page load, so restore() and open() are both mid-await.
+  const hold=async()=>{let release;const gate=new Promise(resolve=>{release=resolve;});await page.route(/scene-overlay-authoring\.js/,async route=>{await gate;await route.continue();});await page.reload();await page.locator('#clip').waitFor();return async()=>{release();await page.waitForTimeout(300);await page.unroute(/scene-overlay-authoring\.js/);};};
+  const panelHidden=()=>page.locator('#shared-scenes').evaluate(el=>el.classList.contains('hidden'));
+
+  // 9. A slow open overtaken by a newer project does not replace it (review2 5a).
+  let release=await hold();
+  await page.locator('#shared-file').setInputFiles(input);
+  await page.locator('#file').setInputFiles({name:'contact.posecraft.json',mimeType:'application/json',buffer:Buffer.from(files['wwwzard-contact.scene.json'])});
+  await toast(page,'Project opened');
+  await release();await toast(page,'Another project opened while these files were loading');
+  assert.equal(await panelHidden(),true);
+  assert.ok((await draft(page)).packs.plane,'the Contact project stays open');
+
+  // 10. A failed open does not cancel a pending restore (review2 5b).
+  await openSet(page,input);await toast(page,'Opened 2 shared scenes');
+  await setPivot(page,'y',homeHead.y+2);await page.locator('#shared-commit').click();await toast(page,'Stored in wwwzard.overlay.json');
+  release=await hold();
+  await page.locator('#shared-file').setInputFiles(input.slice(0,2));
+  await release();await toast(page,'Open at least one scene overlay');
+  assert.equal(await panelHidden(),false,'the recovery set was restored');
+  assert.match(await page.locator('#shared-status').textContent(),/set not saved/);
+  assert.notEqual(await page.evaluate(()=>localStorage.getItem('posecraft.studio.v2.shared')),null);
+
+  // 11. Opening a set over a restored unsaved set backs the unsaved set up first (review2 5c).
+  release=await hold();
+  await page.locator('#shared-file').setInputFiles(input);
+  const before=page.waitForEvent('download');await release();
+  assert.equal((await before).suggestedFilename(),'shared-scenes-before-open.posecraft-shared.json');
+  await toast(page,'Opened 2 shared scenes');
+  assert.doesNotMatch(await page.locator('#shared-status').textContent(),/set not saved/);
+
   assert.deepEqual(errors,[]);
   console.log(`Studio shared scenes passed: library commit reached Home and Contact (${original[FILES[0]].hash} -> ${character.hash}), Contact overlay patch stayed local, reload recovery, save/reopen and export of 6 files. Screenshots and exported files in test-results/shared-scenes/.`);
 }finally{await browser.close();}

@@ -56,11 +56,14 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
  }
  function switchTo(name){if(name===active)return;if(!commit({quiet:true})){render();return;}show(name);}
  async function open(files){
-  epoch++;
+  // Only a successful open replaces the document; one that a newer open or load overtook while reading is dropped.
+  const started=epoch;
   try{
    api=await authoring();
    const parsed=await Promise.all([...files].map(async file=>{if(file.size>5000000)throw new Error(`${file.name} exceeds 5 MB.`);try{return {name:file.name,doc:JSON.parse(await file.text())};}catch{throw new Error(`${file.name} is not JSON.`);}}));
    const opened=api.openSharedScenes(parsed);
+   if(epoch!==started){notify('Another project opened while these files were loading, so they were not opened.');return false;}
+   epoch++;
    if(workspace&&unsaved)download('shared-scenes-before-open.posecraft-shared.json',JSON.stringify(api.saveSharedScenes(workspace)));
    backup(getDocument());
    workspace=opened.workspace;unsaved=false;target='overlay';changes++;
@@ -107,7 +110,12 @@ export function createSharedSceneTools({host,input,getDocument,load,backup=()=>{
    try{
     api=await authoring();
     // The draft was replaced or another set opened while this loaded: keep a backup of unsaved work, then drop it.
-    if(epoch!==started){if(!workspace){if(saved.unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(saved.set));try{storage.removeItem(storageKey);}catch{}}return false;}
+    if(epoch!==started){
+     if(saved.unsaved)download('shared-scenes-backup.posecraft-shared.json',JSON.stringify(saved.set));
+     // A set opened meanwhile has already stored itself.
+     if(!workspace)try{storage.removeItem(storageKey);}catch{}
+     return false;
+    }
     const opened=api.openSharedScenes([{name:'recovery',doc:saved.set}]).workspace,scene=api.resolveSharedScene(opened,saved.active);
     if(scene.id!==getDocument().id)throw new Error('draft changed');
     workspace=opened;active=saved.active;baseline=scene;target=saved.target==='library'?'library':'overlay';unsaved=!!saved.unsaved;changes++;render();return true;

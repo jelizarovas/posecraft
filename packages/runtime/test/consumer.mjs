@@ -238,6 +238,8 @@ const reducedController=createIllustrationController(scene,illustrationFeatures)
 const reduced=mountIllustration(document.querySelector('#c'),scene,{...illustrationFeatures,reducedMotion:true,controller:reducedController});
 const next=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 await next();await next();
+// Initial IntersectionObserver/ResizeObserver callbacks reset the clock, so wait (bounded) for playback to start.
+for(const start=performance.now();prebuilt.controller.time===0&&performance.now()-start<5000;)await next();
 const advanced=prebuilt.controller.time>0,reducedStill=reducedController.reducedMotion===true&&reducedController.time===0;
 let remountRejected=false;try{mountIllustration(document.querySelector('#c'),scene,{...options,controller});}catch{remountRejected=true;}
 fresh.dispose();prebuilt.dispose();reduced.dispose();

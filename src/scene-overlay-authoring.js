@@ -12,6 +12,10 @@ export const SHARED_SCENES_FORMAT='posecraft-shared-scenes';
 const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Equal content with object keys in any order (arrays keep their order). Merge patches append keys a library item
+// lacks, so a resolved item can list the same keys in a different order than the edit that produced it.
+const sorted=value=>Array.isArray(value)?value.map(sorted):plain(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])])):value;
+const sameContent=(a,b)=>JSON.stringify(sorted(a))===JSON.stringify(sorted(b));
 const json=value=>JSON.stringify(value)+'\n';
 const has=(value,key)=>plain(value)&&Object.hasOwn(value,key);
 const own=(value,key)=>has(value,key)?value[key]:undefined;
@@ -85,8 +89,9 @@ export function sharedSceneReferences(workspace,name){
 }
 /** Scenes that reference a library. */
 export const scenesUsingLibrary=(workspace,id)=>Object.keys(workspace.overlays).filter(name=>Object.hasOwn(workspace.overlays[name].libraries,id));
-/** Whether the edited scene differs from the committed one. Studio bumps `revision` on every edit, so it is ignored. */
-export const hasSceneEdits=(baseline,edited)=>!same(withoutRevision(baseline),withoutRevision(edited));
+/** Whether the edited scene differs from the committed one. Studio bumps `revision` on every edit, so it is ignored,
+ * and so is object key order. */
+export const hasSceneEdits=(baseline,edited)=>!sameContent(withoutRevision(baseline),withoutRevision(edited));
 
 // ---- Library commits ----------------------------------------------------------------------------------
 // Only an edit of a value the scene inherits from the library goes to the library. The overlay tells which
@@ -120,21 +125,20 @@ function patchToLibrary(lib,patch,old,next,kept){
   if(same(old,next))return lib;
   if(!plain(patch)||!plain(lib)||!plain(next)){kept();return lib;}
   const out=clone(lib);
-  for(const key of new Set([...Object.keys(lib),...Object.keys(next)])){
+  for(const key of new Set([...Object.keys(lib),...Object.keys(old||{}),...Object.keys(next)])){
     const a=own(old,key),b=own(next,key);
     if(same(a,b))continue;
     if(Object.hasOwn(patch,key)){
+      // A patched key (including a scene-only key the patch adds, or removes with null) stays in the overlay.
       if(patch[key]!==null&&Object.hasOwn(lib,key))put(out,key,patchToLibrary(lib[key],patch[key],a,b,kept));
       else kept();
     }else if(Object.hasOwn(lib,key))put(out,key,b===undefined?DELETE:clone(b));
-    else if(!has(old,key))out[key]=clone(b);
-    else kept();
+    else out[key]=clone(b);
   }
   return out;
 }
 function addNewKeys(out,lib,old,next,kept){
   for(const key of Object.keys(next))if(!has(old,key)){if(Object.hasOwn(lib,key))kept();else out[key]=clone(next[key]);}
-  for(const key of Object.keys(old||{}))if(!has(next,key)&&!Object.hasOwn(lib,key))kept();
 }
 // Joints and parts listed by id, {$inherit:id,...patch} or as scene-only items.
 function itemsToLibrary(lib,entries,old,next,kept){
@@ -153,43 +157,56 @@ function itemsToLibrary(lib,entries,old,next,kept){
   for(const id of sceneOnly)if(!same(before.get(id),after.get(id)))kept();
   const ids=new Set(out.map(item=>item.id));
   next.forEach((item,index)=>{
-    if(before.has(item.id)||lib.some(other=>other.id===item.id))return;
+    if(before.has(item.id))return;
+    // A library item this scene had left out and now lists again stays in this scene's overlay.
+    if(lib.some(other=>other.id===item.id)){kept();return;}
     const previous=next.slice(0,index).reverse().find(other=>ids.has(other.id));
     out.splice(previous?out.findIndex(other=>other.id===previous.id)+1:0,0,clone(item));ids.add(item.id);
   });
-  // The overlay keeps this scene's order; a changed order of library items stays in the scene.
-  const order=items=>items.filter(item=>patches.has(item.id)&&after.has(item.id)&&before.has(item.id)).map(item=>item.id);
+  // The overlay keeps this scene's order; a changed order of library or scene-only items stays in the scene.
+  const order=items=>items.filter(item=>after.has(item.id)&&before.has(item.id)).map(item=>item.id);
   if(!same(order(old),order(next)))kept();
   return out;
 }
 
-// After a shared deletion, drop the other overlays' references to library values that no longer exist, so the
-// deletion reaches every scene. Validation still refuses the commit if a scene depended on the deleted value.
+// After a library changed: point the overlay at the new hashes and drop its {$inherit:true} references to library
+// values that no longer exist, keeping the overlay's own keys, so a shared deletion reaches every scene. A deleted
+// joint or part that the overlay lists by id (with or without its own patch) is refused instead of silently
+// dropped. A derived pack whose every listed key was deleted becomes an empty literal pack, never a whole-pack
+// reference, so library keys the scene had left out do not come back; validation then decides.
 function pruneValue(ov,lib){
-  if(!plain(ov)||!plain(lib)||isInherit(ov))return ov;
-  const out={};
+  if(!plain(ov)||isInherit(ov))return ov;
+  const base=plain(lib)?lib:{},out={};
   for(const [key,value] of Object.entries(ov)){
-    if(isInherit(value)&&!Object.hasOwn(lib,key))continue;
-    out[key]=pruneValue(value,lib[key]);
+    if(isInherit(value)&&!Object.hasOwn(base,key))continue;
+    out[key]=pruneValue(value,base[key]);
   }
   return out;
 }
-function pruneOverlay(overlay,libraries){
+/** Update `overlay` for changed `libraries` (hashes and deleted library values). Throws when a deleted joint or part
+ * is still listed by the overlay, naming the scene `name` and the path. */
+export function rebaseOverlay(overlay,libraries,name='overlay'){
   const packs={};
   for(const [id,ref] of Object.entries(overlay.scene.packs)){
     const library=plain(ref)&&typeof ref.$library==='string'&&Object.hasOwn(libraries,ref.$library)?libraries[ref.$library]:null,base=library&&own(library.packs,ref.$pack);
     if(!plain(base)){packs[id]=ref;continue;}
-    const {$library,$pack,...fields}=ref,out={$library,$pack};
+    const {$library,$pack,...fields}=ref;
+    if(!Object.keys(fields).length){packs[id]=ref;continue;}
+    const out={};
     for(const [key,value] of Object.entries(fields)){
       if(isInherit(value)&&!Object.hasOwn(base,key))continue;
-      if((key==='joints'||key==='parts')&&Array.isArray(value)&&Array.isArray(base[key])){
-        const ids=new Set(base[key].map(item=>item.id));
-        out[key]=value.filter(entry=>typeof entry==='string'?ids.has(entry):plain(entry)&&typeof entry.$inherit==='string'?ids.has(entry.$inherit):true);
+      if((key==='joints'||key==='parts')&&Array.isArray(value)){
+        const ids=new Set((Array.isArray(base[key])?base[key]:[]).map(item=>item.id));
+        value.forEach((entry,index)=>{
+          const used=typeof entry==='string'?entry:plain(entry)&&typeof entry.$inherit==='string'?entry.$inherit:null;
+          if(used!==null&&!ids.has(used))throw new Error(`Shared scene "${name}" still uses ${key==='joints'?'joint':'part'} "${used}" from library "${$library}" at packs.${id}.${key}[${index}]${typeof entry==='string'?'':' with its own patch'}. Remove it from that scene first (This scene only), then delete it from the library. Nothing was committed.`);
+        });
+        out[key]=value;
       }else out[key]=pruneValue(value,base[key]);
     }
-    packs[id]=out;
+    packs[id]=Object.keys(out).length?{$library,$pack,...out}:{};
   }
-  return {...overlay,scene:{...overlay.scene,packs}};
+  return {...overlay,libraries:Object.fromEntries(Object.keys(overlay.libraries).map(id=>[id,Object.hasOwn(libraries,id)?libraries[id].hash:overlay.libraries[id]])),scene:{...overlay.scene,packs}};
 }
 
 // Describe a complete scene against the libraries, keeping the library references the previous overlay made.
@@ -216,11 +233,14 @@ export function commitSharedSceneEdit(workspace,name,edited,{target='overlay',ba
   const overlay=overlayOf(workspace,name);
   baseline??=resolveSharedScene(workspace,name);
   assertDocument(edited);
-  // A library commit does not count Studio's revision bump as a scene edit.
-  const scene=target==='library'?{...clone(edited),...(Object.hasOwn(baseline,'revision')?{revision:baseline.revision}:{})}:clone(edited);
   const libraries=dict(Object.entries(workspace.libraries)),changedLibraries=[];
   let sceneOnly=false;const kept=()=>{sceneOnly=true;};
+  // A library commit does not count Studio's revision bump as a scene edit. Without a committed revision to keep,
+  // the edited one is recorded in the overlay and reported like any other edit that stays in the scene.
+  const scene=clone(edited);
   if(target==='library'){
+    if(Object.hasOwn(baseline,'revision'))scene.revision=baseline.revision;
+    else if(Object.hasOwn(scene,'revision'))kept();
     for(const key of new Set([...Object.keys(baseline),...Object.keys(scene)]))if(key!=='packs'&&key!=='revision'&&!same(own(baseline,key),own(scene,key)))kept();
     const updates=dict(),refs=overlay.scene.packs;
     for(const id of new Set([...Object.keys(baseline.packs),...Object.keys(scene.packs)])){
@@ -239,16 +259,16 @@ export function commitSharedSceneEdit(workspace,name,edited,{target='overlay',ba
     }
   }
   const overlays=dict();
-  for(const [other,doc] of Object.entries(workspace.overlays))overlays[other]=Object.keys(doc.libraries).some(id=>changedLibraries.includes(id))
-    ?pruneOverlay({...clone(doc),libraries:Object.fromEntries(Object.keys(doc.libraries).map(id=>[id,libraries[id].hash]))},libraries):doc;
+  for(const [other,doc] of Object.entries(workspace.overlays))overlays[other]=other!==name&&Object.keys(doc.libraries).some(id=>changedLibraries.includes(id))
+    ?rebaseOverlay(clone(doc),libraries,other):doc;
   overlays[name]=deriveOverlay(scene,overlays[name],libraries);
   const changedScenes=[];
   for(const other of Object.keys(overlays)){
     let resolved;
     try{resolved=resolveScene(overlays[other],libraries);assertDocument(resolved);}
     catch(error){throw new Error(`This edit would break shared scene "${other}": ${error.message} Nothing was committed.`);}
-    if(other===name&&JSON.stringify(resolved)!==JSON.stringify(scene))throw new Error(`The overlay for "${name}" does not reproduce the edited scene exactly. Nothing was committed.`);
-    if(!same(resolved,other===name?baseline:resolveSharedScene(workspace,other)))changedScenes.push(other);
+    if(other===name&&!sameContent(resolved,scene))throw new Error(`The overlay for "${name}" does not reproduce the edited scene exactly. Nothing was committed.`);
+    if(!sameContent(resolved,other===name?baseline:resolveSharedScene(workspace,other)))changedScenes.push(other);
   }
   return {workspace:{libraries,overlays},changedLibraries,changedScenes,sceneOnly:target==='library'&&sceneOnly};
 }

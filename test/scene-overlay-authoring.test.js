@@ -254,3 +254,107 @@ test('review 5: prototype-named scenes and fully validated set libraries',()=>{
   assert.throws(bad([...set.libraries,{...unused,id:''}]),/libraries\[2\]: library id must be a non-empty string/);
   assert.throws(bad([...set.libraries,{...unused,version:2}]),/libraries\[2\]: expected a library/);
 });
+
+// ---- Second review regressions (6cde14c) ----
+const partIndex=(scene,id)=>scene.packs.wwzard.parts.findIndex(p=>p.id===id);
+
+test('review2 1: short untouched siblings stay inherited, so a later library edit reaches the overlay',()=>{
+  let ws=open();
+  const contact=resolveSharedScene(ws,'wwwzard-contact');
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','states','host-arrive-left','clip'],value:'host-arrive-right'}])).workspace;
+  assert.deepEqual(ws.overlays['wwwzard-contact'].scene.packs.wwzard.states['host-arrive-left'],{clip:'host-arrive-right',transitions:{$inherit:true}});
+  const home=resolveSharedScene(ws,'wwwzard'),transition={to:'host-depart-left',duration:.2,when:{input:'action',equals:'host-depart-left'}};
+  const result=commitLibrary(ws,'wwwzard',edit(home,[{op:'set',path:['packs','wwzard','states','host-arrive-left','transitions'],value:[transition]}]));
+  assert.deepEqual(result.changedScenes.sort(),['wwwzard','wwwzard-contact']);
+  assert.deepEqual(resolveSharedScene(result.workspace,'wwwzard-contact').packs.wwzard.states['host-arrive-left'],{clip:'host-arrive-right',transitions:[transition]});
+});
+
+test('review2 2: a library key added after an overlay patch key never detaches the item from the library',()=>{
+  let ws=open();
+  let contact=resolveSharedScene(ws,'wwwzard-contact');
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:partPath(contact,'hat-crown','opacity'),value:.9}])).workspace;
+  contact=resolveSharedScene(ws,'wwwzard-contact');
+  let result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'set',path:partPath(contact,'hat-crown','stroke'),value:'#101010'}]));
+  assert.equal(result.sceneOnly,false);ws=result.workspace;
+  assert.equal(libPart(ws,'hat-crown').stroke,'#101010');assert.equal(libPart(ws,'hat-crown').opacity,undefined);
+  assert.deepEqual(contactEntry(ws,'hat-crown'),{$inherit:'hat-crown',opacity:.9});
+  // Studio sees no pending edit although the resolved item lists stroke before opacity.
+  assert.equal(hasSceneEdits(resolveSharedScene(ws,'wwwzard-contact'),edit(contact,[{op:'set',path:partPath(contact,'hat-crown','stroke'),value:'#101010'}])),false);
+  const home=resolveSharedScene(ws,'wwwzard');
+  result=commitLibrary(ws,'wwwzard',edit(home,[{op:'set',path:partPath(home,'hat-crown','fill'),value:'#445566'}]));
+  const crown=part(resolveSharedScene(result.workspace,'wwwzard-contact'),'hat-crown');
+  assert.equal(crown.fill,'#445566');assert.equal(crown.stroke,'#101010');assert.equal(crown.opacity,.9);
+});
+
+test('review2 3a: deleting a library part that another scene lists is refused, naming the scene and path',()=>{
+  const ws=open(),home=resolveSharedScene(ws,'wwwzard'),snapshot=JSON.stringify(ws);
+  const without=id=>edit(home,[{op:'set',path:['packs','wwzard','parts'],value:home.packs.wwzard.parts.filter(p=>p.id!==id)}]);
+  const sleeve=ws.overlays['wwwzard-contact'].scene.packs.wwzard.parts.findIndex(e=>e.$inherit==='right-sleeve');
+  assert.throws(()=>commitLibrary(ws,'wwwzard',without('right-sleeve')),new RegExp(`Shared scene "wwwzard-contact" still uses part "right-sleeve" from library "wwwzard\\.character" at packs\\.wwzard\\.parts\\[${sleeve}\\] with its own patch\\..*Nothing was committed`));
+  assert.throws(()=>commitLibrary(ws,'wwwzard',without('magic-1')),/Shared scene "wwwzard-contact" still uses part "magic-1" .*packs\.wwzard\.parts\[\d+\]\. Remove it from that scene first/);
+  assert.equal(JSON.stringify(ws),snapshot);
+  // Removed from Contact first, the shared deletion goes through.
+  const contact=resolveSharedScene(ws,'wwwzard-contact');
+  const step=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','parts'],value:contact.packs.wwzard.parts.filter(p=>p.id!=='magic-1')}])).workspace;
+  const done=commitLibrary(step,'wwwzard',without('magic-1'));
+  assert.equal(libPart(done.workspace,'magic-1'),undefined);
+});
+
+test('review2 3b: deleting a library object prunes nested inherit markers and keeps the scene’s own keys',()=>{
+  let ws=open();
+  const contact=resolveSharedScene(ws,'wwwzard-contact');
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','provenance','author'],value:'Contact'}])).workspace;
+  const home=resolveSharedScene(ws,'wwwzard');
+  const result=commitLibrary(ws,'wwwzard',edit(home,[{op:'delete',path:['packs','wwzard','provenance']}]));
+  assert.equal(lib(result.workspace).provenance,undefined);
+  assert.equal(resolveSharedScene(result.workspace,'wwwzard').packs.wwzard.provenance,undefined);
+  assert.deepEqual(resolveSharedScene(result.workspace,'wwwzard-contact').packs.wwzard.provenance,{author:'Contact'});
+  assert.deepEqual(result.workspace.overlays['wwwzard-contact'].scene.packs.wwzard.provenance,{author:'Contact'});
+});
+
+test('review2 3c: a derived pack emptied by deletions is not turned into a whole-pack reference',async()=>{
+  const {rebaseOverlay}=await import('../src/scene-overlay-authoring.js');
+  const {createLibrary}=await import('../src/scene-compose.js');
+  const ws=open(),desk=ws.libraries['wwwzard.desk'],{format,version,id,hash,packs,...extra}=desk;
+  const {name,...room}=packs.room;
+  const changed=createLibrary(id,{...packs,room},extra);
+  const overlay=structuredClone(ws.overlays['wwwzard-contact']);overlay.scene.packs.room={$library:'wwwzard.desk',$pack:'room',name:{$inherit:true}};
+  const rebased=rebaseOverlay(overlay,{...ws.libraries,'wwwzard.desk':changed},'wwwzard-contact');
+  assert.deepEqual(rebased.scene.packs.room,{});
+  assert.equal(rebased.libraries['wwwzard.desk'],changed.hash);
+});
+
+test('review2 4: edits that stay in the overlay are reported (scene-only key removal, re-added item, scene-only order)',()=>{
+  let ws=open();
+  // a) Removing Contact's own right-hand morph layers.
+  let contact=resolveSharedScene(ws,'wwwzard-contact');
+  let result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'delete',path:partPath(contact,'right-hand','spatial','morph','layers')}]));
+  assert.equal(result.sceneOnly,true);assert.deepEqual(result.changedLibraries,[]);
+  assert.equal(part(resolveSharedScene(result.workspace,'wwwzard-contact'),'right-hand').spatial.morph.layers,undefined);
+  // b) Re-adding a desk-library room part that Contact leaves out.
+  const libRoom=ws.libraries['wwwzard.desk'].packs.room.parts,omitted=libRoom.find(p=>!contact.packs.room.parts.some(q=>q.id===p.id));
+  assert.ok(omitted,'Contact omits a room part');
+  const roomParts=[...contact.packs.room.parts,omitted];
+  result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','room','parts'],value:roomParts}]));
+  assert.equal(result.sceneOnly,true);assert.deepEqual(result.changedLibraries,[]);
+  assert.ok(resolveSharedScene(result.workspace,'wwwzard-contact').packs.room.parts.some(p=>p.id===omitted.id));
+  // c) Reordering two scene-only parts.
+  const notes=[{id:'note-a',joint:'hat',d:'M0 0L4 0L2 4Z',fill:'#ffffff'},{id:'note-b',joint:'hat',d:'M0 0L5 0L2 5Z',fill:'#eeeeee'}];
+  ws=commitSharedSceneEdit(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','parts'],value:[...contact.packs.wwzard.parts,...notes]}])).workspace;
+  contact=resolveSharedScene(ws,'wwwzard-contact');
+  result=commitLibrary(ws,'wwwzard-contact',edit(contact,[{op:'set',path:['packs','wwzard','parts'],value:[...contact.packs.wwzard.parts.slice(0,-2),notes[1],notes[0]]}]));
+  assert.equal(result.sceneOnly,true);assert.deepEqual(result.changedLibraries,[]);
+  assert.deepEqual(resolveSharedScene(result.workspace,'wwwzard-contact').packs.wwzard.parts.slice(-2).map(p=>p.id),['note-b','note-a']);
+});
+
+test('review2 6: without a committed revision, a library commit records the edited revision and reports it',()=>{
+  const ws=open(),home=resolveSharedScene(ws,'wwwzard'),{revision,...baseline}=home;
+  const edited=edit(home,[{op:'set',path:partPath(home,'hat-crown','fill'),value:'#0a0a0a'}]);
+  const result=commitSharedSceneEdit(ws,'wwwzard',edited,{target:'library',baseline});
+  assert.equal(result.sceneOnly,true);
+  assert.equal(result.workspace.overlays.wwwzard.scene.revision,edited.revision);
+  assert.equal(libPart(result.workspace,'hat-crown').fill,'#0a0a0a');
+  // With a committed revision, Studio's bump is not recorded.
+  const normal=commitLibrary(ws,'wwwzard',edited);
+  assert.equal(normal.sceneOnly,false);assert.equal(normal.workspace.overlays.wwwzard.scene.revision,revision);
+});

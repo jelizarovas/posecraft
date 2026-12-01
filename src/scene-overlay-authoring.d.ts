@@ -20,3 +20,6 @@ export function commitSharedSceneEdit(workspace:SharedScenesWorkspace,name:strin
 export function saveSharedScenes(workspace:SharedScenesWorkspace):SharedScenesFile;
 /** `<id>.library.json`, `<scene>.overlay.json` and resolved `<scene>.scene.json` texts. */
 export function exportSharedScenes(workspace:SharedScenesWorkspace):Record<string,string>;
+/** Point an overlay at changed libraries and drop its references to deleted library values (keeping its own keys).
+ * Throws when the overlay still lists a deleted joint or part, naming `name` and the path. */
+export function rebaseOverlay(overlay:SceneOverlay,libraries:Record<string,SceneLibrary>,name?:string):SceneOverlay;
