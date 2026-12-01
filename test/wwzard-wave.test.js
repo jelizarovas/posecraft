@@ -7,6 +7,7 @@ import { createWwwzardHomeScene } from '../examples/wwwzard-home.js';
 import { createWwwzardContactScene } from '../examples/wwwzard-contact.js';
 
 import {pathBounds} from '../src/render-geometry.js';
+import {armGaps} from './helpers/wwzard-geometry.js';
 
 const pose = controller => controller.frame().actors.find(actor => actor.id === 'wwzard').pose;
 
@@ -35,8 +36,8 @@ test('Home and Contact save a connected upright-palm wave through the public run
     const controller = new IllustrationController(scene, illustrationFeatures);
     controller.previewClip('wwzard', scene === home ? 'greet' : 'sent', .9);
     const raised = pose(controller);
-    assert.ok(raised['leftHand.y'] < -80);
-    assert.ok(raised['leftHand.x'] < -110);
+    assert.equal(raised['leftHand.y'], 0, 'wrist travel comes from the sleeve driver');
+    assert.equal(raised['leftHand.x'], 0);
     assert.ok(raised['waveNear.bend'] > .9);
     assert.ok(raised['waveNear.z'] > 35, 'raised forearm must clear the desk');
     assert.ok(raised['torso.rotation'] > 0, 'body leads the viewer-facing gesture');
@@ -44,6 +45,22 @@ test('Home and Contact save a connected upright-palm wave through the public run
     controller.dispose();
   }
   assert.ok(gzipSync(JSON.stringify(home)).length < 30 * 1024);
+});
+
+test('Home greeting variants and Contact sent keep the drawn cuff attached throughout the wave', () => {
+  for (const scene of [createWwwzardHomeScene(), createWwwzardContactScene()]) {
+    const controller = new IllustrationController(scene, illustrationFeatures);
+    const pack = scene.packs.wwzard;
+    for (const [name, clip] of Object.entries(pack.clips).filter(([name]) => /^(greet(?:--.*)?|sent)$/.test(name))) {
+      for (let frame = 0; frame <= Math.ceil(clip.duration * 240); frame++) {
+        controller.previewClip('wwzard', name, Math.min(clip.duration, frame / 240));
+        const gaps = armGaps(pack, pose(controller));
+        assert.ok(gaps.near < 3, `${scene.id}/${name} near cuff gap ${gaps.near} at ${frame / 240}`);
+        assert.ok(gaps.far < 3, `${scene.id}/${name} far cuff gap ${gaps.far} at ${frame / 240}`);
+      }
+    }
+    controller.dispose();
+  }
 });
 
 test('forearm sway and delayed head follow-through have no adjacent-frame snap', () => {
@@ -64,4 +81,23 @@ test('forearm sway and delayed head follow-through have no adjacent-frame snap',
   }
   assert.equal(pose(controller)['waveNear.bend'], 0);
   controller.dispose();
+});
+
+test('pointer greetings finish with the wrist attached in every mood', () => {
+  const scene = createWwwzardHomeScene();
+  for (const mood of ['normal', 'angry', 'disappointed']) {
+    const controller = new IllustrationController(scene, {...illustrationFeatures, stepRate: 240});
+    controller.dispatch('mood-' + mood);
+    controller.pointer({binding: 'wwzard-visitor', phase: 'click', x: 200, y: 250});
+    let seen = false, finished = false;
+    for (let i = 0; i < 3600; i++) {
+      controller.step(1 / 240);
+      if (controller.frame().behavior.state === 'greeting') {
+        seen = true;
+        assert.ok(armGaps(scene.packs.wwzard, pose(controller)).near < 3, mood);
+      } else if (seen) { finished = true; break; }
+    }
+    assert.ok(seen && finished, mood + ' completes its pointer greeting');
+    controller.dispose();
+  }
 });

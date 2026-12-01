@@ -23,13 +23,24 @@ export function addWwzardWave(scene) {
     id: 'waveNear', parent: 'root', x: 0, y: 0,
     rotation: 0, min: -180, max: 180, length: 0,
   });
+  // Drive the wrist from the same contour stops as the sleeve. Independent
+  // timed hand tracks drifted by 16 units on the return (and on interruptions).
+  const rest = [275, 317];
+  const middle = rest.map((value, i) => (value + folded[i]) / 2);
+  const handJoint = pack.joints.find(joint => joint.id === 'leftHand');
+  handJoint.drivers = [...(handJoint.drivers || []), {
+    channel: 'waveNear.bend',
+    stops: [[0, ...rest], [.3, ...middle], [.6, ...folded], [1, ...waved]]
+      .map(([value, x, y]) => [value, x - rest[0], y - rest[1]]),
+  }];
   for (const id of ['left-sleeve', 'left-sleeve-shadow']) {
     const part = pack.parts.find(item => item.id === id);
     const shadow = id.endsWith('shadow');
     part.spatial.morph.layers ??= [];
     part.spatial.morph.layers.push({
       channel: 'waveNear.bend',
-      frames: [{ value: .6, target: nearSleeve(folded, shadow) }],
+      frames: [{ value: .3, target: nearSleeve(middle, shadow) },
+        { value: .6, target: nearSleeve(folded, shadow) }],
       target: nearSleeve(waved, shadow),
     });
   }
@@ -78,10 +89,8 @@ export function addWwzardWave(scene) {
         [.91, 1], [1.13, .64], [1.34, .98], [1.56, .65],
         [1.65, .6], [2.2, 0]]),
       'waveNear.z': keys([[0, 0], [.45, 0], [.75, 38], [1.69, 38], [2, 0], [2.2, 0]]),
-      'leftHand.x': keys([[0, 0], [.18, -8, 'linear'], [.78, -130],
-        [.91, -118], [1.13, -129], [1.34, -119], [1.56, -128, 'linear'], [2.2, 0]]),
-      'leftHand.y': keys([[0, 0], [.18, -6, 'linear'], [.78, -93],
-        [.91, -97], [1.13, -93], [1.34, -97], [1.56, -93, 'linear'], [2.2, 0]]),
+      'leftHand.x': [[0, 0]],
+      'leftHand.y': [[0, 0]],
       'leftHand.rotation': keys([[0, 0], [.6, -3], [.88, 9], [1.11, -8],
         [1.34, 8], [1.56, -4], [2.2, 0]]),
       'rightHand.y': keys([[0, 0], [.65, -2], [1.5, -2], [2.2, 0]]),
