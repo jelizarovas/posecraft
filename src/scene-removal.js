@@ -63,16 +63,23 @@ export function removeSceneEntity(document,kind,id){
   const dead=a=>orphan(a)||lost(a.actor)||a.type==='role'&&goneRoles.has(a.role)||a.type==='object'&&(lost(a.command?.actor)||lost(a.command?.from)||kind==='object'&&a.command?.object===id)||a.type==='perform'&&!recipes?.[a.activity]
    ||a.actor&&a.actor!=='$actor'&&!String(a.actor).startsWith('$role.')&&!next.actors.some(x=>x.id===a.actor)||targetsRemoved(a.target)||lost(a.target?.actor)||anchorGone(a.target)||a.type==='contact'&&contactGone(a.contact)
    ||a.type==='emitter'&&!next.emitters?.some(e=>e.id===a.emitter)||a.type==='ensemble'&&!next.ensemble||a.type==='input'&&a.actor==='$actor'&&!next.actors.some(x=>validBehaviorInput(next,x.id,a.input,a.value));
-  // Lists drop the lost entry; a broadcast with nobody left to address, or a reserve with no role left, goes.
+  // Pools and broadcast recipients drop a removed actor named literally; a broadcast with nobody left goes.
+  // A deleted role in a reserve, an assignRole or a broadcast's recipients still decides what happens at runtime
+  // (an atomic reservation, a candidate filter, an unbound-role failure), so those removals are refused.
+  const roleUse=what=>refuse(`removing "${id}" deletes the role "${[...goneRoles].join('", "')}", which ${what} still uses. Change that first.`);
   const clean=a=>{if(dead(a))return null;a={...a};
-   if(a.type==='reserve'){if(Array.isArray(a.pool))a.pool=a.pool.filter(v=>!(actorGone&&v===id));a.roles=a.roles.filter(r=>!goneRoles.has(r));if(!a.roles.length)return null;}
-   if(a.type==='broadcast'){if(Array.isArray(a.target)){a.target=a.target.filter(v=>!lost(v));if(!a.target.length)return null;}if(a.exclude){a.exclude=a.exclude.filter(v=>!lost(v));if(!a.exclude.length)delete a.exclude;}if(goneRoles.has(a.assignRole))delete a.assignRole;if(scene&&noActors)return null;}
+   if(a.type==='reserve'){if(a.roles.some(r=>goneRoles.has(r)))roleUse(`the "${a.id}" reservation`);if(Array.isArray(a.pool))a.pool=a.pool.filter(v=>!(actorGone&&v===id));}
+   if(a.type==='broadcast'){const label=`the "${a.event}" broadcast`;if(goneRoles.has(a.assignRole)||[...(Array.isArray(a.target)?a.target:[]),...(a.exclude||[])].some(roleGone))roleUse(label);
+    if(Array.isArray(a.target)){a.target=a.target.filter(v=>!(actorGone&&v===id));if(!a.target.length)return null;}if(a.exclude){a.exclude=a.exclude.filter(v=>!(actorGone&&v===id));if(!a.exclude.length)delete a.exclude;}if(scene&&noActors)return null;}
    return a;};
   const prune=list=>(list||[]).map(clean).filter(Boolean);
   for(const state of Object.values(graph.states))state.actions=prune(state.actions);
   // A role condition naming the removed actor or a deleted role now always or never holds: the condition goes
   // when it always holds, the edge or handler when it never does. So does a filter on a lost actor or contact.
-  const fixed=c=>{if(c?.role===undefined)return null;const gone=goneRoles.has(c.role);if(!gone&&!(actorGone&&c.value===id))return null;return gone?(c.op==='eq')===(c.value===null):c.op==='neq';};
+  // Only a literal compared value (null or an actor id) collapses statically: `$actor` and `$role.*` can resolve
+  // to null at runtime, so a deleted role compared with them is refused.
+  const fixed=c=>{if(c?.role===undefined)return null;const gone=goneRoles.has(c.role);if(!gone&&!(actorGone&&c.value===id))return null;
+   if(gone&&typeof c.value==='string'&&c.value.startsWith('$'))roleUse(`a condition comparing it with "${c.value}"`);return gone?(c.op==='eq')===(c.value===null):c.op==='neq';};
   const never=e=>lost(e.match?.actor)||contactGone(e.match?.contact)||[].concat(e.when??[]).some(c=>fixed(c)===false);
   const unlink=e=>{const list=[].concat(e.when??[]),when=list.filter(c=>fixed(c)!==true);if(when.length!==list.length){if(when.length)e.when=when.length===1?when[0]:when;else delete e.when;}return e;};
   if(graph.edges)graph.edges=graph.edges.filter(e=>!never(e)).map(unlink);
@@ -88,9 +95,10 @@ export function removeSceneEntity(document,kind,id){
   for(const list of lists){const kept=list.filter(live);list.splice(0,list.length,...kept);}
  }
  if(next.lighting?.emitter&&!next.emitters?.some(e=>e.id===next.lighting.emitter)){delete next.lighting.emitter;next.lighting.enabled=false;}
- // Whatever cleanup cannot make valid is refused: the result never has a validation error the input did not.
- const before=errorKeys(document),after=errorKeys(next);for(const e of before){const i=after.indexOf(e);if(i>=0)after.splice(i,1);}
- if(after.length)refuse(`"${id}" is still referenced (${after.slice(0,3).join('; ')}${after.length>3?'; …':''}).`);
+ // Nothing is edited on top of an invalid document, and whatever the cleanup cannot make valid is refused.
+ const list=errors=>errors.slice(0,3).join('; ')+(errors.length>3?'; …':'');
+ const input=errorKeys(document);if(input.length)refuse(`the scene is already invalid (${list(input)}). Fix it first.`);
+ const output=errorKeys(next);if(output.length)refuse(`"${id}" is still referenced (${list(output)}).`);
  return next;
 }
 // Material lighting, host transitions and transition matches name actors for the remaining actors' looks.

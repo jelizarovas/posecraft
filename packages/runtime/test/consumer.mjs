@@ -237,7 +237,8 @@ const markup=id=>document.querySelector(id).innerHTML.replace(/pc-view-\\d+/g,'p
 const reducedController=createIllustrationController(scene,illustrationFeatures);
 const reduced=mountIllustration(document.querySelector('#c'),scene,{...illustrationFeatures,reducedMotion:true,controller:reducedController});
 const next=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-await next();await next();
+// Headless frames can arrive before the first tick advances the clock; wait a bounded number of frames.
+await next();await next();for(let i=0;i<30&&!(prebuilt.controller.time>0);i++)await next();
 const advanced=prebuilt.controller.time>0,reducedStill=reducedController.reducedMotion===true&&reducedController.time===0;
 let remountRejected=false;try{mountIllustration(document.querySelector('#c'),scene,{...options,controller});}catch{remountRejected=true;}
 fresh.dispose();prebuilt.dispose();reduced.dispose();

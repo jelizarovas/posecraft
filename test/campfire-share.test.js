@@ -164,9 +164,10 @@ test('removing a camper keeps the other pair: a role condition that a holder is 
  // Handlers whose filters would coincide once a condition is dropped are never merged or reordered: the removal is refused.
  const twin=createCampfire();twin.behaviorGraph.handlers.push({event:'custom-ev',when:[{role:'giver',op:'neq',value:null},{role:'giver',op:'neq',value:'camper-3'}],actions:[{type:'set',variable:'sharing',value:1}]},{event:'custom-ev',when:{role:'giver',op:'neq',value:null},actions:[{type:'set',variable:'sharing',value:2}]});
  assert.throws(()=>removeSceneEntity(twin,'actor','camper-3'),/Cannot remove: .*two "custom-ev" handlers/);
- // Removing every camper deletes the roles they were candidates for; conditions and actions that named those roles go too.
- let empty=createCampfire();for(const id of campers(empty)){empty=removeSceneEntity(empty,'actor',id);const v=validateDocument(empty);assert.equal(v.valid,true,id+': '+v.errors?.map(e=>e.path+': '+e.message).join('; '));}
- const left=new Set(Object.keys(empty.behaviorGraph.roles||{}));assert.ok([...empty.behaviorGraph.handlers,...empty.behaviorGraph.edges].every(e=>[].concat(e.when??[]).every(c=>c.role===undefined||left.has(c.role))));
+ // Removing campers keeps the scene valid until the last one: that would delete every role while the
+ // reservations and broadcasts that use them remain, so it is refused and the scene is unchanged.
+ let left=createCampfire();const ids=campers(left);for(const id of ids.slice(0,-1)){left=removeSceneEntity(left,'actor',id);const v=validateDocument(left);assert.equal(v.valid,true,id+': '+v.errors?.map(e=>e.path+': '+e.message).join('; '));}
+ const last=JSON.stringify(left);assert.throws(()=>removeSceneEntity(left,'actor',ids.at(-1)),/Cannot remove: .*deletes the role .*still uses/);assert.equal(JSON.stringify(left),last);
 });
 
 test('under reduced motion one share request settles every pair to the held hand-off with zero steps, on both controllers',()=>{
