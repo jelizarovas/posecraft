@@ -32,3 +32,23 @@ test('host input while playing keeps the clock and renders on the next frame',()
   player.dispose();
  }finally{for(const [key,value] of Object.entries(saved))if(value===undefined)delete globalThis[key];else globalThis[key]=value;}
 });
+
+test('host input set right after mount paints synchronously, before the first frame',()=>{
+ const frames=[],saved={};
+ for(const key of ['matchMedia','requestAnimationFrame','cancelAnimationFrame','document','IntersectionObserver','ResizeObserver'])saved[key]=globalThis[key];
+ globalThis.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+ globalThis.requestAnimationFrame=fn=>{frames.push(fn);return frames.length;};globalThis.cancelAnimationFrame=()=>{};
+ globalThis.document={hidden:false,addEventListener(){},removeEventListener(){}};
+ delete globalThis.IntersectionObserver;delete globalThis.ResizeObserver;
+ try{
+  const painted=[];const scene=createWwwzardHomeScene(),night=scene.actors.find(a=>scene.packs[a.pack].inputs?.night?.type==='number').id;
+  const player=mountIllustrationWithRenderer({},scene,()=>({update(frame){painted.push(frame);},dispose(){}}),{...providers,hostMotion:false});
+  const before=painted.length;player.setInput(night,'night',1);
+  assert.equal(painted.length,before+1,'the input is painted before the first animation frame');
+  assert.equal(painted.at(-1).actors.find(a=>a.id===night).inputs.night,1);
+  assert.equal(player.controller.time,0,'painting early does not advance time');
+  frames.shift()(0);assert.equal(player.controller.time,0,'the first frame steps 0 s');
+  const after=painted.length;player.setInput(night,'night',0);assert.equal(painted.length,after,'after the first frame, input waits for the next frame');
+  player.dispose();
+ }finally{for(const [key,value] of Object.entries(saved))if(value===undefined)delete globalThis[key];else globalThis[key]=value;}
+});

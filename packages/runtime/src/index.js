@@ -16,7 +16,7 @@ export function mountRenderer(element,document,frame,options={}){
 }
 
 export const runtimeCapabilities=Object.freeze({
-  packageVersion:'0.1.0-alpha.6',schemaVersion:1,
+  packageVersion:'0.1.0-alpha.8',schemaVersion:1,
   renderers:Object.freeze(['svg','canvas']),
   features:Object.freeze(['clips','behaviors','action-interruption','path-deformation','animated-depth','pointer-interactions','scroll-bindings','host-transition','material-lighting']),
 });

@@ -144,8 +144,7 @@ export function mountIllustrationWithRenderer(element,document,renderMount,{host
   function policy(){controller.reducedMotion=reducedMotion==='system'?media.matches:!!reducedMotion;scrollBinding?.refresh();refresh();}
   function visibility(){resetClock();schedule();}
   try{
-    // Calls made on a prebuilt controller before mount are replayed under the mount's reduced-motion policy, stepping after
-    // each recorded input as player.setInput does, so the first frame equals a fresh mount followed by the same calls.
+    // Calls made on a prebuilt controller before mount are kept; with reduced motion such a controller was refused above.
     controller.source=null;controller.reducedMotion=reduced;
     renderer=renderMount(element,controller.document,controller.frame(),{label,validated:true});
     unsubscribe=onEvent&&controller.subscribe(onEvent);
