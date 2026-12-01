@@ -79,6 +79,28 @@ function shiver(duration, amplitude, calm, phase = 0) {
     return [duration * t, (calm + (amplitude - calm) * burst) * Math.sin(Math.PI * 2 * cycles * t + phase)];
   });
 }
+// Blows that land at each time in `impacts`: `rest` while held, then a
+// wind-up to `windup` (0.16 s), a strike to `rest + strike` (0.14 s), a beat
+// on the target and a 0.32 s recovery. Impacts must sit at least 0.8 s apart.
+function strikes(duration, impacts, rest, strike, windup = rest) {
+  const keys = [[0, rest]];
+  for (const at of impacts) keys.push([at - .3, rest], [at - .14, windup], [at, rest + strike], [at + .18, rest + strike], [at + .5, rest]);
+  if (keys.at(-1)[0] < duration) keys.push([duration, rest]);
+  return keys;
+}
+// A tremor that swells toward each impact and settles out of it. Its
+// frequency fits a whole number of cycles between impacts (and around the
+// loop), so it crosses zero at every blow and at the seam.
+function seethe(duration, impacts, amplitude, calm) {
+  const steps = 120, spacing = duration / impacts.length, cycles = 6 / spacing;
+  return Array.from({length: steps + 1}, (_, i) => {
+    const time = duration * i / steps;
+    const next = Math.min(...impacts.map(at => ((at - time) % duration + duration) % duration));
+    const swell = next < .12 ? next / .12 : Math.max(0, 1 - (next - .12) / .6);
+    const envelope = calm + (amplitude - calm) * swell * swell * (3 - 2 * swell);
+    return [time, envelope * Math.sin(Math.PI * 2 * cycles * (time - impacts[0]))];
+  });
+}
 // The near arm held against the body in one of its own authored sleeve poses
 // (see heldArms below); the hand joint's drivers place the wrist.
 const heldArm = channel => ({[channel + '.bend']: 1, 'waveNear.bend': 0, 'waveNear.z': 0, 'leftArm.bend': 0, 'leftArm.rotation': 0, 'leftGrip.bend': 0});
@@ -151,21 +173,25 @@ function feelingClips(clips) {
   return {
     // His ordinary state is the work loop itself.
     'feel-neutral': retime(work, work.duration),
-    // Pressed in toward the screen: shoulders hunched and slid forward, the
-    // brim held level just over the lid, the crown stiff. Quick, even typing
-    // with no bob; he creeps a little closer, then resets with a short breath.
-    'feel-focused': retime(work, 3.6, {
-      'torso.x': [[0, 7], [2.8, 9.5], [3.1, 9.5], [3.6, 7]],
-      'torso.y': [[0, 2.5], [2.8, 3.5], [3.1, 2], [3.6, 2.5]],
-      'torso.bend': hold(3.6, .42),
+    // Locked in on the screen: hunched low and a little forward with the
+    // brim pitched down at the lid like a visor (about 12 degrees with the
+    // expression) and the crown held stiff, never flopped like sad. Typing
+    // runs almost twice as fast as neutral with no bob; he creeps closer,
+    // then resets with a short breath. Hands stay on the keys.
+    'feel-focused': retime(work, 2.6, {
+      'torso.x': [[0, 2.5], [2, 3.5], [2.2, 3.5], [2.6, 2.5]],
+      'torso.y': [[0, 4.5], [2, 5], [2.2, 4], [2.6, 4.5]],
+      'torso.bend': hold(2.6, .38),
       // The lean tips the torso; the arms turn back by the same angle so
       // both hands slide forward on the keys instead of sinking into them.
-      'torso.rotation': hold(3.6, 2.5),
-      'leftArm.rotation': hold(3.6, -2.5),
-      'rightArm.rotation': hold(3.6, -2.5),
-      'head.rotation': [[0, 2], [2.8, 3], [3.1, 1], [3.6, 2]],
-      'hat.rotation': hold(3.6, -7),
-      'hatTip.bend': [[0, -.12], [3.6, -.12]],
+      'torso.rotation': hold(2.6, 2.5),
+      'leftArm.rotation': hold(2.6, -2.5),
+      'rightArm.rotation': hold(2.6, -2.5),
+      'head.rotation': [[0, 5], [2, 6], [2.2, 4], [2.6, 5]],
+      'hat.rotation': hold(2.6, 1),
+      'hat.y': hold(2.6, 2.5),
+      // Cancels the work loop's crown bob: the tip stays stiff at 0.
+      'hatTip.bend': hold(2.6, -.12),
     }),
     // Sitting back with the chin up: the brim tipped back toward the sky,
     // shoulders high, a springy bounce on every phrase with the head bobbing
@@ -201,19 +227,20 @@ function feelingClips(clips) {
       'leftHand.rotation': [[0, 0], [2, 0], [3, -3], [4.4, 1], [6, 0]],
       'rightHand.rotation': [[0, 0], [2.1, 0], [3.1, -3], [4.5, 1], [6, 0]],
     }),
-    // Sat up tall and squared off, leaning at the screen with the near fist
-    // raised beside the brim and shaking at it, the brim jammed down steep
-    // and the crown bristling upright. Twice a cycle the far fist lifts and
-    // slams the keys (its arm turns back against the lean so it lands on
-    // them); the body jolts with it and the hat jumps.
-    'feel-angry': poseLoop(2.4, {...chestHand(.52), 'nearFist.bend': 1, 'leftArm.rotation': -3, 'leftHand.rotation': -6, 'rightHand.rotation': 8, 'rightArm.rotation': -5, 'torso.rotation': 5, 'torso.x': 6, 'torso.y': -2, 'torso.bend': .15, 'head.rotation': 7, 'hat.rotation': 7, 'hatTip.bend': 0}, {
-      'leftHand.rotation': shiver(2.4, 7, 4),
-      'waveNear.bend': shiver(2.4, .03, .02, 1.3),
-      'rightArm.bend': [[0, 0], [.55, 0], [.8, farLift(9)], [.9, 0], [1.75, 0], [2, farLift(9)], [2.1, 0], [2.4, 0]],
-      'rightHand.rotation': [[0, 0], [.55, 0], [.8, -6], [.9, 9], [1.1, 0], [1.75, 0], [2, -6], [2.1, 9], [2.3, 0], [2.4, 0]],
-      'torso.y': [[0, 0], [.8, -1], [.92, 2.5], [1.2, 0], [2, -1], [2.12, 2.5], [2.4, 0]],
-      'hat.y': [[0, 0], [.9, 0], [.98, -2.5], [1.25, 0], [2.1, 0], [2.18, -2.5], [2.4, 0]],
-      'hatTip.bend': [[0, 0], [.92, .3], [1.2, 0], [2.12, .3], [2.4, 0]],
+    // Sat up tall and squared off at the screen, the near elbow cocked back
+    // past his side and the fist held low over the keys (its own sleeve
+    // drawing), the brim jammed down steep and the crown bristling. The fist
+    // trembles harder as he winds up, then slams the keys twice a cycle; the
+    // body jolts, the head nods with the blow and the hat jumps after it.
+    'feel-angry': poseLoop(2, {...heldArm('poundNear'), 'nearFist.bend': 1, 'leftHand.rotation': -4, 'rightHand.rotation': 8, 'rightArm.rotation': -3, 'torso.rotation': 3, 'torso.x': 1, 'torso.y': -2, 'torso.bend': .15, 'head.rotation': 7, 'hat.rotation': 7, 'hatTip.bend': 0}, {
+      'poundNear.bend': strikes(2, [.5, 1.5], 0, -.94),
+      'leftArm.rotation': strikes(2, [.5, 1.5], 0, 2, -6),
+      'leftHand.rotation': seethe(2, [.5, 1.5], 6, 1.2),
+      'torso.y': [[0, 0], [.48, -.6], [.53, 2.4], [.8, 0], [1.48, -.6], [1.53, 2.4], [1.8, 0], [2, 0]],
+      'head.rotation': [[0, 0], [.5, 0], [.56, 3], [.85, 0], [1.5, 0], [1.56, 3], [1.85, 0], [2, 0]],
+      'hat.y': [[0, 0], [.53, 0], [.6, -2.5], [.9, 0], [1.53, 0], [1.6, -2.5], [1.9, 0], [2, 0]],
+      'hatTip.bend': [[0, 0], [.55, .3], [.85, 0], [1.55, .3], [1.85, 0], [2, 0]],
+      'rightHand.rotation': [[0, 0], [.5, 0], [.56, 4], [.8, 0], [1.5, 0], [1.56, 4], [1.8, 0], [2, 0]],
     }),
     // Thrown back with the near hand flung up to the shoulder, fingers
     // spread, the far one lifted high off the keys behind the lid; the hat
@@ -425,6 +452,16 @@ const heldArms = {
     sleeve: 'M181 244Q197 232 207 247Q206 268 194 283Q199 286 203 286L213 287L211 306Q190 313 165 310Q151 302 158 281Q164 255 181 244Z',
     shadow: 'M160 286Q178 284 194 284L203 287L203 291L194 290Q178 291 161 292Z',
     lit: 'M168 291Q172 289 176 288Q185 286 194 285Q199 285 203 286L213 287L211 306Q190 313 165 310Q154 306 158 297Q162 292 168 291Z',
+  },
+  // Cocked to pound: the upper arm drawn back and down so the elbow juts out
+  // behind his side, the forearm rising forward to a fist held low over the
+  // keys, clear of the lid. Blending back to the resting sleeve brings the
+  // fist straight down onto the keys.
+  poundNear: {
+    wrist: [240, 274],
+    sleeve: 'M181 244Q197 232 207 247Q204 262 196 276Q216 268 236 266L241 265L244 283Q213 291 176 303Q143 300 148 280Q160 256 181 244Z',
+    shadow: 'M170 297Q205 290 236 282L243 282L243 286L236 286Q205 295 171 302Z',
+    lit: 'M186 283Q190 281 194 279Q206 272 218 269Q230 266 236 266L241 265L244 283Q215 290 182 300Q172 298 176 290Q180 285 186 283Z',
   },
   heartNear: {
     wrist: [194, 272],
