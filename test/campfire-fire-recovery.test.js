@@ -119,3 +119,16 @@ test('a click binding cooldown collapses on the next click under reduced motion;
    for(let i=0;i<20;i++)c.step(.05);click(c);c.step(.05);assert.notEqual(graph(c).state,'cold','after the cooldown the click starts the relight');}finally{c.dispose();}
  }
 });
+
+test('reduced-motion clicks replay the same way on cold and cached seek',()=>{
+ const click=c=>c.pointer({binding:'fire-click',phase:'click',x:400,y:315});
+ for(const c of controllers(createCampfire(),{reducedMotion:true})){
+  try{click(c);click(c);assert.equal(graph(c).state,'warm');
+   assert.ok(c.log.filter(e=>e.type==='pointer').every(e=>e.reset),'reduced-motion clicks are logged with their cooldown reset');
+   // Seek replays at full motion (as for dispatched events), so the relight click starts the walk rather than settling.
+   const viaEvents=controllers(createCampfire(),{reducedMotion:true})[c instanceof SceneController?0:1];viaEvents.dispatch('tend-fire');viaEvents.dispatch('tend-fire');viaEvents.seek(0);const expected=graph(viaEvents).state;viaEvents.dispose();
+   c.seek(0);const first=graph(c).state;assert.notEqual(first,'cold','cold seek replays the relight click');assert.equal(first,expected,'the click replays like the same events');
+   c.seek(0);assert.equal(graph(c).state,first,'cached seek matches cold seek');
+  }finally{c.dispose();}
+ }
+});
