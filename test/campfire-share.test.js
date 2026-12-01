@@ -18,6 +18,7 @@ import {captureGameState,restoreGameState} from '../src/game-state.js';
 import {captureIllustrationState,restoreIllustrationState} from '../src/illustration-checkpoint.js';
 import {spatialKinematics} from '../src/spatial.js';
 import {createCampfire,convertCampfireSharing} from '../examples/campfire.js';
+import {shareStaging} from '../examples/campfire-share.js';
 import {kernelProviders,preShareCampfire,campers,observeCampfire} from './helpers/choreography.js';
 
 const lite=(d,options={})=>new IllustrationController(d,{...kernelProviders,behaviorFactory:BehaviorRuntime,actorBehaviorFactory:ActorBehaviorRuntime,ensembleFactory:AnyCampfireEnsemble,pointerFactory:ScenePointerInteraction,...options});
@@ -123,6 +124,50 @@ test('removing a camper drops role conditions that name it; the pre-share fixtur
  const old=preShareCampfire(),c=new SceneController(old);try{assert.equal(c.ensemble.constructor.name,'LegacyCampfireEnsemble');c.triggerEnsemble('share');c.step(.2);assert.ok(c.frame().ensemble.share.phase);}finally{c.dispose();}
  const converted=convertCampfireSharing(old);assert.equal(converted.revision,old.revision+1);assert.equal(validateDocument(converted).valid,true);assert.throws(()=>convertCampfireSharing(createCampfire().behaviorGraph.roles.chatA?{...old,behaviorGraph:{...old.behaviorGraph,roles:{}}}:old),/conversations, dozing and meteors first/);
  const fresh=createCampfire();for(const key of ['behaviorGraph','actorBehaviors','objects','contacts','packs'])assert.deepEqual(converted[key],fresh[key],key);
+});
+
+// Scenes saved before the per-pair consolidation carried one receiver/retry triple per giver.
+function perGiverShareHandlers(d){
+ const g=d.behaviorGraph,{campers:all}=shareStaging(d),sharing=all.filter(c=>c.partner),free=[{variable:'focus',op:'eq',value:0},{variable:'cooking',op:'eq',value:false},{variable:'busy',op:'eq',value:false}],events=['share-giver','share-other','share-retry'];
+ const old=sharing.flatMap(c=>{const when={role:'giver',op:'eq',value:c.id},other=sharing.filter(o=>o.dir!==c.dir).map(o=>o.id),receiver=onFailure=>({type:'reserve',id:'share-to',roles:['receiver'],pool:[c.partner.id],where:[{variable:'cooking',op:'eq',value:false},{input:'busy',op:'eq',value:false}],onSuccess:'share-ready',onFailure});
+  return [{event:'share-giver',when,actions:[receiver('share-retry')]},{event:'share-other',when,actions:[receiver('share-none')]},{event:'share-retry',when,actions:[{type:'reserve',id:'share',roles:['giver'],pool:other,where:free,order:'random',onSuccess:'share-other',onFailure:'share-none'}]}];});
+ const at=g.handlers.findIndex(h=>events.includes(h.event)),rest=g.handlers.filter(h=>!events.includes(h.event));rest.splice(at,0,...old);g.handlers=rest;return d;
+}
+
+test('pairs share receiver handlers with identical choices (retries stay per giver), and old saves upgrade',()=>{
+ const d=createCampfire(),g=d.behaviorGraph,legacy=perGiverShareHandlers(createCampfire());
+ assert.equal(g.handlers.filter(h=>/^share-(giver|other|retry)$/.test(h.event)).length,8);assert.equal(legacy.behaviorGraph.handlers.length,g.handlers.length+4);assert.ok(g.handlers.length<=27,'scene handlers: '+g.handlers.length);
+ assert.equal(validateDocument(legacy).valid,true);
+ // Every giver, retry and fallback path: requests of each kind, a lost fire, then the same seeded run on both forms.
+ for(const seed of [20260917,1,3,16])for(const reducedMotion of [false,true]){
+  const run=doc=>{const s=structuredClone(doc);s.behaviorGraph.seed=seed;const c=new SceneController(s,{reducedMotion}),trace=[];
+   try{for(let i=0;i<(reducedMotion?60:900);i++){if(i%(reducedMotion?7:61)===3)c.dispatch(['share','share-missed','share-help','share-beat'][i%4]);if(i===450)c.dispatch('extinguish-fire');if(i===500)c.dispatch('tend-fire');c.step(reducedMotion?0:1/20);const b=c.graph||c.behaviors;trace.push(JSON.stringify([b.state,b.roles,b.reservations,b.variables]));}}finally{c.dispose();}return trace;};
+  const a=run(d),b=run(legacy);assert.deepEqual(b,a,'seed '+seed+(reducedMotion?' reduced':''));
+ }
+ const upgraded=convertCampfireSharing(legacy);assert.equal(upgraded.revision,legacy.revision+1);assert.deepEqual(upgraded.behaviorGraph.handlers,g.handlers);
+ assert.equal(convertCampfireSharing(d),d,'a current campfire is already converted');
+ // A save whose givers include someone outside the ensemble keeps its per-giver handlers: the pair handlers
+ // rule givers in by ruling the other members out, so they would also fire for the guest.
+ const guest=perGiverShareHandlers(createCampfire());guest.actors.push({...structuredClone(guest.actors.find(x=>x.id==='camper-0')),id:'guest'});guest.behaviorGraph.roles.giver.candidates.push('guest');
+ assert.deepEqual(convertCampfireSharing(guest).behaviorGraph.handlers,guest.behaviorGraph.handlers);
+ const moved=perGiverShareHandlers(createCampfire());moved.behaviorGraph.states['share-pick'].actions[0].id='share-giver-pick';assert.deepEqual(convertCampfireSharing(moved).behaviorGraph.handlers,moved.behaviorGraph.handlers);
+ // Edited share handlers are the author's: conversion leaves them alone.
+ const edited=perGiverShareHandlers(createCampfire());edited.behaviorGraph.handlers.find(h=>h.event==='share-other').actions[0].onFailure='share-retry';assert.deepEqual(convertCampfireSharing(edited).behaviorGraph.handlers,edited.behaviorGraph.handlers);
+});
+
+test('removing a camper keeps the other pair: a role condition that a holder is not it is dropped, not the handler',()=>{
+ const d=createCampfire(),next=removeSceneEntity(d,'actor','camper-3'),shares=next.behaviorGraph.handlers.filter(h=>h.event==='share-giver');
+ assert.equal(shares.length,2);assert.equal(validateDocument(next).valid,true,validateDocument(next).errors?.map(e=>e.path+': '+e.message).join('; '));
+ for(const h of shares)assert.ok([].concat(h.when).every(w=>w.op==='neq'&&w.value!=='camper-3'));
+ // An `eq` condition naming the removed actor can never hold again, so that handler goes.
+ const e=createCampfire();e.behaviorGraph.handlers.push({event:'share-giver',when:{role:'giver',op:'eq',value:'camper-3'},actions:[]});assert.equal(removeSceneEntity(e,'actor','camper-3').behaviorGraph.handlers.filter(h=>h.event==='share-giver').length,2);
+ // Handlers whose filters would coincide once a condition is dropped are never merged or reordered: the removal is refused.
+ const twin=createCampfire();twin.behaviorGraph.handlers.push({event:'custom-ev',when:[{role:'giver',op:'neq',value:null},{role:'giver',op:'neq',value:'camper-3'}],actions:[{type:'set',variable:'sharing',value:1}]},{event:'custom-ev',when:{role:'giver',op:'neq',value:null},actions:[{type:'set',variable:'sharing',value:2}]});
+ assert.throws(()=>removeSceneEntity(twin,'actor','camper-3'),/Cannot remove: .*two "custom-ev" handlers/);
+ // Removing campers keeps the scene valid until the last one: that would delete every role while the
+ // reservations and broadcasts that use them remain, so it is refused and the scene is unchanged.
+ let left=createCampfire();const ids=campers(left);for(const id of ids.slice(0,-1)){left=removeSceneEntity(left,'actor',id);const v=validateDocument(left);assert.equal(v.valid,true,id+': '+v.errors?.map(e=>e.path+': '+e.message).join('; '));}
+ const last=JSON.stringify(left);assert.throws(()=>removeSceneEntity(left,'actor',ids.at(-1)),/Cannot remove: .*deletes the role .*still uses/);assert.equal(JSON.stringify(left),last);
 });
 
 test('under reduced motion one share request settles every pair to the held hand-off with zero steps, on both controllers',()=>{

@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const page=await browser.newPage({viewport:{width:1440,height:950}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(10000);
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5178',change=async(id,value)=>{await page.locator('#'+id).fill(String(value));await page.locator('#'+id).dispatchEvent('change');},saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2.demo.campfire-night')));
+const base=posecraftURL(),change=async(id,value)=>{await page.locator('#'+id).fill(String(value));await page.locator('#'+id).dispatchEvent('change');},saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2.demo.campfire-night')));
 try{
  await page.routeWebSocket('**',socket=>socket.close());console.log('stats');await page.goto(base+'/?demo=campfire-night');await page.locator('#scene-behaviors').click();await page.locator('[data-behavior-page="stats"]').click();await change('stat-name','energy');await change('stat-initial',70);await page.locator('#stat-add').click();assert.equal((await saved()).behaviorGraph.variables.energy,70);assert.deepEqual((await saved()).behaviorGraph.variableBounds.energy,{min:0,max:100});
  console.log('recipes');await page.locator('[data-behavior-page="actions"]').click();await change('recipe-name','test-wave');await page.locator('#recipe-new-actor').selectOption('camper-0');await page.locator('#recipe-add').click();await change('variant-start',.1);await change('variant-end',1);await change('variant-speed-min',.8);await change('variant-speed-max',1.2);await page.locator('#offset-channel').selectOption('head.rotation');await page.locator('#offset-add').click();await change('offset-min-0',-3);await change('offset-max-0',3);await change('recipe-success',.8);await page.locator('#modifier-add').click();await page.locator('#modifier-variable-0').selectOption('energy');await change('modifier-weight-0',.002);

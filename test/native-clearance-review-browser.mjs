@@ -1,9 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createBenchProject3D} from '../src/bench-project-3d.js';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5220').replace(/\/$/,''),directory='test-results/native-clearance-review';
+const base=posecraftURL(),directory='test-results/native-clearance-review';
 await fs.mkdir(directory,{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),reports=[];
 try{

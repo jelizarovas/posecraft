@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
@@ -13,7 +15,7 @@ source.actors[0].transform={x:250,y:200,scale:1.5,rotation:0};source.actors[0].b
 const retimed=retimeSceneClip(source,{packId:'drawing',clipId:'idle',duration:4}).document;
 await fs.mkdir('test-results',{recursive:true});const directory='test-results/retiming-site-'+Date.now(),manifest=await compileScene(retimed,directory),modules=manifest.files.flatMap(f=>f.modules);
 assert.equal(manifest.runtime,'illustration');assert.ok(!modules.some(id=>/planck|\/studio\/|\/timeline-editing\.js|\/scene-baking\.js|\/agent-authoring\.js|\/scene\.js/.test(id)),'website contains playback, not editor/full physical runtime');
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5197',rounded=value=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='number'?Math.round(v*1e7)/1e7:v));
+const base=posecraftURL(),rounded=value=>JSON.parse(JSON.stringify(value,(_k,v)=>typeof v==='number'?Math.round(v*1e7)/1e7:v));
 const browser=await chromium.launch({headless:true,...process.platform==='win32'?{channel:'msedge'}:{}});
 try{
  const page=await browser.newPage({viewport:{width:850,height:650}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.routeWebSocket('**',s=>s.close());await page.route('**/retime-fixture',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><div id="stage"></div>'}));await page.goto(base+'/retime-fixture');

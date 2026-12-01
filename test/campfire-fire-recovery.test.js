@@ -39,7 +39,7 @@ test('cold keeps room for authored actions; the lost-fire cleanup lives in one f
  assert.ok(g.states.blocked.actions.length<=4,'blocked: '+g.states.blocked.actions.length);
  const out=g.handlers.find(h=>h.event==='fire-out');assert.ok(out&&out.actions.length<=16);
  for(const id of ['cold','blocked'])assert.ok(g.states[id].actions.some(a=>a.type==='event'&&a.event==='fire-out'),id+' raises fire-out');
- assert.ok(g.handlers.length<=31,'leaves a scene handler for authors: '+g.handlers.length);
+ assert.ok(g.handlers.length<=27,'leaves scene handlers for authors: '+g.handlers.length);
  g.states.cold.actions.push(...Array.from({length:12},(_,i)=>({...custom,event:'shiver-'+i})));
  assert.equal(validateDocument(d).valid,true,'twelve more cold actions still validate');
 });

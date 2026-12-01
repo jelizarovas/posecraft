@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Corner shop: behavioural checks of the repair quest and host controls.
 // Asserts order and visible outcomes (arrive → inspect → react → dialogue → ack → light → friend → open),
 // not exact timings. Events and state are read through test/helpers/shop-page.mjs. Reference trace: test/fixtures/choreography/corner-shop-quest.json.
@@ -6,7 +8,7 @@ import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {assertDocument} from '../src/schema.js';
 import {shopPage} from './helpers/shop-page.mjs';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5230').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 await fs.mkdir('test-results',{recursive:true});
 const settled=page=>page.waitForFunction(()=>document.querySelector('#cancel').disabled,null,{timeout:30000});
 try{

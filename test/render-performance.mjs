@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/render-performance.html','<!doctype html><body></body>');
-const server=await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:5188,strictPort:true,hmr:false},appType:'mpa'});await server.listen();const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
-try{const page=await browser.newPage({viewport:{width:1000,height:800}});await page.goto('http://127.0.0.1:5188/test-results/render-performance.html');const results=await page.evaluate(async()=>{
+const server=await suiteServer('render-performance');const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
+try{const page=await browser.newPage({viewport:{width:1000,height:800}});await page.goto(server.base+'/test-results/render-performance.html');const results=await page.evaluate(async()=>{
  const [{createGym},{sampleClip,forwardKinematics},{evaluateDrawing},{renderCanvas},{mountSVG}]=await Promise.all([import('/examples/gym.js'),import('/src/index.js'),import('/src/render-evaluation.js'),import('/src/canvas.js'),import('/src/svg.js')]);
  const source=createGym(),pack=source.packs[source.actors.find(a=>a.id==='atlas').pack],template=source.actors.find(a=>a.id==='atlas'),cases=[];
  delete template.group;pack.parts=pack.parts.filter(p=>!p.spatial?.mesh||p.id==='trunk');const summary=a=>{a.sort((x,y)=>x-y);return {median:a[Math.floor(a.length*.5)],p95:a[Math.floor(a.length*.95)]};};

@@ -1,9 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createGym} from '../examples/gym.js';
 import {BehaviorRuntime} from '../src/behaviors.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),g=new BehaviorRuntime(createGym());let drinking,drinkEnd,failing;
+const base=posecraftURL(),g=new BehaviorRuntime(createGym());let drinking,drinkEnd,failing;
 for(let i=0;i<180*120;i++){g.tick(1/120);const a=g.snapshot().actions.atlas;if(drinking===undefined&&a?.activity.startsWith('drink-'))drinking=g.time;if(drinkEnd===undefined&&g.variables.drinks>0)drinkEnd=g.time;if(failing===undefined&&a?.success===false)failing=g.time;}
 assert.ok(drinking!==undefined&&drinkEnd!==undefined&&failing!==undefined,'default live scene shows failed attempts and water breaks');
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(e.message));

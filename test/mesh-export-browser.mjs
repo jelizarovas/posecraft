@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,7 +7,7 @@ import http from 'node:http';
 import {chromium} from '@playwright/test';
 import {meshExportFixture} from './mesh-export-fixture.mjs';
 import {compileScene} from '../tools/compile-scene.mjs';
-const doc=meshExportFixture(),dev=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,'');
+const doc=meshExportFixture(),dev=posecraftURL();
 await fs.mkdir('test-results',{recursive:true});const root=await fs.mkdtemp(path.resolve('test-results/mesh-website-')),manifest=await compileScene(doc,path.join(root,'site'));
 assert.equal(manifest.runtime,'illustration');assert.ok(manifest.features.includes('skinned-mesh'));assert.ok(manifest.files.some(f=>f.modules.some(id=>id.endsWith('/skinned-mesh.js'))));assert.ok(!manifest.files.some(f=>f.modules.some(id=>/planck|\/physics\.js|\/scene\.js/.test(id))));
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),filename=path.resolve(root,'.'+url.pathname+(url.pathname.endsWith('/')?'index.html':''));if(!filename.startsWith(root+path.sep))throw Error('Outside fixture');res.setHeader('Content-Type',filename.endsWith('.js')?'text/javascript':'text/html');res.end(await fs.readFile(filename));}catch{res.writeHead(404);res.end();}});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

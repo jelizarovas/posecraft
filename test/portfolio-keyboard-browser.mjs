@@ -1,8 +1,10 @@
+import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,channel:'msedge'});
-const base=process.env.PORTFOLIO_URL||'http://192.168.0.17:5256',out='test-results/contact-keyboard';
+const base=portfolioURL(),out='test-results/contact-keyboard';
 await fs.mkdir(out,{recursive:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];

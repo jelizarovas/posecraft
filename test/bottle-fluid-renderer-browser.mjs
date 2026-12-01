@@ -1,9 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
- const page=await browser.newPage({viewport:{width:1200,height:1000}});await page.goto(process.env.POSECRAFT_TEST_URL||'http://127.0.0.1:5178/robots.txt');
+ const page=await browser.newPage({viewport:{width:1200,height:1000}});await page.goto(posecraftURL()+'/robots.txt');
  const result=await page.evaluate(async()=>{
   const [{createBottle},{SceneController},{mountSVG,renderSVG}]=await Promise.all([import('/examples/bottle.js'),import('/src/scene.js'),import('/src/svg.js')]);
   document.body.innerHTML='<main id="sheet"></main>';document.head.innerHTML='<style>body{margin:0;background:#15252d;color:#fff;font:14px system-ui}main{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}section{height:306px;position:relative;background:#193039}label{position:absolute;left:12px;top:10px;z-index:2}svg{display:block}</style>';

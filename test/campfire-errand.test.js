@@ -247,7 +247,7 @@ test('locomotion spots name existing anchors, stay within 16 and go with a remov
  const many=structuredClone(d);for(let i=0;i<17;i++){many.anchors['a'+i]={type:'point',x:i,y:i};many.locomotion[0].spots['a'+i]={x:i,y:i};}delete many.locomotion[0].spots.fire;assert.throws(()=>assertLocomotion(many),/at most 16 spots/);
  delete many.locomotion[0].spots.a16;assertLocomotion(many);
  // Removing camper-3 removes the anchor that follows it, and with it camper-0's spot for that anchor; other spots stay.
- const follow=structuredClone(d);follow.anchors.beside={type:'actor',actor:'camper-3'};follow.locomotion[0].spots.beside={x:500,y:400};follow.locomotion[1].spots={beside:{x:510,y:400}};
+ const follow=structuredClone(d);follow.anchors.beside={type:'joint',actor:'camper-3',joint:'head'};assertKernelDocument(follow);follow.locomotion[0].spots.beside={x:500,y:400};follow.locomotion[1].spots={beside:{x:510,y:400}};
  const removed=removeSceneEntity(follow,'actor','camper-3');assert.equal(removed.anchors.beside,undefined);
  assert.deepEqual(Object.keys(removed.locomotion.find(e=>e.actor==='camper-0').spots),['fire']);assert.equal(removed.locomotion.find(e=>e.actor==='camper-1').spots,undefined,'an emptied spot table is removed');
  assertKernelDocument(removed);

@@ -1,9 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Diagnostic: actual standalone game, including follow camera and slow-CPU emulation.
 // CPU submission time excludes GPU completion. Emulation is not a phone benchmark.
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://localhost:5246').replace(/\/$/,''),label=process.env.MAP_PERF_LABEL||'current';
+const base=posecraftURL(),label=process.env.MAP_PERF_LABEL||'current';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const results=[];
 const percentile=(values,p)=>{const a=[...values].sort((a,b)=>a-b);return a.length?a[Math.floor((a.length-1)*p)]:null;};

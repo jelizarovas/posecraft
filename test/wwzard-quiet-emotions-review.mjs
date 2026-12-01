@@ -1,7 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Visual review for the lineup Wwwzard's quiet emotions. Renders the real
 // expression-ensemble document with the runtime SVG renderer, cropped to the
 // seated unit at embed size (340 px wide), and captures the live lineup page.
-//   POSECRAFT_URL=http://127.0.0.1:5408 REVIEW_LABEL=after node test/wwzard-quiet-emotions-review.mjs
+//   POSECRAFT_URL=http://127.0.0.1:<port> REVIEW_LABEL=after node test/wwzard-quiet-emotions-review.mjs
 // Writes PNG contact sheets under artifacts/wwzard-quiet-emotions/<label>/.
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
@@ -11,7 +13,7 @@ import {SceneController, STEP} from '../src/scene.js';
 import {EpisodeController} from '../src/episode.js';
 import {renderSVG} from '../src/svg.js';
 
-const base = process.env.POSECRAFT_URL || 'http://127.0.0.1:5408';
+const base = posecraftURL();
 const label = process.env.REVIEW_LABEL || 'after';
 const out = `artifacts/wwzard-quiet-emotions/${label}`;
 const quiet = (process.env.EMOTIONS || 'sad,sleepy,relieved,scared,hurt').split(',');

@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5246';
+const base=posecraftURL();
 const phase=process.env.POSECRAFT_LOD_PHASE||'before';
 const cpuRate=Number(process.env.POSECRAFT_CPU_RATE||1);
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});

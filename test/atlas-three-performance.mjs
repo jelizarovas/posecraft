@@ -1,7 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5199').replace(/\/$/,''),warmup=20,count=90;
+const base=posecraftURL(),warmup=20,count=90;
 const summarize=values=>{const sorted=[...values].sort((a,b)=>a-b);return {samples:values.length,median:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)],mean:values.reduce((n,v)=>n+v,0)/values.length};};
 const browser=await chromium.launch({headless:true,...process.platform==='win32'?{channel:'msedge'}:{}}),results=[];
 try{

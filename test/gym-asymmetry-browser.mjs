@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {gymAsymmetryReviews} from '../examples/gym-asymmetry.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5181').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(e.message));await fs.mkdir('test-results',{recursive:true});await page.goto(base+'/demos.html?legacy=1#gym-routine');
  for(const review of gymAsymmetryReviews){await page.locator('#gym-grip-review').selectOption(review.clip);await page.locator('#demo-scrub').fill('1.64');await page.locator('#demo-scrub').dispatchEvent('input');await page.waitForFunction(()=>Math.abs(+document.querySelector('#demo-art svg')?.dataset.sceneTime-1.64)<.03);assert.ok(!/NaN|Infinity/.test(await page.locator('#demo-art').innerHTML()));await page.locator('#demo-art').screenshot({path:'test-results/gym-asymmetry-'+review.clip+'.png'});}

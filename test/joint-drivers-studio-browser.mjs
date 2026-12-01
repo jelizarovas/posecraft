@@ -1,12 +1,14 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Studio joint-driver editor: shows the Wwwzard wrist drivers, edits a stop
 // with undo/redo, then authors a new driver on a second rig (Ona's head) and
 // proves it survives project save/reopen and changes the rendered pose.
-//   POSECRAFT_URL=http://127.0.0.1:5408 node test/joint-drivers-studio-browser.mjs
+//   POSECRAFT_URL=http://127.0.0.1:<port> node test/joint-drivers-studio-browser.mjs
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const base = (process.env.POSECRAFT_URL || 'http://127.0.0.1:5178').replace(/\/$/, '');
+const base = posecraftURL();
 const key = 'posecraft.studio.v2.demo.expression-ensemble';
 const browser = await chromium.launch({headless: true, ...(process.platform === 'win32' ? {channel: 'msedge'} : {})});
 const errors = [];

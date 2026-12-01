@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
@@ -7,7 +9,7 @@ for(const name of ['home','stories','projects','contact'])scenes[name]=JSON.pars
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:850}});
- await page.goto('http://127.0.0.1:5247/wwwzard.html');
+ await page.goto(posecraftURL()+'/wwwzard.html');
  await page.waitForFunction(()=>!!window.posecraft);
  const results=await page.evaluate(async scenes=>{
   window.posecraft.dispose();document.body.innerHTML='<main style="display:flex"></main>';

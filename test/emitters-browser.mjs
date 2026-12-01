@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try {
- const page=await browser.newPage();await page.goto((process.env.POSECRAFT_URL||'http://127.0.0.1:5178')+'/draw.html');
+ const page=await browser.newPage();await page.goto(posecraftURL()+'/draw.html');
  const result=await page.evaluate(async()=>{
   const [{createDrawing},{createEmitter},{SceneController},{mountSVG,renderSVG}]=await Promise.all([import('/src/vector-authoring.js'),import('/src/scene-graph.js'),import('/src/scene.js'),import('/src/svg.js')]);
   const doc=createDrawing();doc.packs.drawing.parts.push({id:'body',joint:'root',d:'M20 20H80V120H20Z',fill:'#ccaabb'});

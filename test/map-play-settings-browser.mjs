@@ -1,10 +1,12 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://localhost:5246/play.html'+(process.env.MAP_SETTINGS_RENDERER==='webgl2'?'?renderer=webgl2':''));
+ await page.goto(posecraftURL()+'/play.html'+(process.env.MAP_SETTINGS_RENDERER==='webgl2'?'?renderer=webgl2':''));
  await page.waitForFunction(()=>window.mapPlay?.view);await page.waitForSelector('#loading.done',{state:'attached'});
  await page.evaluate(()=>mapPlay.view.ready);
  await page.evaluate(()=>mapPlay.townLife?.dispose());

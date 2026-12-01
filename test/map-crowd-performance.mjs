@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // Run against either checkout's dev server with POSECRAFT_URL. The timings
 // cover Canvas2D submission and displayed frame intervals separately.
 import assert from 'node:assert/strict';
@@ -41,7 +43,7 @@ const snapshot={
 };
 controller.dispose();
 
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5246';
+const base=posecraftURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
   const page=await browser.newPage({viewport:{width:960,height:640},deviceScaleFactor:1});

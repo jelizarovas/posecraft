@@ -163,6 +163,31 @@ function shareCamper(scope,c){
   {event:'meteor-glance',when:{variable:'focus',op:'eq',value:5},actions:[look({type:'joint',actor:'night',joint:'meteor-0'},{id:'glance-up',duration:1.5,weight:.7})]},
   {event:'actor.look.completed',match:{id:'glance-up'},when:{variable:'focus',op:'eq',value:5},actions:[partnerLook()]});
 }
+// The receiver is the giver's neighbour on the same side of the fire. When that neighbour is busy, the other
+// pair gets one chance (a random free giver there, then its neighbour) before the share is given up.
+// Two campers who partner each other share the receiver handlers: the giver is reserved under `share`, so the
+// receiver reservation's busy check leaves only its partner in the pair's pool (one pick, as before), and role
+// conditions that rule out an unheld role and every other member select the pair. Retries stay one per giver:
+// a retry moves the giver role while the event's handlers run, and each later handler is judged against the new
+// holder, so whether the new giver retries in turn depends on the per-giver handler order.
+// With `pairs` false every giver keeps its own triple, the form scenes were saved with before.
+function shareGiverHandlers(campers,members,pairs=true){
+ const free=[{variable:'focus',op:'eq',value:0},{variable:'cooking',op:'eq',value:false},{variable:'busy',op:'eq',value:false}],sharing=campers.filter(c=>c.partner),groups=[];
+ for(const c of sharing){if(groups.some(g=>g.includes(c)))continue;const pair=pairs&&c.partner.partner===c&&members.filter(id=>id!==c.id&&id!==c.partner.id).length<=3;groups.push(pair?sharing.filter(o=>o===c||o===c.partner):[c]);}
+ const other=c=>sharing.filter(o=>o.dir!==c.dir).map(o=>o.id),one=c=>({role:'giver',op:'eq',value:c.id});
+ const retry=c=>other(c).length?[{event:'share-retry',when:one(c),actions:[{type:'reserve',id:'share',roles:['giver'],pool:other(c),where:free,order:'random',onSuccess:'share-other',onFailure:'share-none'}]}]:[];
+ const receive=group=>{const [c]=group,ids=group.map(o=>o.id),when=group.length>1?[null,...members.filter(id=>!ids.includes(id))].map(value=>({role:'giver',op:'neq',value})):one(c),receiver=onFailure=>({type:'reserve',id:'share-to',roles:['receiver'],pool:group.length>1?ids:[c.partner.id],where:[{variable:'cooking',op:'eq',value:false},{input:'busy',op:'eq',value:false}],onSuccess:'share-ready',onFailure});
+  return [{event:'share-giver',when,actions:[receiver(other(c).length?'share-retry':'share-none')]},{event:'share-other',when,actions:[receiver('share-none')]}];};
+ return pairs?[...groups.flatMap(receive),...sharing.flatMap(retry)]:sharing.flatMap(c=>[...receive([c]),...retry(c)]);
+}
+const giverEvents=['share-giver','share-other','share-retry'];
+/** Scenes saved with one handler triple per giver get the per-pair receiver handlers. Only an unedited share
+ * upgrades: the givers are exactly the ensemble members, `share-pick` still reserves one under `share` (the
+ * pair handlers rule givers in by ruling the other members out) and the per-giver handlers are as generated. */
+function upgradeShareHandlers(scene){const g=scene.behaviorGraph,{campers}=shareStaging(scene),members=scene.ensemble.members,at=g.handlers.findIndex(h=>giverEvents.includes(h.event));
+ const givers=g.roles.giver?.candidates,pick=g.states['share-pick']?.actions.some(a=>a.type==='reserve'&&a.id==='share'&&JSON.stringify(a.roles)==='["giver"]');
+ if(at<0||!pick||JSON.stringify(givers)!==JSON.stringify(members)||JSON.stringify(g.handlers.filter(h=>giverEvents.includes(h.event)))!==JSON.stringify(shareGiverHandlers(campers,members,false)))return scene;
+ const rest=g.handlers.filter(h=>!giverEvents.includes(h.event));rest.splice(at,0,...shareGiverHandlers(campers,members));g.handlers=rest;return scene;}
 /** Adds sharing to a campfire whose fire, cooking and social life already run on graphs. Clips, recipes,
  * contacts, the snack object and graph states are authored data; artwork is untouched. */
 export function withCampfireSharing(scene){
@@ -223,11 +248,7 @@ export function withCampfireSharing(scene){
   // A clock beat that does not start a share (the fire is out, a conversation holds the scene, nobody is free)
   // tries again in 8-14 s; a share that starts sets the long interval (share-prep), so offers stay rare: one to three in five minutes.
   ...[['share-beat',1,2],['share',2,0],['share-missed',0,0],['share-help',0,1]].map(([event,attend,help])=>({event,when:idle,actions:[set('shareAttend',attend),set('shareHelp',help),...(event==='share-beat'?[{type:'timer',id:'share-clock',event:'share-beat',after:{min:8,max:14}}]:[])]})),
-  // The receiver is the giver's neighbour on the same side of the fire. When that neighbour is busy, the other
-  // pair gets one chance (a random free giver there, then its neighbour) before the share is given up.
-  ...campers.filter(c=>c.partner).flatMap(c=>{const giver={role:'giver',op:'eq',value:c.id},other=campers.filter(o=>o.partner&&o.dir!==c.dir).map(o=>o.id),receiver=onFailure=>({type:'reserve',id:'share-to',roles:['receiver'],pool:[c.partner.id],where:[{variable:'cooking',op:'eq',value:false},{input:'busy',op:'eq',value:false}],onSuccess:'share-ready',onFailure});
-   return [{event:'share-giver',when:giver,actions:[receiver(other.length?'share-retry':'share-none')]},{event:'share-other',when:giver,actions:[receiver('share-none')]},
-    ...(other.length?[{event:'share-retry',when:giver,actions:[{type:'reserve',id:'share',roles:['giver'],pool:other,where:free,order:'random',onSuccess:'share-other',onFailure:'share-none'}]}]:[])];}),
+  ...shareGiverHandlers(campers,members),
   {event:'actor.action.completed',match:{id:'chew'},actions:[{type:'release',id:'share-to'}]});
  g.handlers.find(h=>h.event==='meteor')?.actions.push({type:'broadcast',event:'meteor-glance',target:'all',where:{variable:'focus',op:'eq',value:5},delay:{min:1,max:1},stagger:{min:.15,max:.3}});
  scene.requiredFeatures=[...new Set([...(scene.requiredFeatures||[]),'scene-objects','contacts','contact-targets','graph-contacts','graph-commands','graph-roles','graph-broadcast','graph-timers','graph-conditions'])];return scene;
@@ -243,7 +264,7 @@ export function shareView(frame){const legacy=frame.ensemble?.share;if(legacy?.p
  * moves from the ensemble into clips, recipes, contacts, a snack object and graph states. */
 export function convertCampfireSharing(document){
  if(document.ensemble?.type!=='campfire'||!document.behaviorGraph?.roles?.chatA||document.ensemble.members.some(id=>document.actorBehaviors?.find(s=>s.actor===id)?.graph.variables?.focus===undefined))throw Error('Convert the campfire conversations, dozing and meteors first.');
- // Already converted: only the fire-recovery upgrade can apply. An unchanged file keeps its revision.
- if(document.behaviorGraph.roles.giver){const scene=checkCampfireGraphLimits(upgradeCampfireFire(structuredClone(document)));if(JSON.stringify(scene)===JSON.stringify(document))return document;scene.revision++;return scene;}
+ // Already converted: only the fire-recovery and per-pair share-handler upgrades can apply. An unchanged file keeps its revision.
+ if(document.behaviorGraph.roles.giver){const scene=checkCampfireGraphLimits(upgradeShareHandlers(upgradeCampfireFire(structuredClone(document))));if(JSON.stringify(scene)===JSON.stringify(document))return document;scene.revision++;return scene;}
  const scene=checkCampfireGraphLimits(withCampfireSharing(upgradeCampfireFire(structuredClone(document))));scene.revision++;return scene;
 }

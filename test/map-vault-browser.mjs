@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {woodlandArt} from '../examples/woodland-map.js';
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5246';
+const base=posecraftURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const art=structuredClone(woodlandArt);

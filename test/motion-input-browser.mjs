@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,7 +10,7 @@ import {compileScene} from '../tools/compile-scene.mjs';
 
 const scene=createDrawing(),pack=scene.packs.drawing;
 pack.parts=[{id:'body',joint:'root',d:'M0 0L30 0L30 60L0 60Z',fill:'#8844bb'}];
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5247';
+const base=posecraftURL();
 const browser=await chromium.launch({channel:'msedge',headless:true}),errors=[];
 let server;
 try{

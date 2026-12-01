@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,7 +15,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({headless:true,channel:'msedge'}),page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
 try{
- await page.goto('http://127.0.0.1:5178/');
+ await page.goto(posecraftURL()+'/');
  const parity=await page.evaluate(async()=>{
   const [{actionFixture},{SceneController},{IllustrationController},{BehaviorRuntime},{WorkerSceneController}]=await Promise.all([import('/test/action-fixture.mjs'),import('/src/scene.js'),import('/src/illustration.js'),import('/src/behaviors.js'),import('/src/worker.js')]);
   const d=actionFixture(),main=new SceneController(d),lite=new IllustrationController(d,{behaviorFactory:BehaviorRuntime}),worker=new WorkerSceneController(d);await worker.ready;

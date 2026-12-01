@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
@@ -5,7 +7,7 @@ const browser=await chromium.launch({headless:true,...(process.platform==='win32
 try{
  const page=await browser.newPage({viewport:{width:1100,height:760}}),errors=[];
  await page.routeWebSocket(/.*/,socket=>socket.close());page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://localhost:5246/play.html');await page.waitForFunction(()=>window.mapPlay?.townLife);
+ await page.goto(posecraftURL()+'/play.html');await page.waitForFunction(()=>window.mapPlay?.townLife);
  await page.evaluate(()=>mapPlay.view.ready);
  await page.waitForFunction(()=>{const art=mapPlay.view.stats().art;return art?.loaded===art?.requested;});
  const art=await page.evaluate(()=>mapPlay.view.stats().art);assert.equal(art.failed,0);assert.equal(art.loaded,art.requested);

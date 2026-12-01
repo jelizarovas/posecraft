@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {createCampfire} from '../examples/campfire.js';
@@ -5,7 +7,7 @@ import {SceneController} from '../src/scene.js';
 import {legacyCampfire,campers} from './helpers/choreography.js';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 const key='posecraft.studio.v2.demo.campfire-night',legacy=createCampfire();delete legacy.emitters;delete legacy.lighting.emitter;legacy.requiredFeatures=legacy.requiredFeatures.filter(f=>f!=='procedural-emitters');legacy.name='My edited campsite';legacy.packs['camper-0'].clips.campfire.tracks['head.rotation']=[[0,7],[24,-3]];legacy.packs.fire.parts.push({id:'my-original-sign',joint:'root',d:'M200 300H220V320H200Z',fill:'#ff0000'});for(const id of ['flame-0','smoke-0','ember-0']){legacy.packs.fire.joints.push({id,parent:'root',x:400,y:352,rotation:0,min:-180,max:180,length:0});legacy.packs.fire.parts.push({id,joint:id,d:'M0 0L12 0L6 -30Z',fill:'#ff9900'});legacy.packs.fire.clips.loop.tracks[id+'.y']=[[0,0],[4,-30]];}
 const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
 page.on('pageerror',e=>errors.push(e.message));

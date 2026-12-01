@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -8,7 +10,7 @@ const night=process.env.NIGHT==='1';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:1000,height:700}});
- await page.goto('http://127.0.0.1:5247/wwwzard.html');await page.waitForFunction(()=>!!window.posecraft);
+ await page.goto(posecraftURL()+'/wwwzard.html');await page.waitForFunction(()=>!!window.posecraft);
  const result=await page.evaluate(async ({scenes,runtime,night})=>{
   window.posecraft.dispose();document.body.innerHTML='<main style="display:flex"></main>';
   const module=await import(runtime==='source'?'/src/illustration-entry.js':'/packages/runtime/dist/index.js'),mount=module.mountIllustration||module.mountExport;

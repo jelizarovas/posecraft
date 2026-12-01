@@ -1,7 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5189').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
 const fixture=JSON.parse(await fs.readFile(new URL('../examples/characters/ona.json',import.meta.url),'utf8'));fixture.packs.ona.clips.wave={duration:2,loop:false,tracks:{'head.rotation':[[0,0],[.5,10],[2,0]]},events:[{name:'start:gesture',time:.25}]};fixture.actors[0].inputs.action='wave';
 const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2'))),clip=async()=>(await saved()).packs.ona.clips.wave,fill=async(name,time)=>{await page.locator('#marker-name').fill(name);await page.locator('#marker-time').fill(String(time));};

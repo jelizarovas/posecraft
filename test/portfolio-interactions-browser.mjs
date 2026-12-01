@@ -1,7 +1,9 @@
+import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const base=process.env.PORTFOLIO_URL||'http://192.168.0.17:5256';
+const base=portfolioURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const errors=[],output='test-results/portfolio-interactions';await fs.mkdir(output,{recursive:true});
 try{

@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
@@ -5,7 +7,7 @@ try{
  const page=await browser.newPage({viewport:{width:640,height:480}}),errors=[];
  await page.routeWebSocket(/.*/,s=>s.close());page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/crop-height-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><style>body{margin:0}#map{width:640px;height:480px}</style><div id="map"></div>'}));
- await page.goto('http://localhost:5246/crop-height-fixture');
+ await page.goto(posecraftURL()+'/crop-height-fixture');
  const results=[];
  for(const kind of ['farm-vegetables','farm-pumpkin','wheat','farm-corn']){
   const result=await page.evaluate(async kind=>{

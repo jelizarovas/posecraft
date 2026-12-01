@@ -1,10 +1,12 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createCatchNavigation} from '../examples/catch.js';
 import {compileScene} from '../tools/compile-scene.mjs';
 
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5190';
+const base=posecraftURL();
 await fs.mkdir('test-results',{recursive:true});
 const directory='test-results/catch-navigation-site-'+Date.now();
 const manifest=await compileScene(createCatchNavigation(),directory);

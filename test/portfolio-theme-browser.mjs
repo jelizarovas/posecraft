@@ -1,7 +1,9 @@
+import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-const base=process.env.PORTFOLIO_URL||'http://127.0.0.1:5255';
+const base=portfolioURL();
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 const context=await browser.newContext({viewport:{width:1280,height:900},colorScheme:'light'});
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));

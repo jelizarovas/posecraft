@@ -1,7 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5197').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{
  const page=await browser.newPage({viewport:{width:700,height:520}}),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/fence-pick-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><style>html,body,#map{margin:0;width:100%;height:100%}</style><div id="map"></div>'}));await page.goto(base+'/fence-pick-fixture');

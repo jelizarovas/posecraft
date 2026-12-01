@@ -158,9 +158,10 @@ test('review 1: library deletions from Contact succeed and reach Home; the desk 
   assert.equal(result.workspace.overlays.wwwzard.scene.packs.wwzard.states['host-depart-left'],undefined);
   // Removing every pack that uses wwwzard.desk (with what refers to them) drops the reference; Home keeps it.
   let noDesk=structuredClone(contact);const desk=['room','desk','keyboard','screen','sky'];
+  // Detach the lighting, host transition and graph that use the desk actors first: removal refuses otherwise.
+  for(const key of ['materialLighting','hostTransition','behaviorGraph','motionLayers'])delete noDesk[key];
   for(const id of desk)noDesk=removeSceneEntity(noDesk,'actor',id);
   for(const id of desk)delete noDesk.packs[id];
-  for(const key of ['materialLighting','hostTransition','behaviorGraph','motionLayers'])delete noDesk[key];
   assertDocument(noDesk);
   result=commitLibrary(ws,'wwwzard-contact',noDesk);
   assert.equal(result.sceneOnly,true);assert.deepEqual(result.changedLibraries,[]);

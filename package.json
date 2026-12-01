@@ -376,6 +376,7 @@
     "test:new-demos": "node test/new-demos-browser.mjs",
     "test:demos": "node test/demos-browser.mjs",
     "test:demo-switch": "node test/demo-switch-browser.mjs",
+    "test:studio-delete": "node test/studio-delete-browser.mjs",
     "test:embed": "node test/embed-browser.mjs",
     "test:night-perf": "node test/night-tween-performance.mjs",
     "test:demos-fullscreen": "node test/demo-fullscreen-browser.mjs",

@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 
-const server=await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:0,hmr:false},appType:'mpa'});
-await server.listen();
-const base=server.resolvedUrls.local[0].replace(/\/$/,'');
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
-const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const server=await suiteServer('wwzard-mood'),base=server.base;
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
+const errors=[];let page;
 try{
+  page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base+'/wwwzard.html');
   await page.waitForFunction(()=>window.posecraft?.controller);
   await page.evaluate(()=>{const dispatch=posecraft.dispatch;window.sentEvents=[];posecraft.dispatch=(...args)=>{sentEvents.push(args[0]);return dispatch(...args);};});

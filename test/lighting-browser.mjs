@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 const openLightPanel=async page=>{const panel=page.locator('[data-panel="light"]');if(!await panel.isVisible())await page.locator('#character-workspace').click();await panel.click();};
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
 const slider=async(id,value)=>{await page.locator(`[data-light-control="${id}"]`).fill(String(value));await page.locator(`[data-light-control="${id}"]`).dispatchEvent('input');};
 try{

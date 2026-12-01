@@ -1,3 +1,5 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 // End-to-end Edge checks for the re-authored Corner Shop:
 // 1. Direct prop/object/actor clicks on sign, lamp, lit bulb and Rusty in BOTH SVG and Canvas.
 // 2. Self-contained website export (compileScene) loads and plays the repair quest via direct SVG click.
@@ -10,7 +12,7 @@ import {chromium} from '@playwright/test';
 import {createGameExample} from '../examples/game-scene.js';
 import {compileScene} from '../tools/compile-scene.mjs';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5406').replace(/\/$/,'');
+const base=posecraftURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 await fs.mkdir('test-results/shop',{recursive:true});
 

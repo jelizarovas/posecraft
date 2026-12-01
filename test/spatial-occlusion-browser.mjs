@@ -1,7 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5178';
+const base=posecraftURL();
 await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/occlusion-fixture.html','<!doctype html><meta charset="utf-8"><title>Occlusion review</title><style>body{margin:24px;background:#edf0f3;color:#263044;font:14px system-ui}main{display:grid;grid-template-columns:repeat(3,320px);gap:16px}.case{background:white;padding:12px;border-radius:12px}svg{display:block;width:100%;height:210px}h2{font-size:15px;margin:0 0 8px}</style><main></main>','utf8');
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1120,height:950}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{

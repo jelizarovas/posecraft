@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5184').replace(/\/$/,'');
+const base=posecraftURL();
 const phone=process.env.MAP_PERF_PHONE==='1';
 const viewport=phone?{width:390,height:844}:{width:1920,height:1080};
 const deviceScaleFactor=Number(process.env.MAP_PERF_DPR|| (phone?2:1));

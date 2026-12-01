@@ -1,7 +1,9 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const errors=[];
 const openPage=async()=>{const context=await browser.newContext({viewport:{width:1366,height:768}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/director.html');await page.locator('[data-camera]').waitFor();return page;};
 const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.director.v1')));
@@ -18,7 +20,7 @@ try{
  for(const mutate of [b=>b.assets=[],b=>b.assets[0].sha256='0'.repeat(64),b=>b.assets[0].type='image/svg+xml']){const broken=structuredClone(bundle);mutate(broken);await input(fresh,broken);await fresh.waitForFunction(()=>!document.querySelector('#open').disabled);assert.deepEqual(await saved(fresh),before);await fresh.locator('#reference-overlay:not(.hidden)').waitFor();}
  await fresh.locator('#project-file').setInputFiles([]);assert.deepEqual(await saved(fresh),before);
  // Exercise rollback after an atomic media write when the durable episode save fails.
- if(!process.env.POSECRAFT_URL){
+ if(process.env.POSECRAFT_PREVIEW!=='1'){
  const rollback=await fresh.evaluate(async()=>{const {installProjectReferences,loadReference}=await import('/studio/reference.js');const p=JSON.parse(localStorage.getItem('posecraft.director.v1')),old=p.shots[0].reference.id,blob=await loadReference(old);let imported;try{await installProjectReferences(p,new Map([[old,blob]]),next=>{imported=next.shots[0].reference.id;throw new Error('simulated storage full');});}catch{}return {removed:!await loadReference(imported),original:!!await loadReference(old)};});assert.deepEqual(rollback,{removed:true,original:true});assert.deepEqual(await saved(fresh),before);
  const atomic=await fresh.evaluate(async()=>{const {installProjectReferences,loadReference}=await import('/studio/reference.js'),p=JSON.parse(localStorage.getItem('posecraft.director.v1')),blob=await loadReference(p.shots[0].reference.id),originalAdd=IDBObjectStore.prototype.add,keys=[];let saved=false;IDBObjectStore.prototype.add=function(value,key){keys.push(key);if(keys.length===2)throw new Error('simulated write failure');return originalAdd.call(this,value,key);};try{await installProjectReferences(p,new Map([['a',blob],['b',blob]]),()=>{saved=true;});}catch{}finally{IDBObjectStore.prototype.add=originalAdd;}return {saved,present:await Promise.all(keys.map(async key=>!!await loadReference(key)))};});assert.deepEqual(atomic,{saved:false,present:[false,false]});
  }

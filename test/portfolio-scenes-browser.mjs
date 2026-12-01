@@ -1,8 +1,10 @@
+import {portfolioURL} from './helpers/server-url.mjs';
+portfolioURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 
-const base=process.env.PORTFOLIO_URL||'http://192.168.0.17:5256';
+const base=portfolioURL();
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 const errors=[],requests=[],dir='test-results/portfolio-scenes';
 await fs.mkdir(dir,{recursive:true});
@@ -73,7 +75,7 @@ try{
     const svg=reduced.locator('.portfolio-character-runtime svg'),time=await svg.getAttribute('data-scene-time');
     await reduced.waitForTimeout(300);assert.equal(await svg.getAttribute('data-scene-time'),time,'reduced motion has no continuous playback');
   }
-  assert(!requests.some(url=>/localhost:5247|127\.0\.0\.1:5247|\/src\/|\/examples\//.test(url)));
+  assert(!requests.some(url=>/\/src\/|\/examples\//.test(url)||!!process.env.POSECRAFT_URL&&new URL(url).origin===new URL(process.env.POSECRAFT_URL).origin));
   assert.deepEqual(errors,[]);
   const report={routes:['stories','projects','contact'],widths:[1280,390],physicalPhone:false,reducedMotion:true,contactResults:'mocked success and failure',sourceCheckoutRequests:false,errors};
   await fs.writeFile(`${dir}/report.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report));

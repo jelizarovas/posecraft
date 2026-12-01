@@ -1,9 +1,11 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import {demoCatalog} from '../examples/showcase.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {assertDocument} from '../src/schema.js';
-const base=(process.env.POSECRAFT_URL||'http://127.0.0.1:5178').replace(/\/$/,''),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}),page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
 const part=(actor,name,root='#demo-art')=>page.locator(`${root} [data-actor="${actor}"] [data-part="${name}"]`).first();
 async function seek(t,studio=false){const slider=page.locator(studio?'#scene-time':'#demo-scrub');if(!studio&&await slider.isHidden())await page.locator('#bottle-review').click();await slider.fill(String(t));await slider.dispatchEvent('input');await page.waitForFunction(({t,root})=>Math.abs(+document.querySelector(root+' svg').dataset.sceneTime-t)<.03,{t,root:studio?'#art':'#demo-art'});}

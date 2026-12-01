@@ -1,8 +1,10 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createDrawing} from '../src/vector-authoring.js';
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5178',d=createDrawing();d.packs.drawing.parts=[{id:'body',joint:'root',d:'M0 0L40 0L40 60L0 60Z',fill:'#8877aa'}];d.props=[{id:'table',name:'Table',x:100,y:120,width:60,height:20,rotation:0,fill:'#bb9955',collider:{enabled:false,width:60,height:20,x:0,y:0,friction:.5,bounce:0}}];
+const base=posecraftURL(),d=createDrawing();d.packs.drawing.parts=[{id:'body',joint:'root',d:'M0 0L40 0L40 60L0 60Z',fill:'#8877aa'}];d.props=[{id:'table',name:'Table',x:100,y:120,width:60,height:20,rotation:0,fill:'#bb9955',collider:{enabled:false,width:60,height:20,x:0,y:0,friction:.5,bounce:0}}];
 const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
 try{const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);const change=async(id,value)=>{await page.locator('#'+id).fill(String(value));await page.locator('#'+id).dispatchEvent('change');},saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft.studio.v2'))),select=(kind,id)=>page.locator(`[data-scene-kind="${kind}"][data-scene-id="${id}"]`).click();
  await page.goto(base);await page.locator('#art svg').waitFor();await page.locator('#file').setInputFiles({name:'depth.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});await page.locator('#scene-workspace').click();await select('actor','character');await page.locator('#scene-depth-mode').selectOption('joint');await change('scene-depth-offset',83);assert.deepEqual((await saved()).actors[0].depth,{joint:'root',offset:83});assert.ok((await saved()).requiredFeatures.includes('scene-depth'));await page.locator('#undo').click();assert.equal((await saved()).actors[0].depth.offset,0);await page.locator('#redo').click();

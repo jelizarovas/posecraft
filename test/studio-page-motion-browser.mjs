@@ -1,10 +1,12 @@
+import {posecraftURL} from './helpers/server-url.mjs';
+posecraftURL(); // Exit before anything starts when the server variable is unset.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createDrawing} from '../src/vector-authoring.js';
 const scene=createDrawing(),pack=scene.packs.drawing;
 for(const [name,value]of [['host-depart-left',-20],['host-depart-right',20],['host-arrive-left',-10],['host-arrive-right',10]])pack.clips[name]={duration:1,loop:false,tracks:{'root.rotation':[[0,value],[1,value]]}};
-const base=process.env.POSECRAFT_URL||'http://127.0.0.1:5247',browser=await chromium.launch({channel:'msedge',headless:true}),errors=[];
+const base=posecraftURL(),browser=await chromium.launch({channel:'msedge',headless:true}),errors=[];
 try{
  const page=await browser.newPage({viewport:{width:1400,height:1000},acceptDownloads:true});page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(()=>{window.showOpenFilePicker=undefined;window.showSaveFilePicker=undefined;});

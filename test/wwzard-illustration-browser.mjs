@@ -3,19 +3,15 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
-import {createServer} from 'vite';
+import {suiteServer} from './helpers/server-url.mjs';
 import {createWwzardIllustration} from '../examples/wwzard-illustration.js';
 import {compileScene} from '../tools/compile-scene.mjs';
 
-const supplied=process.env.BASE_URL||process.env.POSECRAFT_URL;
-const server=supplied?null:await createServer({configFile:false,root:process.cwd(),server:{host:'127.0.0.1',port:0,hmr:false},appType:'mpa'});
-if(server)await server.listen();
-const base=(supplied||server.resolvedUrls.local[0]).replace(/\/$/,'');
-const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+const server=await suiteServer('wwzard-illustration'),base=server.base;
+const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})}).catch(async error=>{await server.close();throw error;});
 const errors=[];
-await fs.mkdir('test-results',{recursive:true});
-const compiledRoot=await fs.mkdtemp(path.resolve('test-results/wwzard-browser-compiled-'));
-const compiledManifest=await compileScene(createWwzardIllustration(),compiledRoot);
+// Setup that can fail runs inside try, so the browser and the suite's Vite always close.
+let compiledRoot,compiledManifest,context,page;
 const fixture=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 body{margin:0;font:16px system-ui;background:#f5f3fb;color:#322b4f}header,article,footer{padding:24px;max-width:1040px;margin:auto}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px auto;max-width:1040px}
@@ -23,11 +19,14 @@ body{margin:0;font:16px system-ui;background:#f5f3fb;color:#322b4f}header,articl
 #below{margin-top:1800px;width:min(90vw,400px)}@media(max-width:600px){.grid{display:block}.stage{margin-bottom:16px}}
 </style><header><h1>A page with other things to do</h1><p>The illustration lives beside readable content.</p></header><article><p>Scroll and interact with the surrounding page.</p><button id="host-button">Host button</button><output id="clicks">0</output><div class="grid" id="grid"></div><div id="below" class="stage"></div></article><footer>End of page</footer>`;
 
-const context=await browser.newContext({viewport:{width:1200,height:800},reducedMotion:'no-preference'});
-const page=await context.newPage();
-page.on('pageerror',error=>errors.push(error.message));
-await page.route('**/wwzard-browser-host',route=>route.fulfill({contentType:'text/html',body:fixture}));
 try{
+  await fs.mkdir('test-results',{recursive:true});
+  compiledRoot=await fs.mkdtemp(path.resolve('test-results/wwzard-browser-compiled-'));
+  compiledManifest=await compileScene(createWwzardIllustration(),compiledRoot);
+  context=await browser.newContext({viewport:{width:1200,height:800},reducedMotion:'no-preference'});
+  page=await context.newPage();
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/wwzard-browser-host',route=>route.fulfill({contentType:'text/html',body:fixture}));
   await page.goto(base+'/wwzard-browser-host');
   await page.evaluate(()=>{document.querySelector('#host-button').onclick=()=>document.querySelector('#clicks').textContent=String(Number(document.querySelector('#clicks').textContent)+1);});
   const sample=()=>page.evaluate(async()=>{
@@ -128,4 +127,4 @@ try{
   const report={environment:{platform:process.platform,arch:process.arch,node:process.version,cpu:os.cpus()[0]?.model,browser:host.userAgent,renderer:host.renderer,physicalPhone:false,emulation:'390px viewport and reduced-motion media in desktop Edge'},desktop:{viewport:host.viewport,baseline,one,three,closedThree,domNodes:host.domNodes,svgNodes:host.svgNodes,jsHeapBytes:host.heapBytes,painting},reuse,compiled:{runtime:compiledManifest.runtime,runtimeRequests},mobile,offscreen:{hiddenAdvanceSeconds:hiddenEnd-hiddenStart,resumedTimeSeconds:resumed},preview:{preservedTime:preview.time,preservedBehaviorState:preview.behavior.state}};
   await fs.mkdir('test-results',{recursive:true});await fs.writeFile('test-results/wwzard-browser-performance.json',JSON.stringify(report,null,2)+'\n');
   console.log(JSON.stringify(report));
-}finally{await context.close();await browser.close();if(server)await server.close();}
+}finally{await context?.close();await browser.close();await server.close();}
