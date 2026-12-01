@@ -25,13 +25,13 @@ self.onmessage=({data:m})=>{
     const id=args.pop();try{receipts.push({id,result:controller[method](...args)});}catch(error){receipts.push({id,error:error.message});}continue;
    }
    try{
-    if(!['gameCommand','setActorVariable','dispatchActor','objectCommand','fluidInput','pointer','dispatch','setVariable','triggerEnsemble','walkTo','setInput','setBehavior','interact','previewClip','clearPreview','setAcceleration','rebaseline','play','pause','reset','seek'].includes(method))throw new Error('Unknown simulation command.');
+    if(!['gameCommand','setActorVariable','dispatchActor','objectCommand','fluidInput','pointer','dispatch','setVariable','triggerEnsemble','walkTo','kernelAction','setInput','setBehavior','interact','previewClip','clearPreview','setAcceleration','rebaseline','play','pause','reset','seek'].includes(method))throw new Error('Unknown simulation command.');
     controller[method](...args);
    }catch(error){events.push({type:'error',actor:args[0],message:error.message,time:controller.time});}
   }
   if(m.host)controller.sampleHost(m.host);
   if(m.reducedMotion&&m.commands.some(c=>c[0]==='setInput'))controller.tick();
   const frame=controller.step(Math.min(m.dt,1/30));
-  reply({type:'frame',sequence:m.sequence,frame,events,receipts,motion:controller.motion,layers:controller.actors.map(a=>({id:a.actor.id,state:a.runtime.layers[0].state,time:a.runtime.layers[0].time})),computeMs:performance.now()-start});
+  reply({type:'frame',sequence:m.sequence,frame,events,receipts,motion:controller.motion,kernel:controller.kernelState(),layers:controller.actors.map(a=>({id:a.actor.id,state:a.runtime.layers[0].state,time:a.runtime.layers[0].time})),computeMs:performance.now()-start});
  }catch(error){reply({type:'error',id:m.id,message:error.message});}
 };

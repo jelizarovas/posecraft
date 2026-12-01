@@ -33,6 +33,10 @@ export class SceneController {
  setActorVariable(actor:string,name:string,value:boolean|number):void;dispatchActor(actor:string,event:string,payload?:BehaviorPayload):boolean;
  dispatch(event:string,payload?:BehaviorPayload):boolean;setVariable(name:string,value:boolean|number):void;
  triggerEnsemble(type:'conversation'|'doze'|'meteor'|'share'|'share-missed'|'share-help'|'burn'|'fire-off'|'fire-relight'|'fire-on'|'food-throw'|'face-shoo'|'food-ready',payload?:BehaviorPayload):void;
+ /** Host look/walk preview (lookAt, moveTo, cancelMotion), logged for seek and replay. Needs a graph-kernel scene. */
+ kernelAction(action:Extract<import('./behaviors.js').KernelAction,{type:'lookAt'|'moveTo'|'cancelMotion'}>):boolean;
+ /** Live gaze and locomotion state, or null without a graph kernel (or before the first worker frame). */
+ kernelState():{gaze:Record<string,unknown>|null;locomotion:Record<string,unknown>|null}|null;
  walkTo(actor:string,x:number):void;
  setAcceleration(ax:number,ay:number):void;
  sampleHost(sample:{x:number;y:number;time:number;teleport?:boolean}):void;

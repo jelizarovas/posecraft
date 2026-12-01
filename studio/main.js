@@ -97,10 +97,20 @@ function channel(){return pack()?.spatial||['x','y'].includes(poseChannel)?poseC
 function channelRange(){return editChannels[channel()]||rigJoint();}
 function baseValue(){return overrides[joint+'.'+channel()]??sampleClip({...pack().clips[clip],loop:false},previewTime)[joint+'.'+channel()]??(channel()==='rotation'?rigJoint().rotation:channel()==='opacity'?1:0);}
 function frame(){if(!controller)return null;if(actor()&&tab==='timeline'&&!sceneSelection)controller.previewClip(selected,clip,previewTime,overrides);const value=controller.frame();if(value!==effectFrameSource||effectsTime!==effectFrameTime){effectFrameSource=value;effectFrameTime=effectsTime;effectFrame={...value,effectsTime};}return effectFrame;}
+// A Canvas scene gets an SVG guide layer in scene coordinates, so kernel, contact and surface guides and
+// their handles draw and pick exactly as they do over SVG artwork (scenePoint reads the same layer).
+function mountGuideOverlay(){
+ if(!$('art').querySelector('canvas'))return;
+ const camera=frame().camera,svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.classList.add('guide-overlay');svg.setAttribute('aria-hidden','true');
+ svg.setAttribute('viewBox',`0 0 ${camera?.width||store.document.bounds.width} ${camera?.height||store.document.bounds.height}`);
+ $('art').append(svg);
+}
 function mount(){
- bottleControls?.dispose();pointers?.dispose();renderer?.dispose();bottleControls=null;pointers=null;renderer=null;
+ bottleControls?.dispose();pointers?.dispose();renderer?.dispose();bottleControls=null;pointers=null;renderer=null;$('art').querySelector('.guide-overlay')?.remove();
  if(!controller){$('art').innerHTML='';$('status').textContent=prepareError||'Preparing…';return;}
  renderer=(sceneSelection?mountRenderer:mountSVG)($('art'),store.document,frame(),{bones:!sceneSelection&&!selectedProp&&inspector!=='surface'&&bones,limits:!sceneSelection&&limits,selectedActor:selectedProp||sceneSelection?undefined:selected,selectedJoint:joint,physicsDebug:!sceneSelection&&inspector==='feel',colliders:!sceneSelection&&colliders,selectedProp});
+ mountGuideOverlay();
  pointers=mountScenePointers($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection&&!behaviorTools.isCapturingPointer?.()&&!actorBehaviorTools.isCapturingPointer?.(),onInteract:()=>{playing=true;pendingPause=false;controller?.play();}});
  bottleControls=store.document.fluid&&bottleBrowser?bottleBrowser.mountBottleControls($('art'),store.document,controller,{isEnabled:()=>!!sceneSelection,onInteract:()=>{playing=true;pendingPause=false;controller?.play();},onStatus:toast}):null;
  behaviorTools.update(frame(),$('art').querySelector('svg'),sceneSelection?.kind==='behavior');
@@ -258,13 +268,16 @@ function drawLighting(){
 
 function changeBehavior(patch){
  if(!actor())return;const index=store.document.actors.indexOf(actor()),next=behaviorConfig({...actor().behavior,...patch});
+ // The runtime illustration controller plays animated actors only. A physical mode moves the scene to the
+ // simulation worker (rebuild picks it), so Planck never steps on Studio's main thread.
+ if(next.mode!=='animated'&&canUseIllustrationPreview(store.document)){transact([set(['actors',index,'behavior'],next)]);return;}
  try{controller?.setBehavior(selected,next);store.transact([set(['actors',index,'behavior'],next)]);persist();drawInspector();$('undo').disabled=!store.past.length;refresh();}catch(e){toast(e.message);}
 }
 function runInteraction(name){
  if(!actor()||!controller)return;
  if(['drop','toss'].includes(name)&&behaviorConfig(actor().behavior).mode==='animated')changeBehavior({mode:name==='toss'?'floating':'protective'});
  if(reduced()&&['drop','toss'].includes(name)){toast('Choose Motion on to test falls and floating.');return;}
- controller.interact(selected,name);refresh();
+ controller?.interact(selected,name);refresh();
 }
 function drawFeel(){
  const a=actor(),b=behaviorConfig(a.behavior),hasPhysics=!!pack().physics;
