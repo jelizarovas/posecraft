@@ -1,0 +1,21 @@
+.pose-sheet:modal{overscroll-behavior:contain;width:min(570px,96vw);padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);font-size:14px}
+.pose-sheet::backdrop{overflow:hidden;overscroll-behavior:contain;background:#152d2480}
+.pose-sheet header,.pose-modes{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.pose-sheet h1{margin:0;font-size:20px}
+.pose-modes button{flex:1}
+.pose-modes [aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.pose-controls[hidden]{display:none}
+.pose-work{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pose-stage{background:radial-gradient(ellipse,#f3f6ea,#d2decb);border-radius:10px;display:grid;justify-items:center;align-content:center;padding:8px}
+.pose-stage canvas{width:min(100%,190px);height:auto}
+.pose-controls{display:grid;gap:8px}
+.pose-controls output{float:right;font-variant-numeric:tabular-nums}
+.pose-sheet input{width:100%;min-width:0;display:block;accent-color:var(--accent);margin:3px 0}
+.pose-sheet select{background:white;border:1px solid var(--line);border-radius:6px;padding:6px}
+.pose-transport,.pose-sheet footer,.pose-keys{display:flex;gap:6px;align-items:center;margin-top:12px}
+.pose-keys,.pose-sheet footer{flex-wrap:wrap}
+.pose-transport output{min-width:42px;text-align:right}
+.pose-sheet [data-cancel]{margin-left:auto}
+.pose-sheet [data-apply]{background:var(--accent);color:white}
+.pose-sheet p{font-size:13px;line-height:1.4}
+@media(max-width:500px){.pose-sheet:modal{padding:12px}.pose-work{gap:10px;grid-template-columns:42% 1fr}.pose-sheet button{padding:7px;font-size:13px}}

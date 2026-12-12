@@ -5,7 +5,7 @@ import {manualTraversalPlan} from './map-traversal.js';
 import {groundHeight} from './map-art-layout.js';
 import {terrainHeightOffset} from './map-cliffs.js';
 import {MapRoutePreparation,routeHeading,angleDelta,brakeMapMotion} from './map-motion.js';
-import {assertMap,MapIndex,MapPathJob,approachTiles,projectMap,unprojectMap} from './map.js';
+import {assertMap,MapIndex,MapPathJob,approachTiles,projectMap} from './map.js';
 
 const abortError=message=>Object.assign(new Error(message),{name:'AbortError'});
 const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
@@ -286,10 +286,11 @@ export class MapController {
   const arc=jump.action?.startsWith('climb-')?Math.sin(Math.PI*p)*Math.min(.12,jump.height*.08):4*jump.height*p*(1-p);
   actor.lift=Math.max(0,jump.startZ+(jump.endZ-jump.startZ)*travel+arc-groundHeight(this.map,actor));
   actor.jumpProgress=p;actor.traversalProgress=p;actor.facing=actor.travelFacing=jump.heading;actor.gaitWeight=0;
-  actor.supportContact=jump.style==='branch'&&p>=.2&&p<=.62&&jump.supportPoint?{...jump.supportPoint}:null;
+  if(jump.style==='branch'&&jump.supportPoint)actor.vaultAnchor??=Object.freeze({...jump.supportPoint});
+  actor.supportContact=p>=.2&&p<=.62&&actor.vaultAnchor?{...actor.vaultAnchor}:null;
   this.indexActor(actor);
   if(p<1)return;
-  actor.lift=0;actor.jumping=false;actor.vaultId=null;actor.traversalAction=null;actor.traversalProgress=0;actor.supportContact=null;
+  actor.lift=0;actor.jumping=false;actor.vaultId=null;actor.traversalAction=null;actor.traversalProgress=0;actor.supportContact=null;actor.vaultAnchor=null;
   if(!this.index.isPointBlocked(actor.x,actor.y,this.map.navigation?.radius??0))actor.lastGround={x:actor.x,y:actor.y};
   const wasDry=!(actor.swimDepth>0);actor.swimDepth=mapWaterDepth(this.map,actor.x,actor.y);actor.swimming=actor.swimDepth>0;
   // Landing in water throws up a splash; the renderer animates it from this time.
@@ -378,7 +379,7 @@ export class MapController {
 
  cancelRequest(id,request){const job=this.active.get(id);if(job?.request===request){if(this.actors.get(id).jumping||this.actors.get(id).rolling)job.stopAfterVault=true;else this.finish(job,abortError('Movement cancelled.'));}}
  cancel(id){this.clearDeferred(id);const job=this.active.get(id);if(job)this.cancelRequest(id,job.request);}
- finish(job,error,event){if(job.done)return;job.done=true;if(this.active.get(job.actor)===job){this.active.delete(job.actor);Object.assign(this.actors.get(job.actor),{walking:false,running:false,skidding:false,jumping:false,jumpProgress:0,rolling:false,rollProgress:0,gait:'walk',gaitWeight:0,turning:false,lift:0,vaultId:null,traversalAction:null,traversalProgress:0,supportContact:null,ledgeContact:null});}job.signal?.removeEventListener('abort',job.abort);if(error){this.worker?.postMessage({type:'cancel',request:job.request});job.reject(error);this.emit({type:error.name==='AbortError'?'map.command.cancelled':'map.command.failed',actor:job.actor,request:job.request,message:error.message});}else{job.resolve(event);this.emit(event);}}
+ finish(job,error,event){if(job.done)return;job.done=true;if(this.active.get(job.actor)===job){this.active.delete(job.actor);Object.assign(this.actors.get(job.actor),{walking:false,running:false,skidding:false,jumping:false,jumpProgress:0,rolling:false,rollProgress:0,gait:'walk',gaitWeight:0,turning:false,lift:0,vaultId:null,traversalAction:null,traversalProgress:0,vaultAnchor:null,supportContact:null,ledgeContact:null});}job.signal?.removeEventListener('abort',job.abort);if(error){this.worker?.postMessage({type:'cancel',request:job.request});job.reject(error);this.emit({type:error.name==='AbortError'?'map.command.cancelled':'map.command.failed',actor:job.actor,request:job.request,message:error.message});}else{job.resolve(event);this.emit(event);}}
  arrive(job){const actor=this.actors.get(job.actor),event={type:'map.actor.arrived',actor:job.actor,request:job.request,target:job.target,x:actor.x,y:actor.y,gait:job.gait};if(job.prop?.kind==='chest')Object.defineProperty(this.objects,job.prop.id,{value:{opened:true},enumerable:true,configurable:true,writable:true});this.finish(job,null,event);if(job.prop&&!this.disposed)this.emit({type:'map.object.interacted',actor:job.actor,object:job.prop.id,kind:job.prop.kind,request:job.request});}
  advance(dt){
   this.check();if(!Number.isFinite(dt)||dt<0)throw Error('Map step must be finite and nonnegative.');dt=Math.min(dt,.1);
@@ -448,9 +449,10 @@ export class MapController {
  visibleFrame(rect,props=[],{routeActor}={}){
   this.check();if(!point(rect)||!Number.isFinite(rect.width)||!Number.isFinite(rect.height)||rect.width<=0||rect.height<=0)throw Error('Invalid map viewport.');
   const pad=Math.max(this.actorPadding,this.map.tileSize.width),left=rect.x-pad,top=rect.y-pad,right=rect.x+rect.width+pad,bottom=rect.y+rect.height+pad;
-  const corners=[{x:left,y:top},{x:right,y:top},{x:left,y:bottom},{x:right,y:bottom}].map(p=>unprojectMap(this.map,p));
-  const x0=Math.max(0,Math.floor(Math.min(...corners.map(p=>p.x))/16)),x1=Math.min(Math.floor((this.map.width-1)/16),Math.floor(Math.max(...corners.map(p=>p.x))/16));
-  const y0=Math.max(0,Math.floor(Math.min(...corners.map(p=>p.y))/16)),y1=Math.min(Math.floor((this.map.height-1)/16),Math.floor(Math.max(...corners.map(p=>p.y))/16));
+  const {width,height}=this.map.tileSize;
+  const near=top/height+this.index.minElevation,far=bottom/height+this.index.maxElevation;
+  const x0=Math.max(0,Math.floor((near+left/width)/16)),x1=Math.min(Math.floor((this.map.width-1)/16),Math.floor((far+right/width)/16));
+  const y0=Math.max(0,Math.floor((near-right/width)/16)),y1=Math.min(Math.floor((this.map.height-1)/16),Math.floor((far-left/width)/16));
   const actors=[],routeSegments=[],jobs=[...this.active.values()],job=jobs.find(j=>j.kind!=='face'&&(routeActor===undefined||j.actor===routeActor)),segments=new Set();let candidateActors=0;
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const key=x+','+y;
@@ -460,7 +462,7 @@ export class MapController {
   for(const i of [...segments].sort((a,b)=>a-b)){const from=i===job.index?this.actors.get(job.actor):job.route[i-1],to=job.route[i],a=projectMap(this.map,from),b=projectMap(this.map,to);if(Math.max(a.x,b.x)>=left&&Math.min(a.x,b.x)<=right&&Math.max(a.y,b.y)>=top&&Math.min(a.y,b.y)<=bottom)routeSegments.push({from:{x:from.x,y:from.y},to:{...to},offset:(job.routeOffsets?.[i-1]??0)+(i===job.index?Math.hypot(from.x-job.route[i-1].x,from.y-job.route[i-1].y):0)});}
   if(job?.manualTraversal&&job.route){const from=job.manualTraversal.entry,to=job.manualTraversal.landing;routeSegments.push({from:{...from},to:{...to},offset:job.routeOffsets?.at(-1)??0});}
   if(job?.jump&&job.kind!=='steer'){const from={x:this.actors.get(job.actor).x,y:this.actors.get(job.actor).y},to=job.jump.landing;routeSegments.push({from,to:{...to},offset:0});}
-  const objects=Object.create(null);for(const p of props)if(Object.hasOwn(this.objects,p.id))objects[p.id]={...this.objects[p.id]};
+  const objects=Object.create(null);if(Object.keys(this.objects).length)for(const p of props)if(Object.hasOwn(this.objects,p.id))objects[p.id]={...this.objects[p.id]};
   return {actors,objects,route:null,routeSegments,destination:movementDestination(job),pending:jobs.filter(j=>!j.route&&!j.jump).length,candidateActors,candidateRouteSegments:segments.size};
  }
  frame(){const jobs=[...this.active.values()],job=jobs.find(j=>j.kind!=='face');this.stats.pending=jobs.filter(j=>!j.route&&!j.jump).length;return {actors:[...this.actors.values()].map(a=>({...a,supportContact:a.supportContact?{...a.supportContact}:null})),objects:structuredClone(this.objects),route:job?.route?.map(p=>({...p}))??null,destination:movementDestination(job),pending:this.stats.pending};}

@@ -34,24 +34,19 @@
   },
   {
     "name": "jump",
-    "sourceClip": "Roll",
+    "sourceClip": "Idle_Neutral",
     "frames": 8,
     "directions": 16,
     "frameWidth": 128,
     "frameHeight": 176,
-    "duration": 1.3333333730697632,
+    "duration": 0.52,
     "anchorY": 0.7997777105572947,
     "rootMotion": "map-owned",
-    "sampleTimes": [
-      0,
-      0.035,
-      0.07,
-      0.11,
-      0.11,
-      0.07,
-      0.035,
-      0
-    ]
+    "poseSource": "tools/adventurer-traversal-poses.mjs",
+    "anchorX": 0.5,
+    "displayWidth": 60,
+    "displayHeight": 82.5,
+    "loop": false
   },
   {
     "name": "roll",

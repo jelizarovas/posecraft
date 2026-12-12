@@ -48,6 +48,15 @@ function actionOf(actor,presentation){return presentation?.action||actor.present
 function drawShadow(ctx,width,alpha=.22){ctx.save();ctx.scale(1,.32);ellipse(ctx,0,3,width,width*.32,`rgba(20,31,23,${alpha})`);ctx.restore();}
 
 function drawAnimal(ctx,map,actor,appearance,reduced,options){
+  if(options.liveFrame){
+    const {image,x,y,width,height,spec}=options.liveFrame,point=projectMap(map,actor);
+    const scale=map.tileSize.width/64*finite(appearance.scale,1);
+    ctx.save();ctx.translate(point.x,point.y);ctx.scale(scale,scale);
+    if(options.shadow!==false)drawShadow(ctx,spec.width*.24);
+    ctx.translate(0,-finite(actor.lift)*map.tileSize.height/scale);
+    ctx.drawImage(image,x,y,width,height,-spec.width*spec.anchorX,-spec.height*spec.anchorY,spec.width,spec.height);
+    ctx.restore();return true;
+  }
   const spec=map.art?.images?.[appearance.image],image=spec&&options.art?.image(appearance.image);
   if(!spec||!image)return true;
   const position=projectMap(map,actor),base=map.tileSize.width/64,scale=base*finite(appearance.scale,1);
@@ -113,7 +122,9 @@ function rasterSample(source){const map=p=>({x:p.x,y:p.y*1.48,depth:p.depth}),po
 function drawVillager(ctx,map,actor,definition,reduced,options){
   const appearance=definition.appearance,style=styleFor(appearance),position=projectMap(map,actor),mapScale=map.tileSize.width/64,bodyScale=finite(appearance.scale,1);
   ctx.save();ctx.translate(position.x,position.y);ctx.scale(bodyScale,bodyScale);ctx.translate(-position.x,-position.y);
-  const custom=drawVillagerSprite(ctx,map,actor,reduced,options.art,style,options.shadow);if(!custom&&typeof options.drawBase==='function')options.drawBase(ctx,map,actor,definition,reduced,{shadow:options.shadow,art:options.art});ctx.restore();if(!custom&&typeof options.drawBase!=='function')return false;
+  const custom=!options.liveFrame&&drawVillagerSprite(ctx,map,actor,reduced,options.art,style,options.shadow);
+  if(!custom&&typeof options.drawBase==='function')options.drawBase(ctx,map,actor,definition,reduced,{shadow:options.shadow,art:options.art,liveFrame:options.liveFrame});
+  ctx.restore();if(!custom&&typeof options.drawBase!=='function')return false;
   const presentation=options.presentation||actor.presentation||{},carrying=presentation.carrying||presentation.tool;
   const action=actionOf(actor,presentation),time=finite(presentation.time);
   let sample;
@@ -122,12 +133,12 @@ function drawVillager(ctx,map,actor,definition,reduced,options){
     return sample;
   }
   ctx.save();ctx.translate(position.x,position.y-finite(actor.lift)*map.tileSize.height);ctx.scale(mapScale*bodyScale,mapScale*bodyScale);
-  if(appearance.hat&&appearance.hat!=='none')drawHat(ctx,joints(),appearance.hat,style,bodyScale<.9);
+  if(!options.liveFrame&&appearance.hat&&appearance.hat!=='none')drawHat(ctx,joints(),appearance.hat,style,bodyScale<.9);
   if(carrying==='wheelbarrow'||action==='harvest')drawWheelbarrow(ctx,joints(),style);
   if(carrying==='farmhoe'||carrying==='hoe'||action==='hoe'||action==='till')drawHoe(ctx,joints(),time);
   if(carrying==='ball'&&!presentation.ball)drawBall(ctx,joints(),presentation);
   if(carrying==='basket'||carrying==='produce')drawBasket(ctx,joints(),style);
-  if(action==='social'||action==='wave')drawSocial(ctx,joints(),time);
+  if(!options.liveFrame&&(action==='social'||action==='wave'))drawSocial(ctx,joints(),time);
   ctx.restore();drawSharedBall(ctx,map,actor,presentation);return true;
 }
 
@@ -219,15 +230,15 @@ function drawAuthenticActor(ctx, map, actor, definition, authentic, reduced, opt
 }
 
 /** Draw a specialized town NPC. Returns false when the normal actor renderer should handle it. */
-export function drawMapNpc(ctx,map,actor,definition,reduced=false,{shadow=true,art,presentation,drawBase}={}){
+export function drawMapNpc(ctx,map,actor,definition,reduced=false,{shadow=true,art,presentation,drawBase,liveFrame}={}){
   const appearance=definition?.appearance;if(!appearance)return false;
   const authentic = getAuthenticCast(actor.id, definition);
   if (authentic) {
     const drawn = drawAuthenticActor(ctx, map, actor, definition, authentic, reduced, {shadow, art, presentation});
     if (drawn) return true;
   }
-  if(appearance.kind==='livestock')return drawAnimal(ctx,map,actor,appearance,reduced,{shadow,art,presentation});
-  if(appearance.kind==='villager')return drawVillager(ctx,map,actor,definition,reduced,{shadow,art,presentation,drawBase});
+  if(appearance.kind==='livestock')return drawAnimal(ctx,map,actor,appearance,reduced,{shadow,art,presentation,liveFrame});
+  if(appearance.kind==='villager')return drawVillager(ctx,map,actor,definition,reduced,{shadow,art,presentation,drawBase,liveFrame});
   return false;
 }
 
@@ -240,6 +251,13 @@ export function npcActorBounds(map,actor,definition,presentation){
   const isHuman = authentic ? (authentic.species === 'human' || authentic.species === 'child') : appearance.kind === 'villager';
   const width = (spec?.width || 64) * scale, height = (spec?.height || 56) * scale, extra = isHuman ? 18 * scale : 5 * scale;
   const p=projectMap(map,actor),lift=finite(actor.lift)*map.tileSize.height;
+  const state=presentation||actor.presentation;
+  if(!authentic&&isHuman&&!state?.carrying&&!state?.tool&&!state?.ball&&['idle','walk','run'].includes(actionOf(actor,state))&&!actor.jumping&&!actor.rolling&&!actor.traversalAction&&!actor.swimDepth){
+    const clip=map.art?.actors?.[actor.id]?.[mapActorGait(actor,false)],body=clip&&map.art.images[clip.image];
+    if(body&&body.width<=64&&body.anchorX===.5&&body.anchorY*body.height<=74&&(1-body.anchorY)*body.height<=20){
+      return{x:p.x-34*scale,y:p.y-lift-74*scale,width:68*scale,height:94*scale+lift};
+    }
+  }
   let bounds={x:p.x-width*.62-extra,y:p.y-lift-height-extra,width:width*1.24+extra*2,height:height+extra*1.5+lift};
   const ball=presentation?.ball;if(ball?.from&&ball?.to&&(!ball.ownerId||ball.ownerId===actor.id)){
     const a=projectMap(map,ball.from),b=projectMap(map,ball.to),radius=map.tileSize.width/64*5,arc=map.tileSize.height*.85+radius,left=Math.min(bounds.x,a.x-radius,b.x-radius),top=Math.min(bounds.y,a.y-arc,b.y-arc),right=Math.max(bounds.x+bounds.width,a.x+radius,b.x+radius),bottom=Math.max(bounds.y+bounds.height,a.y+radius,b.y+radius);bounds={x:left,y:top,width:right-left,height:bottom-top};

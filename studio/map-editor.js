@@ -1,7 +1,9 @@
 import {siteNavHTML} from './site-nav.js';
 import './map-editor.css';
+import {editPose} from './map-pose.js';
 import {assertMap, projectMap} from '../src/map.js';
 import {mountMap} from '../src/map-browser.js';
+import {characterLoader,defaultBlendMs} from '../src/map-character-loader.js';
 import {fenceCollisionParts} from '../src/map-fence.js';
 import {createWoodlandMap, woodlandArt, upgradeWoodlandArt} from '../examples/woodland-map.js';
 import {createTownMap} from '../examples/town-map.js';
@@ -78,6 +80,18 @@ root.innerHTML=`
       <div class="stage-controls"><button class="icon" data-action="zoom-out" title="Zoom out">${icon('remove')}</button><button class="icon" data-action="home" title="Center hero">${icon('my_location')}</button><button class="icon" data-action="zoom-in" title="Zoom in">${icon('add')}</button></div>
     </section>
     <aside class="panel inspector">
+      <section class="section" data-motion>
+        <h2 class="section-title">Character motion</h2>
+        <label class="field">Character<select data-character></select></label>
+        <label class="toggle">3D rig<input type="checkbox" data-rig /></label>
+        <button data-edit-pose>Sculpt &amp; pose keys</button>
+        <div class="two">
+          <label class="field">Blend (ms)<input type="number" min="0" max="250" data-blend /></label>
+          <label class="field">Stride (tiles)<input type="number" min="0.1" max="10" step="any" data-stride /></label>
+        </div>
+        <button data-locate>Center character</button>
+        <p class="small-note">Use Play draft to test starts, stops and landings.</p>
+      </section>
       <section class="section"><h2 class="section-title">Map</h2><label class="field">Name <input data-input="name" /></label><div class="two"><label class="field">Width <input data-input="width" type="number" min="8" max="512" /></label><label class="field">Height <input data-input="height" type="number" min="8" max="512" /></label></div><button data-action="resize">Resize map</button><p class="small-note">Resizing keeps the upper-left part of the map.</p></section>
       <section class="section"><h2 class="section-title">Selection</h2><div data-selection class="empty">Select a prop to edit its footprint or collision shapes.</div></section>
       <section class="section"><label class="toggle">Show collision shapes <input data-input="show-collisions" type="checkbox" /></label><p class="small-note">A selected decoration can be made walkable in its collision controls.</p></section>
@@ -88,6 +102,37 @@ let catalog=clone(fallbackCatalog);
 let map;try{map=normalizeMap(new URLSearchParams(location.search).get('template')==='town'?createTownMap():loadDraft()||defaultMap(),catalog);}catch{map=normalizeMap(defaultMap(),catalog);}
 let view=null,selectedId=null,mode='terrain',activeBrush='grass',brushRadius=2,density=2,terraceHeight=3,showCollisions=false,undoStack=[],redoStack=[],stroke=null,lastPaint='',camera={zoom:2.1},rebuildQueued=false,renderGeneration=0;
 const host=$(root,'.map-host'),overlay=$(root,'.map-overlay'),preview=$(root,'.preview'),collisionLayer=$(root,'.collision-overlay'),status=$(root,'.map-status');
+const motionPanel=$(root,'[data-motion]'),character=$(root,'[data-character]'),rig=$(root,'[data-rig]'),blend=$(root,'[data-blend]'),stride=$(root,'[data-stride]');
+function renderMotion(){
+  const selected=character.value;
+  const actors=map.actors.filter(actor=>(actor.npc?.species==='cow'||(!actor.npc||actor.npc.species==='human')&&actor.appearance?.kind!=='livestock')&&(map.art?.actors?.[actor.id]??map.art?.actors?.hero)?.idle);
+  motionPanel.hidden=!actors.length;
+  character.replaceChildren(...actors.map(actor=>new Option(actor.name||actor.id,actor.id,false,actor.id===selected)));
+  const actor=actors.find(entry=>entry.id===character.value);
+  if(!actor)return;
+  rig.checked=!!actor.motion;blend.disabled=!rig.checked||actor.npc?.species==='cow';
+  $(root,'[data-edit-pose]').disabled=!rig.checked;
+  blend.value=actor.motion?.blendMs??defaultBlendMs;stride.value=actor.stride??1;
+}
+motionPanel.addEventListener('change',event=>{
+  if(event.target===character){renderMotion();return;}
+  if(!event.target.checkValidity()||!event.target.value){renderMotion();return;}
+  updateMap(next=>{
+    const actor=next.actors.find(entry=>entry.id===character.value);
+    if(event.target===stride)actor.stride=stride.valueAsNumber;
+    else if(rig.checked)actor.motion={...actor.motion,rig:actor.npc?.species==='cow'?'cow':'adventurer',blendMs:blend.valueAsNumber};
+    else delete actor.motion;
+  },'Character motion updated');
+});
+$(root,'[data-locate]').onclick=()=>view?.focusActor(character.value);
+$(root,'[data-edit-pose]').onclick=()=>{
+  const actor=map.actors.find(entry=>entry.id===character.value);
+  editPose(map,actor,(profile,design)=>updateMap(next=>{
+    const updated=next.actors.find(entry=>entry.id===actor.id);
+    updated.motion=profile;
+    if(design)updated.appearance.design=design;
+  },'Character poses updated'));
+};
 const terrainButtons=$(root,'[data-terrain]'),propButtons=$(root,'[data-props]'),toolButtons=$(root,'[data-tools]');
 
 function report(message,bad=false){status.textContent=message;status.classList.toggle('danger',bad);}
@@ -106,9 +151,9 @@ function renderSelection(){const target=$(root,'[data-selection]'),prop=selected
 function shapeRow(shape,index){if(shape.shape==='circle')return `<div class="shape-row" data-shape-index="${index}"><select data-shape="shape"><option value="circle" selected>Circle</option><option value="rect">Rect</option></select><input data-shape="x" type="number" step=".05" value="${shape.x??.5}" title="Local X"/><input data-shape="y" type="number" step=".05" value="${shape.y??.5}" title="Local Y"/><input data-shape="radius" type="number" step=".05" min=".05" value="${shape.radius}" title="Radius"/><button data-remove-shape="${index}" title="Remove">${icon('close')}</button></div>`;
  return `<div class="shape-row" data-shape-index="${index}"><select data-shape="shape"><option value="circle">Circle</option><option value="rect" selected>Rect</option></select><input data-shape="x" type="number" step=".05" value="${shape.x}" title="Local X"/><input data-shape="y" type="number" step=".05" value="${shape.y}" title="Local Y"/><input data-shape="width" type="number" step=".05" min=".05" value="${shape.width}" title="Width"/><input data-shape="height" type="number" step=".05" min=".05" value="${shape.height}" title="Height"/><button data-remove-shape="${index}" title="Remove">${icon('close')}</button></div>`;
 }
-function renderInspector(){$(root,'[data-input="name"]').value=map.name;$(root,'[data-input="width"]').value=map.width;$(root,'[data-input="height"]').value=map.height;$(root,'[data-input="show-collisions"]').checked=showCollisions;$(root,'[data-radius]').textContent=`${brushRadius} tile${brushRadius===1?'':'s'}`;$(root,'[data-density]').textContent=density===1?'one per tile':`one per ${density} tiles`;renderSelection();renderCollisionOverlay();}
+function renderInspector(){$(root,'[data-input="name"]').value=map.name;$(root,'[data-input="width"]').value=map.width;$(root,'[data-input="height"]').value=map.height;$(root,'[data-input="show-collisions"]').checked=showCollisions;$(root,'[data-radius]').textContent=`${brushRadius} tile${brushRadius===1?'':'s'}`;$(root,'[data-density]').textContent=density===1?'one per tile':`one per ${density} tiles`;renderMotion();renderSelection();renderCollisionOverlay();}
 async function renderMap(reason='Updated map'){
- if(rebuildQueued)return;rebuildQueued=true;requestAnimationFrame(async()=>{rebuildQueued=false;const generation=++renderGeneration,rect=host.getBoundingClientRect(),previousCenter=view?.screenToMap(rect.width/2,rect.height/2),previousZoom=view?.snapshot().camera.zoom;view?.dispose();host.replaceChildren();const mounted=mountMap(host,map,{autoplay:false,execution:'main',renderer:new URLSearchParams(location.search).get('renderer')==='webgl2'?'webgl2':'canvas2d',onError(error){if(generation===renderGeneration)report(error.message,true);}});view=mounted;try{await mounted.ready;if(generation!==renderGeneration||view!==mounted)return;if(previousCenter&&inside(map,previousCenter)){mounted.zoomTo(previousZoom);mounted.panTo(previousCenter.x,previousCenter.y);}else{mounted.zoomTo(camera.zoom);mounted.panTo(map.actors[0].x,map.actors[0].y);}report(reason);renderCollisionOverlay();}catch(error){if(generation===renderGeneration&&view===mounted)report(error.message,true);}});
+ if(rebuildQueued)return;rebuildQueued=true;requestAnimationFrame(async()=>{rebuildQueued=false;const generation=++renderGeneration,rect=host.getBoundingClientRect(),previousCenter=view?.screenToMap(rect.width/2,rect.height/2),previousZoom=view?.snapshot().camera.zoom;view?.dispose();host.replaceChildren();const mounted=mountMap(host,map,{loadCharacters:characterLoader(map),autoplay:false,execution:'main',renderer:new URLSearchParams(location.search).get('renderer')==='webgl2'?'webgl2':'canvas2d',onError(error){if(generation===renderGeneration)report(error.message,true);}});view=mounted;try{await mounted.ready;if(generation!==renderGeneration||view!==mounted)return;if(previousCenter&&inside(map,previousCenter)){mounted.zoomTo(previousZoom);mounted.panTo(previousCenter.x,previousCenter.y);}else{mounted.zoomTo(camera.zoom);mounted.panTo(map.actors[0].x,map.actors[0].y);}report(reason);renderCollisionOverlay();}catch(error){if(generation===renderGeneration&&view===mounted)report(error.message,true);}});
 }
 function renderCollisionOverlay(){collisionLayer.replaceChildren();if(!showCollisions||!view)return;const prop=selected();if(!prop)return;for(const shape of shapeParts(propCollision(prop))){const el=document.createElementNS('http://www.w3.org/2000/svg','polygon');el.setAttribute('fill','#f9df5350');el.setAttribute('stroke','#e2bb35');el.setAttribute('stroke-width','2');const points=shape.shape==='circle'?Array.from({length:20},(_,index)=>{const angle=index/20*Math.PI*2,point=view.mapToScreen({x:prop.x+(shape.x??prop.width/2)+Math.cos(angle)*shape.radius,y:prop.y+(shape.y??prop.height/2)+Math.sin(angle)*shape.radius});return `${point.x},${point.y}`;}).join(' '):[[shape.x,shape.y],[shape.x+shape.width,shape.y],[shape.x+shape.width,shape.y+shape.height],[shape.x,shape.y+shape.height]].map(([x,y])=>{const point=view.mapToScreen({x:prop.x+x,y:prop.y+y});return `${point.x},${point.y}`;}).join(' ');el.setAttribute('points',points);collisionLayer.append(el);}}
 function renderPreview(point){if(!point||!view||mode==='select'||mode==='pan'||mode==='terrace'){preview.hidden=true;return;}const screen=view.mapToScreen({x:Math.floor(point.x)+.5,y:Math.floor(point.y)+.5}),edge=view.mapToScreen({x:Math.floor(point.x)+brushRadius+.5,y:Math.floor(point.y)+.5});preview.hidden=false;preview.style.left=`${screen.x}px`;preview.style.top=`${screen.y}px`;preview.style.width=preview.style.height=`${Math.max(12,Math.abs(edge.x-screen.x)*2)}px`;}

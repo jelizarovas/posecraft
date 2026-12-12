@@ -3,6 +3,7 @@ import {projectMap} from './map.js';
 const TAU=Math.PI*2,ROOT_DISTANCE=32*Math.SQRT2;
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
+const vaultWeight=progress=>smooth(Math.max(0,Math.min(1,progress/.28,(1-progress)/.46)));
 const unit=angle=>({x:(Math.cos(angle)-Math.sin(angle))/Math.SQRT2,y:(Math.cos(angle)+Math.sin(angle))/(2*Math.SQRT2)});
 const finite=value=>Number.isFinite(value)?value:0;
 
@@ -156,7 +157,7 @@ function drawSplash(ctx,position,scale,age,half){
 }
 
 /** Lightweight directional map adventurer; all joints share a projected body basis. */
-export function drawMapActor(ctx,map,actor,definition,reduced=false,{shadow=true,art,time}={}){
+export function drawMapActor(ctx,map,actor,definition,reduced=false,{shadow=true,art,time,liveFrame}={}){
   const position=projectMap(map,actor),scale=map.tileSize.width/64;
   const swim=Math.max(0,Math.min(1,finite(actor.swimDepth)));
   const seconds=Number.isFinite(time)?time:(globalThis.performance?.now()??0)/1000,splashAge=Number.isFinite(actor.splashAt)?seconds-actor.splashAt:Infinity;
@@ -171,7 +172,7 @@ export function drawMapActor(ctx,map,actor,definition,reduced=false,{shadow=true
     drawWaterRings(ctx,position,scale,swim,seconds,moving,reduced,'far');
     const splashing=splashAge<.9&&!reduced;if(splashing)drawSplash(ctx,position,scale,splashAge,'far');
     ctx.save();ctx.beginPath();ctx.rect(position.x-400*scale,position.y-800*scale,800*scale,800*scale);ctx.clip();ctx.translate(0,sink);
-    drawMapActor(ctx,map,{...actor,swimDepth:0,lift:0,splashAt:undefined},definition,reduced,{shadow:false,art,time});ctx.restore();
+    drawMapActor(ctx,map,{...actor,swimDepth:0,lift:0,splashAt:undefined},definition,reduced,{shadow:false,art,time,liveFrame});ctx.restore();
     drawWaterRings(ctx,position,scale,swim,seconds,moving,reduced,'near');
     if(splashing)drawSplash(ctx,position,scale,splashAge,'near');
     return;
@@ -179,6 +180,19 @@ export function drawMapActor(ctx,map,actor,definition,reduced=false,{shadow=true
   ctx.save();ctx.translate(position.x,position.y);ctx.scale(scale,scale);
   if(shadow){ctx.save();ctx.translate(13,6);ctx.rotate(.35);ellipse(ctx,0,0,20,5,'#19271c3d');ctx.restore();ellipse(ctx,0,1,7,2.5,'#13221b66');}
   ctx.translate(0,-(actor.lift||0)*map.tileSize.height/scale);
+  if(liveFrame){
+    const {image,x,y,width,height,spec,hand}=liveFrame;
+    const support=actor.ledgeContact??actor.vaultAnchor??actor.supportContact;
+    if(hand&&support){
+      const contact=projectMap(map,support),progress=actor.traversalProgress;
+      const strength=actor.ledgeContact?(actor.traversalAction==='hang'?1:Math.max(0,Math.min(1,(9-11*progress)/1.5))):vaultWeight(progress);
+      const dx=(contact.x-position.x)/scale-(hand.x/width-spec.anchorX)*spec.width;
+      const dy=(contact.y-position.y+finite(actor.lift)*map.tileSize.height)/scale-(hand.y/height-spec.anchorY)*spec.height;
+      ctx.translate(dx*strength,dy*strength);
+    }
+    ctx.drawImage(image,x,y,width,height,-spec.anchorX*spec.width,-spec.anchorY*spec.height,spec.width,spec.height);
+    ctx.restore();return;
+  }
   const traversalClip={'vault':'vault','climb-up':'climbUp','climb-down':'climbDown','hang':'hang','climb-ledge':'climbLedge'}[actor.traversalAction];
   const clips=map.art?.actors?.[actor.id],ready=name=>!!(clips?.[name]&&art?.image(clips[name].image));let action=traversalClip||(actor.rolling===true?'roll':actor.jumping===true?'jump':mapActorGait(actor,reduced)),frozen=null;
   // Ledges reuse the ridge climb until dedicated hang and pull-up sheets exist:
@@ -201,10 +215,11 @@ export function drawMapActor(ctx,map,actor,definition,reduced=false,{shadow=true
       const lip=projectMap(map,actor.ledgeContact);
       x=(lip.x-position.x)/scale-hand.x/clip.frameWidth*spec.width;y=(lip.y-position.y+(actor.lift||0)*map.tileSize.height)/scale-hand.y/clip.frameHeight*spec.height;
     }
-    if(action==='vault'&&actor.supportContact&&clip.supportAnchors?.[direction]&&Array.isArray(clip.supportWindow)){
-      const contact=projectMap(map,actor.supportContact),directionAnchors=clip.supportAnchors[direction],anchor=Array.isArray(directionAnchors)?directionAnchors[frame]:directionAnchors,[start,end]=clip.supportWindow,ramp=.08;
+    const vaultAnchor=actor.vaultAnchor??actor.supportContact;
+    if(action==='vault'&&vaultAnchor&&clip.supportAnchors?.[direction]&&Array.isArray(clip.supportWindow)){
+      const contact=projectMap(map,vaultAnchor),directionAnchors=clip.supportAnchors[direction],anchor=Array.isArray(directionAnchors)?directionAnchors[frame]:directionAnchors,[start,end]=clip.supportWindow,ramp=.08;
       if(anchor){
-      const strength=Math.max(0,Math.min(1,(normalized-start)/ramp,(end-normalized)/ramp));
+      const strength=actor.vaultAnchor?vaultWeight(normalized):Math.max(0,Math.min(1,(normalized-start)/ramp,(end-normalized)/ramp));
       const desiredX=(contact.x-position.x)/scale,desiredY=(contact.y-position.y+(actor.lift||0)*map.tileSize.height)/scale;
       x+=(desiredX-(x+anchor.x/clip.frameWidth*spec.width))*strength;y+=(desiredY-(y+anchor.y/clip.frameHeight*spec.height))*strength;
       }

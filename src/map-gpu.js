@@ -73,9 +73,16 @@ export function createMapGpu(canvas,{maxTextureBytes=64*MIB,onLost=()=>{}}={}){
   function releaseMesh(key,mesh){gl.deleteBuffer(mesh.buffer);gl.deleteVertexArray(mesh.vao);geometryBytes-=mesh.bytes;meshes.delete(key);}
   function attributes(){for(const [location,size,offset]of [[0,2,0],[1,3,2],[2,4,5]]){gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,STRIDE*4,offset*4);}}
   function drawQuads(items){
-    const entries=items.map(item=>textureFor(item.image));let mesh=meshes.get(items);
-    if(mesh&&entries.some((entry,i)=>entry!==mesh.entries[i])){releaseMesh(items,mesh);mesh=null;}
+    let mesh=meshes.get(items);
+    if(mesh&&mesh.evictions!==evictions&&mesh.entries.some(entry=>textures.get(entry.image)!==entry)){
+      releaseMesh(items,mesh);mesh=null;
+    }
+    if(mesh){
+      for(const entry of mesh.entries)entry.frame=frame;
+      for(const batch of mesh.batches)batch.page.frame=frame;
+    }
     if(!mesh){
+      const entries=items.map(item=>textureFor(item.image));
       const data=new Float32Array(items.length*6*STRIDE),groups=new Map(),batches=[];let cursor=0;
       for(let i=0;i<items.length;i++){const e=entries[i];let group=groups.get(e.page);if(!group){group=[];groups.set(e.page,group);}group.push(i);}
       for(const [page,indices]of groups){const start=cursor/STRIDE;
@@ -85,7 +92,7 @@ export function createMapGpu(canvas,{maxTextureBytes=64*MIB,onLost=()=>{}}={}){
       const meshVao=gl.createVertexArray(),meshBuffer=gl.createBuffer();gl.bindVertexArray(meshVao);gl.bindBuffer(gl.ARRAY_BUFFER,meshBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);attributes();
       mesh={entries,batches,buffer:meshBuffer,vao:meshVao,bytes:data.byteLength,frame};meshes.set(items,mesh);geometryBytes+=mesh.bytes;geometryBuilds++;
     }
-    mesh.frame=frame;flush();for(const batch of mesh.batches)commands.push({...batch,vao:mesh.vao});quads+=items.length;
+    mesh.evictions=evictions;mesh.frame=frame;flush();for(const batch of mesh.batches)commands.push({...batch,vao:mesh.vao});quads+=items.length;
   }
   const uploadCanvas=canvas.ownerDocument.createElement('canvas'),uploadContext=uploadCanvas.getContext('2d',{willReadFrequently:true});
   const white=canvas.ownerDocument.createElement('canvas');white.width=white.height=1;const c=white.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,1,1);

@@ -6,9 +6,11 @@ For replacement NPC and animal artwork, follow the [asset production brief](npc-
 
 ## What the current demo uses
 
-Littlelands currently draws a baked sprite character. The source is a rigged Quaternius glTF with 24 animation clips. The map loads idle, walk, run, jump and roll WebP atlases, each with 16 directions. Walk and run each contain 12 frames per direction; idle contains one, jump eight and roll sixteen. The hop uses crouch/tuck poses sampled from the authored Roll clip; the roll includes its recovery. World movement and jump height belong to the runtime, not the images.
+The stock `play.html` starts with sprites and progressively enables live 3D for all 17 actors. The hero and six adults share an adventurer rig with headwear, packs and palette changes. Pip and Wren, three sheep and three chickens use articulated, instanced shapes. Both cows share contoured body, neck, limb and tail geometry. Tools, the ball, ripples and ambient sky birds are still separate 2D artwork. Use `?characters=sprites` for comparison. Terrain renderer selection is independent. Drafts opt in per actor; the prototype cast skips live 3D.
 
-The five WebP files total 1,472,290 bytes on disk. Their combined dimensions contain 70,647,808 bytes of RGBA pixels, about 67.4 MiB, before renderer-specific copies or mipmaps. Identical characters can share these images. Separate costume atlases add separate decoded images.
+The source is a rigged Quaternius glTF with 24 animation clips. The map loads idle, walk, run, jump and roll WebP atlases, each with 16 directions. Walk and run each contain 12 frames per direction; idle contains one, jump eight and roll sixteen. The hop uses its own crouch, tuck and landing poses shared with live playback; the roll includes its recovery. World movement and jump height belong to the runtime, not the images.
+
+The five WebP files total 1,499,388 bytes on disk. Their combined dimensions contain 70,647,808 bytes of RGBA pixels, about 67.4 MiB, before renderer-specific copies or mipmaps. Identical characters can share these images. Separate costume atlases add separate decoded images.
 
 This is a rendering choice for this demo, not the source animation format. The glTF skeleton and authored clips remain available in `public/assets/map/characters/adventurer.gltf`.
 
@@ -30,4 +32,18 @@ Static scenery and fixed-background NPCs may remain sprites. Both character repr
 
 ## Implementation boundary
 
-The current map performance pass preserves the sprite character while reducing camera-dependent scenery work. It does not implement equipment swapping, spell/dance authoring, or live map skinning. Those require a shared GPU scene/depth integration; the existing native 3D character importer provides reusable asset handling, but is not already wired into the map.
+Below 1× zoom, background walk and run poses sample at 30 Hz. The player, active blends, world positions and camera still update at display cadence. Use view.frameTiming() to inspect paint and pose work without recounting tiles.
+
+The optional `mountMap` loader supplies a shared WebGL2 pose sheet to the normal actor compositor, preserving scenery masks and actor ordering. The 1296 × 352 stock sheet costs 1.74 MiB per RGBA8 surface, excluding depth, multisampling, model data and copies. The stock loader assumes the adventurer skeleton, materials and bind transforms. It samples locomotion, roll, gestures and work clips, and solves jumps, vaults, steps, ledge moves and swimming from controller progress. Children kick and wave; livestock graze, peck, drink and react. Missing WebGL2, load failures and character context loss leave sprites available.
+
+Map Editor → Character motion opts adults and cows into their 3D rigs. Human blend duration (0–250 ms) controls locomotion changes and recovery; stride is tiles per walk cycle. Takeoff blending is capped at 55 ms, and contact poses bypass blending. Disabling the rig removes its profile; Undo restores it.
+
+Open **Sculpt & pose keys**. In **Sculpt**, change six symmetric mesh regions by up to ±25% across all clips. Humans have jaw, brow, shoulders, waist, belly and hips; cows have rump, rib cage, underbelly, brisket, forehead and muzzle. Reset sculpt returns to the current design's original vertices. Rotate the preview and play a stride to check contacts. Town adults can switch between Field, Courier, Mantle, Shepherd, Garden and Mill cuts while retaining their palette and offsets. Children, sheep and chickens use separate fixed rigs.
+
+In **Pose**, adjust head size and chest/body width (85–115%). Scrub Walk, Run or human Jump to 1–99% and move a pose slider to insert or edit a key. Head nod, head turn and arm swing (tail sway for cows) use additive degrees within ±30°. Each clip supports 24 ordered keys with smooth interpolation back to the original at both ends. Preview is a stationary one-second cycle, not world travel. Vault and ledge contacts stay procedural. Apply commits one undoable edit; Cancel discards the preview.
+
+Save JSON retains `actor.appearance.design`, `actor.motion` (including `head`, `width`, `sculpt` and `poses`) and `actor.stride`. Play draft loads only opted-in actors (maximum 36); custom hosts must pass `characterLoader(map)` as `loadCharacters` and serve the adventurer asset for humans. The stock play page additionally enables the experimental village cast. The loader generates each adult cut as one skinned mesh and applies regional vertex displacements once before animation. No extra model downloads. This is not a freehand brush, skeleton import or self-contained model export. Sprite fallback uses the original artwork.
+
+Run `node test/map-live-motion-browser.mjs` against the same server for a pasture vault contact sheet, fractional zoom seam checks, cast coverage, reduced motion and pose recovery.
+
+Set `POSECRAFT_URL` to the local server origin and run `node test/map-live-characters-browser.mjs`. Repeat with `MAP_PERF_PHONE=1` for a 390×844 DPR 2 viewport and 4× CPU throttling, not a physical device. Compare frame intervals and paint time at the same zoom. The target is 60 FPS (16.7 ms/frame), p95 paint under 8 ms and incremental character work under 2 ms. JS timing does not measure GPU completion. Check the visible FPS counter on the actual phone and laptop too.

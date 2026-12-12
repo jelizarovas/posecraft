@@ -28,10 +28,11 @@ export function addVillageCast(map, {authentic=false}={}){
   ['npc-miller','Bram','carrier','#947d64','none','#a67953',1.08]
  ];
  const extraPositions={'npc-herder':{x:cx+4.5,y:cy+12},'npc-gardener':{x:cx-16.5,y:cy+.5},'npc-miller':{x:cx-12.5,y:cy-.5}};
+ const designs={'npc-farmer':'field','npc-trader':'courier','npc-villager':'mantle','npc-herder':'shepherd','npc-gardener':'garden','npc-miller':'mill'};
  for(const [id,name,role,palette,hat,skin,scale]of adults){
   let actor=map.actors.find(a=>a.id===id);
   if(!actor){actor={id,name,...extraPositions[id],speed:2.3,stride:2.4};map.actors.push(actor);}
-  Object.assign(actor,{name,npc:{species:'human',role,home:{...home}},appearance:{kind:'villager',palette,hat,skin,scale}});
+  Object.assign(actor,{name,npc:{species:'human',role,home:{...home}},appearance:{kind:'villager',palette,hat,skin,scale,design:designs[id]}});
   map.art.actors[id]=clips;
  }
  for(const [id,name,x,y,palette,hat]of [

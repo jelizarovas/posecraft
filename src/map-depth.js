@@ -60,10 +60,11 @@ function mapPropFallbackBounds(map,prop){
 
 export function mapActorArtBounds(map,actor){
  const s=map.tileSize.width/64,p=projectMap(map,actor),bounds={x:p.x-32*s,y:p.y-74*s-(actor.lift||0)*map.tileSize.height,width:64*s,height:94*s+(actor.lift||0)*map.tileSize.height};
- if(actor.supportContact){
+ const support=actor.vaultAnchor??actor.supportContact??actor.ledgeContact;
+ if(support){
   // The hand-anchored image can extend away from the logical actor origin.
   // Include both ends of that adjustment in culling and occlusion buffers.
-  const contact=projectMap(map,actor.supportContact),clip=map.art?.actors?.[actor.id]?.vault,spec=clip&&map.art.images[clip.image],w=(spec?.width??64)*s,h=(spec?.height??90)*s;
+  const contact=projectMap(map,support),clip=map.art?.actors?.[actor.id]?.vault,spec=clip&&map.art.images[clip.image],w=(spec?.width??64)*s,h=(spec?.height??90)*s;
   const x=Math.min(bounds.x,contact.x-w),y=Math.min(bounds.y,contact.y-h),right=Math.max(bounds.x+bounds.width,contact.x+w),bottom=Math.max(bounds.y+bounds.height,contact.y+h);
   return{x,y,width:right-x,height:bottom-y};
  }

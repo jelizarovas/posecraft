@@ -13,7 +13,8 @@ try{
   const result=await page.evaluate(async kind=>{
    const {createTownMap}=await import('/examples/town-map.js'),{mountMap}=await import('/src/map-browser.js'),{loadMapArt}=await import('/src/map-art.js');
    const map=createTownMap(),source=map.props.find(p=>p.art===kind),actor={...map.actors[0],x:5.5,y:5.5};
-   Object.assign(map,{width:12,height:12,terrain:Array(144).fill(0),actors:[actor]});delete map.elevations;delete map.groundPaint;
+   Object.assign(map,{width:12,height:12,terrain:Array(144).fill(0),actors:[actor]});
+   delete map.terraces;delete map.birds;delete map.navigation;delete map.elevations;delete map.groundPaint;
    const props=[];for(let y=4;y<=6;y++)for(let x=4;x<=6;x++)props.push({...source,id:`crop-${x}-${y}`,x,y});
    async function render(cover,actors=map.actors){
     window.view?.dispose();window.view=mountMap(document.querySelector('#map'),{...map,actors,props:props.map(p=>({...p,occlusion:cover?p.occlusion:{mode:'ground'}}))},{execution:'main',autoplay:false,reducedMotion:true});

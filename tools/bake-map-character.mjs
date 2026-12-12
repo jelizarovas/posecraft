@@ -37,9 +37,7 @@ try{
    {name:'idle',clipName:'Idle_Neutral',frames:1},
    {name:'walk',clipName:'Walk',frames:12},
    {name:'run',clipName:'Run',frames:12},
-   // A compact crouch/tuck/landing sequence sampled from the authored roll. It reads as a hop
-   // while airborne without leaking the roll's root translation into map-owned movement.
-   {name:'jump',clipName:'Roll',frames:8,times:[0,.035,.07,.11,.11,.07,.035,0]},
+   {name:'jump',pose:true,frames:8,duration:.52,loop:false},
    {name:'roll',clipName:'Roll',frames:16},
    {name:'climbUp',clipName:'Kick_Left',frames:12,times:climbTimes,blendClipName:'Interact',blendTimes:climbReach,blendWeights:climbReach.map(()=>1),blendMask:'arms',frameWidth:96,frameHeight:132},
    {name:'vault',pose:true,frames:14,duration:.72,frameWidth:96,frameHeight:132,supportJoints:['WristL'],supportWindow:[.2,.62]},
@@ -73,7 +71,7 @@ try{
    };
    if(job.pose){
     for(let frame=0;frame<frames;frame++){
-     root.rotation.y=0;pose(name,frame);
+     root.rotation.y=0;pose(name,name==='jump'?frame*10/(frames-1):frame);
      for(let d=0;d<16;d++)renderCell(d,frame);
     }
    }else{

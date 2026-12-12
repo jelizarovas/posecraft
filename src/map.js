@@ -2,6 +2,7 @@ import {artPropSelection,mapImageBounds,groundHeight} from './map-art-layout.js'
 import {continuousSegmentClear,propBlocksCell,propBlocksMovement,propHitsSegment} from './map-collision.js';
 import {cliffFaces,cliffGroundPick,smoothHeight,terraceLevels,terrainHeightOffset} from './map-cliffs.js';
 import {assertMapBirds} from './map-birds.js';
+import {validProfile,villagerDesigns} from './map-pose.js';
 export {groundHeight} from './map-art-layout.js';
 export {cliffFaces,cliffGroundPick,terrainHeightOffset,terrainTileCorners} from './map-cliffs.js';
 
@@ -158,13 +159,21 @@ export function assertMap(map) {
     }
     if(propBlocksMovement(p))for (let y = p.y; y < p.y + p.height; y++) occupied.fill(1,y*map.width+p.x,y*map.width+p.x+p.width);
   }
+  let liveActors=0;
   for (const a of map.actors) {
+    if(a?.motion!==undefined){
+      if(++liveActors>36)fail('at most 36 live character rigs per map');
+      const clips=map.art?.actors?.[a.id]??map.art?.actors?.hero;
+      const rig=a.npc?.species==='cow'?'cow':(!a.npc||a.npc.species==='human')&&a.appearance?.kind!=='livestock'?'adventurer':null;
+      if(!record(a.motion)||!rig||a.motion.rig!==rig||!integer(a.motion.blendMs,0,250)||!clips?.idle||!validProfile(a.motion))fail(`invalid actor motion ${a.id}`);
+    }
     identify(a);
     if (!point(a) || a.x < 0 || a.y < 0 || a.x >= map.width || a.y >= map.height || !Number.isFinite(a.speed) || a.speed <= 0 || a.speed > 100) fail(`invalid actor ${a.id}`);
     if (a.color !== undefined && (typeof a.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(a.color))) fail(`invalid actor color ${a.id}`);
     if(a.stride!==undefined&&(!Number.isFinite(a.stride)||a.stride<.1||a.stride>10))fail(`invalid actor stride ${a.id}`);
     if(a.appearance!==undefined){
       const look=a.appearance,color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+      if(look?.design!==undefined&&(look.kind!=='villager'||(a.npc&&a.npc.species!=='human')||!villagerDesigns.includes(look.design)))fail(`invalid villager appearance design ${a.id}`);
       if(!record(look)||!['livestock','villager'].includes(look.kind)||look.scale!==undefined&&(!Number.isFinite(look.scale)||look.scale<.25||look.scale>2))fail(`invalid actor appearance ${a.id}`);
       if(look.kind==='livestock'&&!map.art?.images?.[look.image])fail(`invalid actor appearance image ${a.id}`);
       if(look.kind==='villager'&&(!color(look.palette)||look.skin!==undefined&&!color(look.skin)||look.hat!==undefined&&!['none','straw','cap','hood'].includes(look.hat)))fail(`invalid villager appearance ${a.id}`);

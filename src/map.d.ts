@@ -23,8 +23,11 @@ export interface MapProp extends MapRect {
   traversal?:{kind:'vault'|'climb';activation?:'auto'|'click';height:number;endpoints?:[MapPoint,MapPoint];style?:'rock'|'branch'};
 }
 export interface MapActor extends MapPoint {
+ motion?:{rig:'adventurer'|'cow';blendMs:number;head?:number;width?:number;
+   sculpt?:Partial<Record<'jaw'|'brow'|'shoulders'|'waist'|'belly'|'hips'|'rump'|'ribs'|'brisket'|'forehead'|'muzzle',number>>;
+   poses?:Partial<Record<'walk'|'run'|'jump',{at:number;nod:number;turn:number;swing:number}[]>>};
  id:string;name?:string;speed:number;color?:string;stride?:number;
- appearance?:({kind:'livestock';image:string}|{kind:'villager';palette:string;skin?:string;hat?:'none'|'straw'|'cap'|'hood'})&{
+ appearance?:({kind:'livestock';image:string}|{kind:'villager';palette:string;skin?:string;hat?:'none'|'straw'|'cap'|'hood';design?:'field'|'courier'|'mantle'|'shepherd'|'garden'|'mill'})&{
   scale?:number;authentic?:boolean;authenticId?:string;
  };
  npc?:{species:'human'|'child'|'sheep'|'cow'|'chicken';role?:'farmer'|'carrier'|'herder'|'villager';home:MapRect};

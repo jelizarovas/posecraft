@@ -9,6 +9,7 @@ export interface MapViewSnapshot {
   scene: ReturnType<MapController['snapshot']>;
 }
 export interface MapViewStats {
+  characters: {mode:string;active:number;reason?:string;updates?:number;paintMs?:number;drawCalls?:number;triangles?:number};
   renderer: 'canvas2d' | 'webgl2'; rendererFallback: string | null;
   gpu: {textureBytes: number; maxTextureBytes: number; geometryBytes: number; geometryBuilds: number; pages: number; textures: number; uploads: number; uploadBytes: number; drawCalls: number; quads: number; evictions: number} | null;
   visibleTiles: number; visibleProps: number; visibleActors: number;
@@ -58,10 +59,16 @@ export interface MapView {
   snapshot(): MapViewSnapshot;
   restore(state: MapViewSnapshot): Promise<void>;
   play(): void; pause(): void;
+  frameTiming(): {drawnFrames:number;paintMs?:number;characters:MapViewStats['characters']};
   stats(): Partial<MapViewStats>;
   dispose(): void;
 }
 export function mountMap(element: HTMLElement, map: MapDocument, options?: {
+  loadCharacters?: (map:MapDocument, invalidate:()=>void)=>Promise<{
+    prepare(actors:ReturnType<MapController['visibleFrame']>['actors'], reduced:boolean, zoom:number, timeMs:number, presentations:ReadonlyMap<string,{action:string;since:number;[key:string]:unknown}>):void|boolean;
+    frame(id:string):{image:CanvasImageSource;x:number;y:number;width:number;height:number;spec:{anchorX:number;anchorY:number;width:number;height:number}}|undefined;
+    stats():MapViewStats['characters'];dispose():void;
+  }>;
   onEvent?: NonNullable<ConstructorParameters<typeof MapController>[1]>['onEvent'];
   onError?: (error: Error) => void;
   execution?: 'worker' | 'main';

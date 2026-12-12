@@ -72,7 +72,7 @@ if(p.cliffFace){drawCliffFace(ctx,map,p,art);return;}if(isMapFence(p)){drawMapFe
   ctx.restore();
 }
 /** Mount a viewport-sized map. Offscreen tiles and props never enter the draw list. */
-export function mountMap(element,map,{onEvent,onError,execution='worker',autoplay=true,reducedMotion='system',followOnMove=false,onCameraChange,renderer='canvas2d',movementMode='auto',maxPixelRatio=2,shadows=true,showRoute=true,keyboard='canvas'}={}){
+export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='worker',autoplay=true,reducedMotion='system',followOnMove=false,onCameraChange,renderer='canvas2d',movementMode='auto',maxPixelRatio=2,shadows=true,showRoute=true,keyboard='canvas'}={}){
   if(!element?.appendChild)throw new TypeError('mountMap needs a DOM element.');
   assertMap(map);
   validatePreferences({movementMode,followOnMove,maxPixelRatio,shadows,showRoute,reducedMotion,keyboard});
@@ -100,10 +100,13 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
   const cliffs=cliffDrawProps(map),birds=createMapBirdLife(map);
   const presentations=new Map();let animationTime=0,visibleNpcAnimation=false,birdWakeTimer=0;
   const actorBounds=actor=>npcActorBounds(map,actor,definitions.get(actor.id),presentations.get(actor.id))||baseActorBounds(map,actor);
+  let characterLayer=null,characterStatus={mode:loadCharacters?'loading':'sprites',active:0};
+  const visibleBounds=new Map();
   function drawActor(context,actor,{shadow=shadows}={}){
     const definition=definitions.get(actor.id),state=presentations.get(actor.id);
     const presentation=state?{...state,time:animationTime,age:Math.max(0,animationTime-state.since)}:undefined;
-    if(!drawMapNpc(context,map,actor,definition,reduced(),{shadow,art,presentation,drawBase:drawMapActor}))drawMapActor(context,map,actor,definition,reduced(),{shadow,art,time:animationTime});
+    const liveFrame=characterLayer?.frame(actor.id);
+    if(!drawMapNpc(context,map,actor,definition,reduced(),{shadow,art,presentation,drawBase:drawMapActor,liveFrame}))drawMapActor(context,map,actor,definition,reduced(),{shadow,art,time:animationTime,liveFrame});
   }
   function setActorPresentation(id,state){
     if(!definitions.has(id))throw Error(`Unknown map actor: ${id}`);
@@ -216,10 +219,9 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
   const [body,mask,silhouette,reveal]=scratch;
   const bodyOnly=[body,mask],withSilhouette=[body,mask,silhouette];
   const bodyMask=[mask],bothMasks=[mask,reveal];
-  function drawMaskedActor(actor,foreground,bounds,dpr,objects){
+  function maskSlot(actor,foreground,bounds,dpr){
     const left=Math.max(0,Math.floor(((bounds.x-camera.x)*zoom+width/2)*dpr)),top=Math.max(0,Math.floor(((bounds.y-camera.y)*zoom+height/2)*dpr));
     const right=Math.min(canvas.width,Math.ceil(((bounds.x+bounds.width-camera.x)*zoom+width/2)*dpr)),bottom=Math.min(canvas.height,Math.ceil(((bounds.y+bounds.height-camera.y)*zoom+height/2)*dpr));
-    if(right<=left||bottom<=top)return 0;
     // Short plants cover the body without revealing the silhouette. A separate
     // reveal mask is only needed when they overlap cover that does reveal it.
     const hasCrops=foreground.props.length>foreground.silhouetteProps.length;
@@ -228,20 +230,20 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
     const splitMask=hasShortPlants&&showSilhouette;
     const buffers=splitMask?scratch:showSilhouette?withSilhouette:bodyOnly;
     const w=right-left,h=bottom-top;
-    const scale=dpr*zoom,offsetX=dpr*(width/2-camera.x*zoom)-left,offsetY=dpr*(height/2-camera.y*zoom)-top;
+    return{actor,foreground,bounds,left,top,w,h,buffers,hasCrops,splitMask,showSilhouette};
+  }
+  function paintSlot(slot,dpr,objects){
+    const {actor,foreground,bounds,left,top,w,h,buffers,hasCrops,splitMask,showSilhouette,start}=slot;
+    const scale=dpr*zoom,offsetX=dpr*(width/2-camera.x*zoom)-left+start,offsetY=dpr*(height/2-camera.y*zoom)-top;
     for(const buffer of buffers){
-      if(buffer.canvas.width<w||buffer.canvas.width>Math.max(w*2,256))buffer.canvas.width=Math.min(canvas.width,Math.max(1,Math.ceil(w/128)*128));
-      if(buffer.canvas.height<h||buffer.canvas.height>Math.max(h*2,256))buffer.canvas.height=Math.min(canvas.height,Math.max(1,Math.ceil(h/128)*128));
-      buffer.ctx.setTransform(1,0,0,1,0,0);
-      buffer.ctx.globalCompositeOperation='source-over';
-      buffer.ctx.clearRect(0,0,w,h);
+      buffer.ctx.save();buffer.ctx.beginPath();buffer.ctx.rect(start,0,w,h);buffer.ctx.clip();
       buffer.ctx.setTransform(scale,0,0,scale,offsetX,offsetY);
     }
     drawActor(body.ctx,actor);
     if(showSilhouette)drawActor(silhouette.ctx,actor,{shadow:false});
     for(const prop of foreground.silhouetteProps)drawProp(mask.ctx,map,prop,objects?.[prop.id],{shadow:false,art});
     for(const buffer of buffers)buffer.ctx.setTransform(1,0,0,1,0,0);
-    if(splitMask)reveal.ctx.drawImage(mask.canvas,0,0,w,h,0,0,w,h);
+    if(splitMask)reveal.ctx.drawImage(mask.canvas,start,0,w,h,start,0,w,h);
     if(hasCrops){
       const definition=definitions.get(actor.id);
       const base=projectMap(map,actor).y-(actor.lift||0)*map.tileSize.height;
@@ -259,12 +261,25 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
         }
       }
     }
+    for(const buffer of buffers)buffer.ctx.restore();
+  }
+  function drawMaskBatch(slots,w,h,dpr,objects){
+    const {buffers,showSilhouette,splitMask}=slots[0];
+    for(const buffer of buffers){
+      if(buffer.canvas.width<w||buffer.canvas.width>Math.max(w*2,1024))buffer.canvas.width=Math.min(canvas.width,Math.ceil(w/128)*128);
+      if(buffer.canvas.height<h||buffer.canvas.height>Math.max(h*2,256))buffer.canvas.height=Math.min(canvas.height,Math.ceil(h/128)*128);
+      buffer.ctx.globalCompositeOperation='source-over';buffer.ctx.clearRect(0,0,w,h);
+    }
+    for(const slot of slots)paintSlot(slot,dpr,objects);
     body.ctx.globalCompositeOperation='destination-out';body.ctx.drawImage(mask.canvas,0,0,w,h,0,0,w,h);
-    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(body.canvas,0,0,w,h,left,top,w,h);
     if(showSilhouette){
       silhouette.ctx.globalCompositeOperation='source-in';silhouette.ctx.fillStyle='#e7f4c5';silhouette.ctx.fillRect(0,0,w,h);
       silhouette.ctx.globalCompositeOperation='destination-in';silhouette.ctx.drawImage(splitMask?reveal.canvas:mask.canvas,0,0,w,h,0,0,w,h);
-      ctx.globalAlpha=.66;ctx.drawImage(silhouette.canvas,0,0,w,h,left,top,w,h);
+    }
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);
+    for(const {start,left,top,w,h} of slots){
+      ctx.drawImage(body.canvas,start,0,w,h,left,top,w,h);
+      if(showSilhouette){ctx.globalAlpha=.66;ctx.drawImage(silhouette.canvas,start,0,w,h,left,top,w,h);ctx.globalAlpha=1;}
     }
     ctx.restore();
     return scratch.reduce((pixels,buffer)=>pixels+buffer.canvas.width*buffer.canvas.height,0);
@@ -299,25 +314,47 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
       scenery.draw(ctx,rect,frame.objects,{scale:dpr*zoom,viewportPixels:canvas.width*canvas.height,budget:prepBudget,freezeLod:lodFrozen,prefetch});
     }
     animationTime=now/1000;
-    const actors=frame.actors.filter(a=>{const bounds=actorBounds(a);return bounds.x<rect.x+rect.width&&bounds.x+bounds.width>rect.x&&bounds.y<rect.y+rect.height&&bounds.y+bounds.height>rect.y;});
+    visibleBounds.clear();
+    const actors=frame.actors.filter(actor=>{
+      const bounds=actorBounds(actor);
+      if(bounds.x>=rect.x+rect.width||bounds.x+bounds.width<=rect.x||bounds.y>=rect.y+rect.height||bounds.y+bounds.height<=rect.y)return false;
+      visibleBounds.set(actor.id,bounds);return true;
+    });
+    const blending=characterLayer?.prepare(actors,reduced(),zoom,now,presentations);
     // Swimmers bob and ripple even while treading water.
     visibleNpcAnimation=!reduced()&&actors.some(a=>{const action=presentations.get(a.id)?.action;return a.swimDepth>0||action&&action!=='idle'&&definitions.get(a.id)?.appearance;});
     const animatedFalls=drawCliffWater(ctx,map,cliffs,rect,now/1000,{reduced:reduced(),art});
     const occlusion=cachedOcclusion;let occlusionCandidates=0,maskedActors=0,scratchPixels=0;
     actors.sort((a,b)=>a.x+a.y-b.x-b.y);
     pickActors=actors;
-    for(const actor of actors){const bounds=actorBounds(actor),foreground=occlusion.foreground(actor,bounds);occlusionCandidates+=foreground.candidates;if(foreground.props.length){scratchPixels=Math.max(scratchPixels,drawMaskedActor(actor,foreground,bounds,dpr,frame.objects));maskedActors++;}else drawActor(ctx,actor);}
+    const slots=[];let batchWidth=0,batchHeight=0;
+    function flushMasks(){
+      if(!slots.length)return;
+      scratchPixels=Math.max(scratchPixels,drawMaskBatch(slots,batchWidth,batchHeight,dpr,frame.objects));
+      slots.length=0;batchWidth=batchHeight=0;
+    }
+    for(const actor of actors){
+      const bounds=visibleBounds.get(actor.id),foreground=occlusion.foreground(actor,bounds);
+      occlusionCandidates+=foreground.candidates;
+      if(!foreground.props.length){flushMasks();drawActor(ctx,actor);continue;}
+      const slot=maskSlot(actor,foreground,bounds,dpr);
+      if(slot.w<=0||slot.h<=0)continue;
+      if(slots.length&&(slots[0].buffers!==slot.buffers||batchWidth+slot.w>Math.min(1024,canvas.width)||Math.max(batchHeight,slot.h)>256))flushMasks();
+      slot.start=batchWidth;batchWidth+=slot.w;batchHeight=Math.max(batchHeight,slot.h);slots.push(slot);maskedActors++;
+    }
+    flushMasks();
     if(keyboardUsed){const target=interactionTarget();interactionHint=target;if(target)drawInteractionHint(target);}
     const animatedBirds=drawMapBirds(ctx,map,birds,now/1000,rect,{reduced:reduced()});
     win.clearTimeout(birdWakeTimer);birdWakeTimer=0;
     if(playing&&!animatedBirds){const delay=mapBirdWakeDelay(map,birds,now/1000,rect,{reduced:reduced()});if(delay>0)birdWakeTimer=win.setTimeout(()=>{birdWakeTimer=0;invalidate();},delay);}
     visibleNpcAnimation ||= !reduced()&&(animatedFalls>0||animatedRiver>0||animatedBirds);
-    const terrainCache=terrain.stats(),sceneryCache=scenery.stats();drawnFrames++;lastStats={renderer:gpu?'webgl2':'canvas2d',rendererFallback,gpu:gpu?.stats()??null,visibleTiles:view.tiles.length,visibleProps:view.props.length,visibleActors:actors.length,candidateActors:frame.candidateActors,candidateRouteSegments:frame.candidateRouteSegments,occlusionCandidates,maskedActors,scratchPixels,art:art.stats(),totalTiles:map.width*map.height,totalProps:map.props.length,drawnFrames,terrainBuilds:terrainCache.builds,sceneryBuilds:sceneryCache.builds,viewQueries,terrainCache,sceneryCache,paintMs:performance.now()-paintStart,backingWidth:canvas.width,backingHeight:canvas.height,camera:{...camera,zoom,tracking:cameraTracking()},...view.stats};
+    const terrainCache=terrain.stats(),sceneryCache=scenery.stats();drawnFrames++;lastStats={characters:characterLayer?.stats()??characterStatus,renderer:gpu?'webgl2':'canvas2d',rendererFallback,gpu:gpu?.stats()??null,visibleTiles:view.tiles.length,visibleProps:view.props.length,visibleActors:actors.length,candidateActors:frame.candidateActors,candidateRouteSegments:frame.candidateRouteSegments,occlusionCandidates,maskedActors,scratchPixels,art:art.stats(),totalTiles:map.width*map.height,totalProps:map.props.length,drawnFrames,terrainBuilds:terrainCache.builds,sceneryBuilds:sceneryCache.builds,viewQueries,terrainCache,sceneryCache,paintMs:performance.now()-paintStart,backingWidth:canvas.width,backingHeight:canvas.height,camera:{...camera,zoom,tracking:cameraTracking()},...view.stats};
     const statusText=`${view.tiles.length.toLocaleString()} / ${(map.width*map.height).toLocaleString()} tiles · ${view.props.length} / ${map.props.length} props in view`;if(status.textContent!==statusText)status.textContent=statusText;
     // Chunk preparation runs in shared background slices with coalesced repaints,
     // and ambient-only animation is paced to ~30 Hz outside active interaction.
     ambientActive=playing&&visibleNpcAnimation&&!reduced();
     dirty=false;
+    if(playing&&blending===true)invalidate();
     if(!lodFrozen)scheduleBgWork();
   }
   function schedule(){if(!disposed&&!raf&&visible&&!doc.hidden&&dirty){cancelAmbient();raf=win.requestAnimationFrame(tick);}}
@@ -527,5 +564,14 @@ export function mountMap(element,map,{onEvent,onError,execution='worker',autopla
   const listeners={pointerdown:pointerDown,pointermove:pointerMove,pointerup:pointerUp,pointercancel:pointerUp,lostpointercapture:pointerUp};for(const [name,listener]of Object.entries(listeners))canvas.addEventListener(name,listener);
   const keyTarget=keyboard==='document'?doc:canvas;keyTarget.addEventListener('keydown',keydown);keyTarget.addEventListener('keyup',keyup);
   win.addEventListener('blur',releaseKeys);if(keyboard==='canvas')canvas.addEventListener('blur',releaseKeys);canvas.addEventListener('wheel',wheel,{passive:false});setPreferences({});
-  return{controller,preferences,setPreferences,ready:art.ready,setActorPresentation,moveTo,screenToMap,mapToScreen,panTo(x,y){if(!Number.isFinite(x)||!Number.isFinite(y))throw TypeError('Map coordinates must be finite.');stopFollowing();camera=projectMap(map,{x,y});invalidate();},zoomTo(value){if(!Number.isFinite(value))throw TypeError('Map zoom must be finite.');const nextZoom=clamp(value,.45,5);if(nextZoom!==zoom){zoom=nextZoom;markZoomGesture();}invalidate();},focusActor,followActor,stopFollowing,cameraTracking,snapshot:()=>({format:'posecraft-map-view-state',version:1,camera:{...camera,zoom,tracking:cameraTracking()},scene:controller.snapshot()}),async restore(state){if(state?.format!=='posecraft-map-view-state'||state.version!==1||!state.camera||!Number.isFinite(state.camera.x)||!Number.isFinite(state.camera.y)||!Number.isFinite(state.camera.zoom)||state.camera.zoom<.45||state.camera.zoom>5)throw TypeError('Invalid map view snapshot.');const tracking=state.camera.tracking;if(tracking!==undefined&&(!tracking||typeof tracking.following!=='boolean'||tracking.actor!==null&&!definitions.has(tracking.actor)||tracking.following&&tracking.actor===null))throw TypeError('Invalid camera tracking state.');await controller.restore(state.scene);trackedActor=tracking?.actor??null;following=tracking?.following??false;notifyCamera();camera={x:state.camera.x,y:state.camera.y};zoom=state.camera.zoom;win.clearTimeout(zoomThawTimer);zoomThawTimer=0;lodFrozen=false;cancelBgWork();cachedViewRect=null;scenery.clear();invalidate();},play(){playing=true;last=null;invalidate();},pause(){playing=false;last=null;cancelAmbient();win.clearTimeout(birdWakeTimer);birdWakeTimer=0;win.cancelAnimationFrame(raf);raf=0;if(dirty)schedule();},stats(options){const exact=options?.exact===true;if(exact&&latestRect){const actual=index.visible(latestRect,0);if(!Object.hasOwn(lastStats,'scratchPixels'))return{scratchPixels:0,backingWidth:canvas.width,backingHeight:canvas.height,art:art.stats(),terrainCache:terrain.stats(),sceneryCache:scenery.stats(),...actual.stats};const tc=terrain.stats(),sc=scenery.stats();return{...lastStats,art:art.stats(),gpu:gpu?.stats()??null,terrainBuilds:tc.builds,sceneryBuilds:sc.builds,terrainCache:tc,sceneryCache:sc,cachedTiles:lastStats.visibleTiles,cachedProps:lastStats.visibleProps,visibleTiles:actual.tiles.length,visibleProps:actual.props.length,...actual.stats};}if(!Object.hasOwn(lastStats,'scratchPixels'))return{scratchPixels:0,backingWidth:canvas.width,backingHeight:canvas.height,art:art.stats(),terrainCache:terrain.stats(),sceneryCache:scenery.stats()};if(cachedCountsFrame!==drawnFrames&&latestRect&&cachedView){cachedCounts=countVisible(latestRect,cachedView);cachedCountsFrame=drawnFrames;}const tc=terrain.stats(),sc=scenery.stats();return{...lastStats,art:art.stats(),gpu:gpu?.stats()??null,terrainBuilds:tc.builds,sceneryBuilds:sc.builds,terrainCache:tc,sceneryCache:sc,cachedTiles:lastStats.visibleTiles,cachedProps:lastStats.visibleProps,visibleTiles:cachedCounts?cachedCounts.visibleTiles:lastStats.visibleTiles,visibleProps:cachedCounts?cachedCounts.visibleProps:lastStats.visibleProps};},dispose(){if(disposed)return;disposed=true;win.cancelAnimationFrame(raf);raf=0;cancelAmbient();cancelBgWork();bgChannel?.port1.close();bgChannel?.port2.close();win.clearTimeout(zoomThawTimer);zoomThawTimer=0;resizeObserver.disconnect();intersection.disconnect();doc.removeEventListener('visibilitychange',visibility);media?.removeEventListener('change',invalidate);for(const[name,listener]of Object.entries(listeners))canvas.removeEventListener(name,listener);keyTarget.removeEventListener('keydown',keydown);keyTarget.removeEventListener('keyup',keyup);win.removeEventListener('blur',releaseKeys);canvas.removeEventListener('blur',releaseKeys);canvas.removeEventListener('wheel',wheel);win.clearTimeout(birdWakeTimer);gpu?.dispose();gpuCanvas.remove();controller.dispose();birds.dispose();art.dispose();terrain.dispose();scenery.dispose();for(const buffer of scratch)buffer.canvas.width=buffer.canvas.height=1;canvas.width=canvas.height=1;canvas.remove();status.remove();element.style.position=originalPosition;}};
+  if(loadCharacters)art.ready.then(async()=>{
+    if(disposed)return;
+    try{
+      const layer=await loadCharacters(map,invalidate);
+      if(disposed){layer.dispose();return;}
+      characterLayer=layer;
+    }catch(error){characterStatus={mode:'sprites',active:0,reason:String(error)};}
+    if(!disposed)invalidate();
+  },()=>{});
+  return{frameTiming:()=>({drawnFrames,paintMs:lastStats?.paintMs,characters:characterLayer?.stats()??characterStatus}),controller,preferences,setPreferences,ready:art.ready,setActorPresentation,moveTo,screenToMap,mapToScreen,panTo(x,y){if(!Number.isFinite(x)||!Number.isFinite(y))throw TypeError('Map coordinates must be finite.');stopFollowing();camera=projectMap(map,{x,y});invalidate();},zoomTo(value){if(!Number.isFinite(value))throw TypeError('Map zoom must be finite.');const nextZoom=clamp(value,.45,5);if(nextZoom!==zoom){zoom=nextZoom;markZoomGesture();}invalidate();},focusActor,followActor,stopFollowing,cameraTracking,snapshot:()=>({format:'posecraft-map-view-state',version:1,camera:{...camera,zoom,tracking:cameraTracking()},scene:controller.snapshot()}),async restore(state){if(state?.format!=='posecraft-map-view-state'||state.version!==1||!state.camera||!Number.isFinite(state.camera.x)||!Number.isFinite(state.camera.y)||!Number.isFinite(state.camera.zoom)||state.camera.zoom<.45||state.camera.zoom>5)throw TypeError('Invalid map view snapshot.');const tracking=state.camera.tracking;if(tracking!==undefined&&(!tracking||typeof tracking.following!=='boolean'||tracking.actor!==null&&!definitions.has(tracking.actor)||tracking.following&&tracking.actor===null))throw TypeError('Invalid camera tracking state.');await controller.restore(state.scene);trackedActor=tracking?.actor??null;following=tracking?.following??false;notifyCamera();camera={x:state.camera.x,y:state.camera.y};zoom=state.camera.zoom;win.clearTimeout(zoomThawTimer);zoomThawTimer=0;lodFrozen=false;cancelBgWork();cachedViewRect=null;scenery.clear();invalidate();},play(){playing=true;last=null;invalidate();},pause(){playing=false;last=null;cancelAmbient();win.clearTimeout(birdWakeTimer);birdWakeTimer=0;win.cancelAnimationFrame(raf);raf=0;if(dirty)schedule();},stats(options){const exact=options?.exact===true;if(exact&&latestRect){const actual=index.visible(latestRect,0);if(!Object.hasOwn(lastStats,'scratchPixels'))return{scratchPixels:0,backingWidth:canvas.width,backingHeight:canvas.height,art:art.stats(),terrainCache:terrain.stats(),sceneryCache:scenery.stats(),...actual.stats};const tc=terrain.stats(),sc=scenery.stats();return{...lastStats,art:art.stats(),gpu:gpu?.stats()??null,terrainBuilds:tc.builds,sceneryBuilds:sc.builds,terrainCache:tc,sceneryCache:sc,cachedTiles:lastStats.visibleTiles,cachedProps:lastStats.visibleProps,visibleTiles:actual.tiles.length,visibleProps:actual.props.length,...actual.stats};}if(!Object.hasOwn(lastStats,'scratchPixels'))return{scratchPixels:0,backingWidth:canvas.width,backingHeight:canvas.height,art:art.stats(),terrainCache:terrain.stats(),sceneryCache:scenery.stats()};if(cachedCountsFrame!==drawnFrames&&latestRect&&cachedView){cachedCounts=countVisible(latestRect,cachedView);cachedCountsFrame=drawnFrames;}const tc=terrain.stats(),sc=scenery.stats();return{...lastStats,art:art.stats(),gpu:gpu?.stats()??null,terrainBuilds:tc.builds,sceneryBuilds:sc.builds,terrainCache:tc,sceneryCache:sc,cachedTiles:lastStats.visibleTiles,cachedProps:lastStats.visibleProps,visibleTiles:cachedCounts?cachedCounts.visibleTiles:lastStats.visibleTiles,visibleProps:cachedCounts?cachedCounts.visibleProps:lastStats.visibleProps};},dispose(){if(disposed)return;disposed=true;characterLayer?.dispose();characterLayer=null;win.cancelAnimationFrame(raf);raf=0;cancelAmbient();cancelBgWork();bgChannel?.port1.close();bgChannel?.port2.close();win.clearTimeout(zoomThawTimer);zoomThawTimer=0;resizeObserver.disconnect();intersection.disconnect();doc.removeEventListener('visibilitychange',visibility);media?.removeEventListener('change',invalidate);for(const[name,listener]of Object.entries(listeners))canvas.removeEventListener(name,listener);keyTarget.removeEventListener('keydown',keydown);keyTarget.removeEventListener('keyup',keyup);win.removeEventListener('blur',releaseKeys);canvas.removeEventListener('blur',releaseKeys);canvas.removeEventListener('wheel',wheel);win.clearTimeout(birdWakeTimer);gpu?.dispose();gpuCanvas.remove();controller.dispose();birds.dispose();art.dispose();terrain.dispose();scenery.dispose();for(const buffer of scratch)buffer.canvas.width=buffer.canvas.height=1;canvas.width=canvas.height=1;canvas.remove();status.remove();element.style.position=originalPosition;}};
 }

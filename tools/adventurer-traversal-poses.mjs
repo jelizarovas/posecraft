@@ -1,4 +1,4 @@
-// Offline posing for the Quaternius Adventurer. Targets are metres in the source
+// Shared posing for the Quaternius Adventurer. Targets are metres in the source
 // armature (+X to the character's left, +Z forward), before camera or heading.
 const vault = {
   // frame, body pitch, twist, bank toward the planted hand (degrees), knee compression
@@ -20,6 +20,25 @@ const vault = {
   plant: [[0,0],[2,.62],[3,1],[8,1],[10,.3],[11,0],[13,0]]
 };
 
+const jump={
+  body:[[0,5,0,0,0],[1,17,0,0,-.11],[2,6,-6,0,0],[5,16,-9,3,-.04],[8,8,2,0,0],[9,21,0,0,-.14],[10,5,0,0,0]],
+  leftBoot:[[0,.13,.03,0],[1,.13,.03,0],[3,.15,.31,.13],[5,.17,.48,.19],[8,.13,.04,.14],[10,.13,.03,0]],
+  rightBoot:[[0,-.13,.03,0],[1,-.13,.03,0],[3,-.13,.19,-.29],[5,-.16,.36,-.32],[8,-.14,.1,-.15],[10,-.13,.03,0]],
+  leftHand:[[0,.24,.91,.1],[1,.33,.89,-.26],[4,.55,1.3,-.24],[6,.61,1.32,-.07],[9,.42,.97,.35],[10,.24,.91,.1]],
+  rightHand:[[0,-.24,.91,.1],[1,-.33,.89,-.26],[4,-.33,1.59,.47],[6,-.44,1.45,.47],[9,-.42,.97,.35],[10,-.24,.91,.1]]
+};
+const step={
+  body:[[0,5,0,0,0],[4,23,-8,5,-.09],[7,17,5,-3,-.05],[10,5,0,0,0]],
+  leftBoot:[[0,.13,.03,0],[4,.15,.61,.31],[7,.14,.22,.2],[10,.13,.03,0]],
+  rightBoot:[[0,-.13,.03,0],[4,-.14,.04,-.23],[7,-.13,.28,-.25],[10,-.13,.03,0]],
+  leftHand:[[0,.24,.91,.1],[4,.38,1.21,-.14],[7,.3,1.32,.46],[10,.24,.91,.1]],
+  rightHand:[[0,-.24,.91,.1],[4,-.29,1.49,.5],[7,-.38,1.13,-.13],[10,-.24,.91,.1]]
+};
+const swim={body:[[0,22,0,0,0],[5,31,0,0,0],[10,22,0,0,0]]};
+for(const [label,sign] of [['left',1],['right',-1]]){
+  swim[label+'Hand']=[[0,.18*sign,1.28,.81],[4,.68*sign,1.22,.47],[7,.47*sign,1.16,.04],[10,.18*sign,1.28,.81]];
+  swim[label+'Boot']=[[0,.12*sign,.33,-.52],[6,.28*sign,.49,-.32],[10,.12*sign,.33,-.52]];
+}
 const hang = {
   body: [[0,3,0,0,0]],
   leftBoot: [[0,.13,.06,.11]], rightBoot: [[0,-.14,.22,.18]],
@@ -85,16 +104,18 @@ export function traversalPoser(T,model){
   }
   const tilt=(pitch,yaw,bank)=>q().setFromEuler(new T.Euler(...[pitch,yaw,bank].map(T.MathUtils.degToRad),'YXZ'));
   return function pose(name,frame){
-    const isVault=name==='vault',isHang=name==='hang',tracks=isVault?vault:isHang?hang:climbLedge;
+    for(const [jointName,joint] of Object.entries(bones)){joint.quaternion.copy(rest[jointName].local);joint.position.copy(rest[jointName].offset);}
+    if(name===null)return;
+    const isVault=name==='vault',isHang=name==='hang',free=name==='jump'||name==='step'||name==='swim';
+    const tracks={vault,hang,climbLedge,jump,step,swim}[name];
     const sway=isHang?Math.sin(frame*Math.PI/3):0;
     const [pitch,yaw,bank,compression]=sample(tracks.body,frame);
     const [turn]=isVault?sample(vault.turn,frame):[0];
-    const [plant]=isVault?sample(vault.plant,frame):[1];
-    for(const [name,b] of Object.entries(bones)){b.quaternion.copy(rest[name].local);b.position.copy(rest[name].offset);}
+    const [plant]=isVault?sample(vault.plant,frame):[0];
     const body=bones.Body;
     body.position.y+=compression;
     orient(body,tilt(pitch,yaw,-bank-sway*1.8).multiply(rest.Body.q));
-    orient(bones.Head,tilt(pitch*.32-(!isVault?8:0),yaw*.35,-bank*.38).multiply(rest.Head.q));
+    orient(bones.Head,tilt(pitch*.32-(isHang||name==='climbLedge'||name==='swim'?8:0),yaw*.35,-bank*.38).multiply(rest.Head.q));
     for(const [side,sign,label] of [['L',1,'left'],['R',-1,'right']]){
       const boot=vec(...sample(tracks[label+'Boot'],frame));
       boot.x+=sway*.035;boot.z+=sway*.023*sign;
@@ -117,10 +138,10 @@ export function traversalPoser(T,model){
       const wrist=bones['Wrist'+side],tip=rest['Middle4'+side].p;
       const fingers=tip.clone().sub(rest[wrist.name].p);
       const width=rest['Pinky2'+side].p.clone().sub(rest['Index2'+side].p);
-      const grip=isVault?(side==='L'?plant:0):Math.min(1,Math.max(0,(hand.y-1.3)/.44));
-      const reach=isVault?0:Math.min(1,(11-frame)/1.5);
+      const grip=isVault||free?(side==='L'?plant:0):Math.min(1,Math.max(0,(hand.y-1.3)/.44));
+      const reach=isVault||free?0:Math.min(1,(11-frame)/1.5);
       const forearm=position(wrist).sub(position(bones['LowerArm'+side])).normalize();
-      const forward=isVault?forearm.lerp(vec(sign*.05,-.08,1),grip):
+      const forward=isVault||free?forearm.lerp(vec(sign*.05,-.08,1),grip):
         vec(sign*.04,-.90+.60*reach+1.35*grip,.25+.75*reach-.76*grip);
       const across=vec(sign*(.18+.82*(isVault?grip:reach)),0,-1+(isVault?grip:reach));
       orient(wrist,basis(forward,across).multiply(basis(fingers,width).invert()).multiply(rest[wrist.name].q));

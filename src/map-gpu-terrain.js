@@ -14,6 +14,9 @@ export function createMapGpuTerrain(map,doc,art,{onUpdate}={}){
     const points=terrainTileCorners(map,tile.x,tile.y).map(p=>projectMap(map,p));let shade=0;
     if(map.elevations){const stride=map.width+1,i=tile.y*stride+tile.x,h=map.elevations,dx=(h[i+1]+h[i+stride+1]-h[i]-h[i+stride])/2,dy=(h[i+stride]+h[i+stride+1]-h[i]-h[i+1])/2;shade=Math.max(-.22,Math.min(.22,(dx+dy)*.5));}
     e={tile,points,image:null,shade,level:terrainHeightOffset(map,{x:tile.x+.5,y:tile.y+.5}),used:clock};tiles.set(id,e);
+    const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
+    e.left=Math.min(...xs);e.right=Math.max(...xs);e.top=Math.min(...ys);e.bottom=Math.max(...ys);
+    e.chunkX=tile.x&~7;e.chunkY=tile.y&~7;e.key=[e.chunkX,e.chunkY,e.level].join(':');
   }e.used=clock;return e;}
   const ready=e=>e.image&&e.image.width>1;
   function preview(e){const selected=artTerrainSelection(map,e.tile.terrain,e.tile.y*map.width+e.tile.x),source=art.image(selected?.id);if(!source)return flat[e.tile.terrain];if(previews.has(source))return previews.get(source);const c=doc.createElement('canvas');c.width=c.height=56;c.getContext('2d',{willReadFrequently:true}).drawImage(source,0,0,56,56);previews.set(source,c);return c;}
@@ -24,14 +27,16 @@ export function createMapGpuTerrain(map,doc,art,{onUpdate}={}){
   return{
     draw(gpu,visible,{view}={}){
       clock++;plan=[];const wanted=new Map();
-      for(const tile of visible){const e=entry(tile),p=e.points;if(view&&(Math.max(...p.map(v=>v.x))<view.x||Math.min(...p.map(v=>v.x))>view.x+view.width||Math.max(...p.map(v=>v.y))<view.y||Math.min(...p.map(v=>v.y))>view.y+view.height))continue;
-        const x=Math.floor(tile.x/8)*8,y=Math.floor(tile.y/8)*8,key=`${x}:${y}:${e.level}`;if(wanted.has(key))continue;let chunk=chunks.get(key);
+      for(const tile of visible){const e=entry(tile);if(view&&(e.right<view.x||e.left>view.x+view.width||e.bottom<view.y||e.top>view.y+view.height))continue;
+        const {chunkX:x,chunkY:y,key}=e;if(wanted.has(key))continue;let chunk=chunks.get(key);
         if(!chunk){const entries=[];for(let gy=y;gy<Math.min(y+8,map.height);gy++)for(let gx=x;gx<Math.min(x+8,map.width);gx++){const candidate=entry({x:gx,y:gy,terrain:map.terrain[gy*map.width+gx]});if(candidate.level===e.level)entries.push(candidate);}
           chunk={x,y,level:e.level,entries,images:null,items:null};chunks.set(key,chunk);
         }chunk.used=clock;wanted.set(key,chunk);
       }
       for(const chunk of [...wanted.values()].sort((a,b)=>a.level-b.level||a.x+a.y-b.x-b.y)){
-        plan.push(...chunk.entries);const images=chunk.entries.map(e=>ready(e)?e.image:preview(e));
+        plan.push(...chunk.entries);
+        if(chunk.images&&chunk.entries.every((entry,index)=>ready(entry)&&entry.image===chunk.images[index])){gpu.drawQuads(chunk.items);continue;}
+        const images=chunk.entries.map(e=>ready(e)?e.image:preview(e));
         if(!chunk.images||images.some((image,i)=>image!==chunk.images[i])){
           chunk.images=images;chunk.items=chunk.entries.map((e,i)=>{const shade=e.shade,tint=shade<0?[1+shade*.92,1+shade*.84,1+shade*.87,1]:[1+shade*.12,1+shade*.08,1,1];return{image:images[i],points:e.points,inset:ready(e)?4/e.image.width:0,tint};});
         }gpu.drawQuads(chunk.items);

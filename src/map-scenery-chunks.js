@@ -91,7 +91,7 @@ export function createMapSceneryChunks(map,doc,{drawShadow,drawProp,prepare,extr
   }
   function dropStaging(keep){for(const [key,job] of staging)if(!keep.has(key)){stagingPixels-=job.pixels;job.canvas.width=job.canvas.height=1;staging.delete(key);}}
   function chooseTier(scale){
-    if(fixedScale)return fixedScale;
+    if(fixedScale)return Math.min(fixedScale,scale>=1.3?2:rasterTier(scale));
     let next=rasterTier(scale);
     if(rasterScale===8&&scale>=5.4)next=8;
     else if(rasterScale===4&&scale>=2.6&&scale<=6.6)next=4;
@@ -114,9 +114,15 @@ export function createMapSceneryChunks(map,doc,{drawShadow,drawProp,prepare,extr
   }
   function cells(rect){const list=[];for(let cy=Math.floor(rect.y/CELL);cy<=Math.floor((rect.y+rect.height-1e-6)/CELL);cy++)for(let cx=Math.floor(rect.x/CELL);cx<=Math.floor((rect.x+rect.width-1e-6)/CELL);cx++){const id=`${cx}:${cy}`;if(!buckets.has(id))continue;const d=descriptor(cx,cy);if(intersects(d,rect))list.push(d);}return list;}
   function keyed(d,objects){const state=stateKey(d,objects),latestKey=`${d.id}@${state}`;return{...d,state,latestKey,key:`${latestKey}@${rasterScale}`};}
+  let previousPlanKey,previousEmpty=false;
+  const cellRange=rect=>[Math.floor(rect.x/CELL),Math.floor(rect.y/CELL),Math.floor((rect.x+rect.width-1e-6)/CELL),Math.floor((rect.y+rect.height-1e-6)/CELL)].join(':');
   function configure(rect,scale,viewportPixels,objects,freezeLod,prefetch){
+    const planKey=[cellRange(rect),scale,viewportPixels,freezeLod,prefetch&&cellRange(prefetch),prefetch&&cellRange(prefetch.focus??prefetch)].join('|');
+    const empty=Object.keys(objects).length===0;
+    if(plan.length&&planKey===previousPlanKey&&(empty&&previousEmpty||plan.every(cell=>cell.state===stateKey(cell,objects))&&ring.every(cell=>cell.state===stateKey(cell,objects))))return;
+    previousPlanKey=planKey;previousEmpty=empty;
     const list=cells(rect);
-    maxPixels=fixedScale?12*MIB:Math.max(2*MIB,Math.min(8*MIB,Math.max(0,viewportPixels)*4));detailBudget=maxPixels-Math.min(MIB/2,maxPixels/8);
+    maxPixels=fixedScale?5*MIB:Math.max(2*MIB,Math.min(8*MIB,Math.max(0,viewportPixels)*4));detailBudget=maxPixels-Math.min(MIB/2,maxPixels/8);
     let desired=chooseTier(scale);const cost=s=>list.length*CELL*CELL*s*s;while(desired>1/8&&cost(desired)>detailBudget)desired/=2;
     if(plan.length&&desired>rasterScale&&cost(desired)>detailBudget*.65)desired=rasterScale;
     let next=desired;
@@ -169,9 +175,18 @@ export function createMapSceneryChunks(map,doc,{drawShadow,drawProp,prepare,extr
   return{
     draw(ctx,rect,objects=Object.create(null),{scale=1,viewportPixels=0,budgetMs=3,budget,freezeLod=false,prefetch}={}){
       if(disposed)return false;lastObjects=objects;configure(rect,scale,viewportPixels,objects,freezeLod,prefetch);
-      const started=performance.now(),pinned=new Set(plan.map(d=>d.key));
+      const started=performance.now();
       const hasTime=budget?()=>budget.hasTime():()=>performance.now()-started<budgetMs;
       const hasFallbackTime=budget?()=>budget.hasTime():()=>performance.now()-started<Math.max(4,budgetMs);
+      const transform=ctx.getTransform?.();
+      const snap=transform&&transform.a>0&&transform.d>0&&!transform.b&&!transform.c;
+      function composite(image,cell){
+        if(!snap)return ctx.drawImage(image,cell.x,cell.y,cell.width,cell.height);
+        const left=Math.round(cell.x*transform.a+transform.e),top=Math.round(cell.y*transform.d+transform.f);
+        const right=Math.round((cell.x+cell.width)*transform.a+transform.e),bottom=Math.round((cell.y+cell.height)*transform.d+transform.f);
+        ctx.drawImage(image,left,top,right-left,bottom-top);
+      }
+      if(snap){ctx.save();ctx.setTransform(1,0,0,1,0,0);}
       pending=false;
       for(const d of plan){
         let entry=cache.get(d.key);
@@ -181,13 +196,14 @@ export function createMapSceneryChunks(map,doc,{drawShadow,drawProp,prepare,extr
           else if(!freezeLod&&hasTime()&&(staging.has(d.key)||prepared(d,objects)))entry=build(d,d.key,d.latestKey,objects);
         }
         if(!entry){entry=latest.get(d.latestKey)??coarse.get(d.latestKey);if(entry&&coarse.get(d.latestKey)===entry)coarseDraws++;pending=true;}
-        if(entry){if(cache.has(entry.key)){cache.delete(entry.key);cache.set(entry.key,entry);}ctx.drawImage(entry.canvas,d.x,d.y,d.width,d.height);if(entry.key!==d.key)staleDraws++;}
+        if(entry){if(cache.has(entry.key)){cache.delete(entry.key);cache.set(entry.key,entry);}composite(entry.canvas,d);if(entry.key!==d.key)staleDraws++;}
         // Scenery never pops in from nothing: a cheap coarse image stands in until
         // the detailed chunk is ready, whatever the remaining frame budget.
-        else if(!freezeLod){const preview=coldCoarse(d,objects);ctx.drawImage(preview.canvas,d.x,d.y,d.width,d.height);fallbackDraws++;staleDraws++;}
+        else if(!freezeLod){const preview=coldCoarse(d,objects);composite(preview.canvas,d);fallbackDraws++;staleDraws++;}
         else missingDraws++;
       }
-      evict(pinned);
+      if(snap)ctx.restore();
+      if(pixels>detailBudget||coarsePixels>Math.min(MIB/2,maxPixels/8))evict(new Set(plan.map(cell=>cell.key)));
       if(deferredScale!==null)pending=true;
       return true;
     },

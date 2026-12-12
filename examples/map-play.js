@@ -5,6 +5,7 @@ import {createTownMap,townNpcRoutes} from './town-map.js';
 import {startTownLife} from './map-town-life.js';
 import {startVillageLife} from './map-village-life.js';
 import {mountMap} from '../src/map-browser.js';
+import {characterLoader} from '../src/map-character-loader.js';
 import {assertMap} from '../src/map.js';
 import {upgradeStockBranches} from './map-editor-catalog.js';
 import {readPlaySettings,mountPlaySettings,rendererResumeKey} from './map-play-settings.js';
@@ -35,6 +36,7 @@ const requestedRenderer=query.get('renderer');
 if(['canvas2d','webgl2'].includes(requestedRenderer))settings.renderer=requestedRenderer;
 const view = mountMap(document.querySelector('#game'), map, {
   ...settings,
+  loadCharacters:query.get('cast')==='prototype'||query.get('characters')==='sprites'?undefined:characterLoader(map,!query.has('draft')),
   // The full-window game takes W A S D, Space and E wherever focus is.
   keyboard:'document',
   onError(error) { if (error.name !== 'AbortError') console.error(error); },
@@ -82,11 +84,11 @@ function showLoading(view,{timeoutMs=20000}={}){
 
 // Count real map draws, without keeping an otherwise idle render loop awake.
 const fps=document.querySelector('#fps');
-let fpsTime=performance.now(),fpsFrames=view.stats().drawnFrames||0;
-function resetFPS(){fpsTime=performance.now();fpsFrames=view.stats().drawnFrames||0;}
+let fpsTime=performance.now(),fpsFrames=view.frameTiming().drawnFrames;
+function resetFPS(){fpsTime=performance.now();fpsFrames=view.frameTiming().drawnFrames;}
 const fpsTimer=setInterval(()=>{
   if(document.hidden)return;
-  const now=performance.now(),frames=view.stats().drawnFrames||0,draws=frames-fpsFrames;
+  const now=performance.now(),frames=view.frameTiming().drawnFrames,draws=frames-fpsFrames;
   fps.textContent=draws?`${Math.round(draws*1000/(now-fpsTime))} FPS`:'0 FPS · idle';
   fpsTime=now;fpsFrames=frames;
 },500);
