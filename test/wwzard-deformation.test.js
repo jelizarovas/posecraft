@@ -20,22 +20,31 @@ const pathFromSVG=(svg,id)=>{
   return svg.match(new RegExp(`<path data-source-part="${safe}"[^>]* d="([^"]+)"`))?.[1];
 };
 
-test('Wwzard deforms actual rendered paths while rigid transforms stay neutral',()=>{
+test('Wwzard bends deform rendered paths with only the authored wrist translation',()=>{
   const scene=createWwzardIllustration(),pack=scene.packs.wwzard,parts=morphParts(scene),player=controller(scene);
   try{
     assert.ok(parts.length>=2,'at least two silhouette parts need saved shape targets');
     const base=player.frame(),source=base.actors.find(actor=>actor.id==='wwzard');
-    const sample=value=>{
+    const sample=channel=>{
       const pose=poseDefaults(pack);
-      for(const part of parts)pose[part.spatial.morph.channel]=value;
+      for(const part of parts)pose[part.spatial.morph.channel]=0;
+      if(channel)pose[channel]=1;
       const actor={...source,pose,world:forwardKinematics(pack.joints,pose)};
       const frame={...base,actors:base.actors.map(item=>item.id==='wwzard'?actor:item)};
       return {spatial:spatialParts(pack,actor),svg:renderSVG(scene,frame)};
     };
-    const rest=sample(0),deformed=sample(1);
+    const rest=sample(),samples=new Map();
     for(const part of parts){
+      const channel=part.spatial.morph.channel;
+      if(!samples.has(channel))samples.set(channel,sample(channel));
+      const deformed=samples.get(channel);
       const before=rest.spatial.parts.get(part.id),after=deformed.spatial.parts.get(part.id);
-      assert.deepEqual(before.matrix,after.matrix,`${part.id} should not move its rigid matrix when only bend changes`);
+      const expected=[...before.matrix];
+      if(part.joint==='leftHand'&&channel==='waveNear.bend'){
+        expected[4]-=113;
+        expected[5]-=90;
+      }
+      assert.deepEqual(after.matrix,expected,`${part.id} unexpected rigid motion on ${channel}`);
       assert.notEqual(before.d,after.d,`${part.id} must change path geometry`);
       assert.equal(pathFromSVG(rest.svg,part.id),before.d,`${part.id} rest path reaches SVG output`);
       assert.equal(pathFromSVG(deformed.svg,part.id),after.d,`${part.id} bent path reaches SVG output`);
