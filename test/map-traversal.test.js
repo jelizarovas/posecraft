@@ -40,6 +40,27 @@ test('authored click climb crosses one terrace wall while ordinary movement stay
  }finally{c.dispose();}
 });
 
+test('terrain climb continues to the selected point as one cancellable movement',async()=>{
+ const map=fixture('climb'),events=[];map.terraces=[{id:'upper',x:6,y:0,width:8,height:12,heightOffset:3}];map.props[0].traversal.height=3;
+ const controller=new MapController(map,{execution:'main',onEvent:event=>events.push(event)});
+ try{
+  const goal={x:9.5,y:6.5},up=controller.moveTo('hero',goal,{allowClimb:true});
+  await drive(controller);const arrival=await up;
+  assert.deepEqual(arrival.target,goal);assert.equal(arrival.x,goal.x);assert.equal(arrival.y,goal.y);
+  assert.equal(events.filter(event=>event.type==='map.actor.arrived').length,1);
+  const down=controller.moveTo('hero',{x:2.5,y:5.5},{allowClimb:true});
+  const cancelled=assert.rejects(down,{name:'AbortError'});
+  await drive(controller,()=>controller.actorPosition('hero').traversalProgress>.3);
+  controller.cancel('hero');await drive(controller);await cancelled;
+  assert.equal(controller.actorPosition('hero').x,4.7);
+  const retry=controller.moveTo('hero',goal,{allowClimb:true,gait:'run'});
+  const replaced=assert.rejects(retry,{name:'AbortError'});
+  await drive(controller,()=>controller.actorPosition('hero').traversalProgress>.3);
+  const redirect=controller.moveTo('hero',{x:7.5,y:2.5},{allowClimb:true});
+  await drive(controller);await replaced;assert.equal((await redirect).y,2.5);
+ }finally{controller.dispose();}
+});
+
 test('blocked exits reject before replacing movement and cancellation waits for a safe landing',async()=>{
  const blocked=fixture();blocked.terrain[5*blocked.width+6]=2;const a=new MapController(blocked,{execution:'main'});
  try{await assert.rejects(a.moveTo('hero','crossing'),/blocked/);assert.equal(a.isMoving,false);}finally{a.dispose();}

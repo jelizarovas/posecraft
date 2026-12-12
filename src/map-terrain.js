@@ -1,10 +1,13 @@
 import {terrainTileCorners} from './map-cliffs.js';
 import {projectMap} from './map.js';
 import {artTerrainSelection} from './map-art-layout.js';
-import {createMapTerrainMasks} from './map-terrain-masks.js';
+import {createMapTerrainMasks,terrainBlendWeights} from './map-terrain-masks.js';
 
 const PAD=4;
-const smooth=v=>{v=v<0?0:v>1?1:v;return v*v*(3-2*v);};
+export function terrainLight(dx,dy){
+  const sun=dx*1.8+dy*.65;
+  return .22*sun/(.22+Math.abs(sun));
+}
 const SHADE_COLORS=Array.from({length:45},(_,i)=>{
   const s=(i-22)/100;
   return s>0?`rgba(255,244,200,${s.toFixed(2)})`:s<0?`rgba(20,42,34,${(-s).toFixed(2)})`:'';
@@ -46,8 +49,8 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
   function ensureFast(){
     if(fastSize===SIZE&&maskOffsets)return;
     clearFast();fastSize=SIZE;
-    maskOffsets=new Int8Array(SIZE);maskWeights=new Float32Array(SIZE);
-    for(let i=0;i<SIZE;i++){const g=(i+.5)/SIZE-.5,cell=Math.floor(g);maskOffsets[i]=cell;maskWeights[i]=smooth((g-cell-.30)/.40);}
+    maskOffsets=new Int8Array(SIZE);maskWeights=terrainBlendWeights(SIZE);
+    for(let i=0;i<SIZE;i++)maskOffsets[i]=i+.5<SIZE/2?-1:0;
     const cell=SIZE+PAD*2;
     atlasCols=Math.max(8,Math.floor(1024/cell));
     swAtlas=doc.createElement('canvas');swAtlas.width=swAtlas.height=atlasCols*cell;
@@ -97,12 +100,12 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
     }
     const b0=membership&1,b1=(membership>>1)&1,b2=(membership>>2)&1,b3=(membership>>3)&1,b4=(membership>>4)&1,b5=(membership>>5)&1,b6=(membership>>6)&1,b7=(membership>>7)&1,b8=(membership>>8)&1;
     for(let y=0;y<SIZE;y++){
-      const oy=maskOffsets[y]+1,sy=maskWeights[y];
+      const oy=maskOffsets[y]+1;
       const r0a=oy===0?b0:oy===1?b3:b6,r0b=oy===0?b1:oy===1?b4:b7,r0c=oy===0?b2:oy===1?b5:b8;
       const r1a=oy===0?b3:b6,r1b=oy===0?b4:b7,r1c=oy===0?b5:b8;
       let dOff=((ay+PAD+y)*aw+(ax+PAD))*4,sOff=((sy0+y)*sw+sx0)*4;
       for(let x=0;x<SIZE;x++,dOff+=4,sOff+=4){
-        const ox=maskOffsets[x]+1,sx=maskWeights[x];
+        const ox=maskOffsets[x]+1,sx=maskWeights[y*SIZE+x],sy=maskWeights[x*SIZE+y];
         const v00=ox===0?r0a:r0b,v10=ox===0?r0b:r0c,v01=ox===0?r1a:r1b,v11=ox===0?r1b:r1c;
         let a=(v00*(1-sx)+v10*sx)*(1-sy)+(v01*(1-sx)+v11*sx)*sy;
         if(respectSrcAlpha)a*=sData[sOff+3]/255;
@@ -111,6 +114,30 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         else{const ia=1-a;dst[dOff]=dst[dOff]*ia+sData[sOff]*a+.5;dst[dOff+1]=dst[dOff+1]*ia+sData[sOff+1]*a+.5;dst[dOff+2]=dst[dOff+2]*ia+sData[sOff+2]*a+.5;}
       }
     }
+  }
+  function roadWear(tx,ty,atlas,width,left,top){
+    const horizontal=neighbors[3]===1&&neighbors[5]===1&&(neighbors[1]!==1||neighbors[7]!==1);
+    const vertical=neighbors[1]===1&&neighbors[7]===1&&(neighbors[3]!==1||neighbors[5]!==1);
+    if(horizontal===vertical)return;
+    const near=neighbors[horizontal?1:3]!==1;
+    const cycle=horizontal?repeatW[1]:repeatH[1],phase=(horizontal?tx:ty)%cycle;
+    const image=atlas?null:outputCtx.getImageData(0,0,SIZE,SIZE),pixels=atlas??image.data;
+    for(let along=0;along<SIZE;along++){
+      const angle=(phase+(along+.5)/SIZE)*2*Math.PI/cycle;
+      const track=.66+.035*Math.sin(2*angle)+.012*Math.cos(7*angle);
+      const wear=.74+.19*Math.cos(5*angle)+.07*Math.sin(19*angle);
+      for(let across=0;across<SIZE;across++){
+        const distance=(across+.5)/SIZE,offset=distance-track;
+        const shoulder=Math.max(0,1-Math.abs(distance-.21)*4.6);
+        const groove=Math.max(0,1-Math.abs(offset)*14);
+        const lip=Math.max(0,1-Math.abs(offset-.064)*21);
+        const level=wear*(lip*16-groove*35-shoulder*25)+distance*(1-distance)*38;
+        const lane=near?across:SIZE-1-across;
+        const index=((top+(horizontal?lane:along))*width+left+(horizontal?along:lane))*4;
+        pixels[index]+=level;pixels[index+1]+=level*.83;pixels[index+2]+=level*.62;
+      }
+    }
+    if(image)outputCtx.putImageData(image,0,0);
   }
   function blendTransitionIntoAtlas(ax,ay,tx,ty,tv,nBits,paintIds){
     const cell=SIZE+PAD*2,aw=swAtlas.width,dst=swAtlasImg.data;
@@ -139,26 +166,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         if(membership)blendLayer(dst,aw,ax,ay,src,tx,ty,membership,true);
       }
     }
-    if(tv===1){
-      const horizontal=neighbors[3]===1&&neighbors[5]===1&&(neighbors[1]!==1||neighbors[7]!==1);
-      const vertical=neighbors[1]===1&&neighbors[7]===1&&(neighbors[3]!==1||neighbors[5]!==1);
-      if(horizontal!==vertical){
-        const edge=horizontal?(neighbors[1]!==1):(neighbors[5]!==1);
-        const pos=Math.round(SIZE*(edge?.67:.33));
-        const darkW=Math.max(1,Math.round(SIZE*.035));
-        const blendLine=(coord,r,g,b,alpha)=>{
-          if(coord<0||coord>=SIZE)return;
-          const ia=1-alpha;
-          for(let i=0;i<SIZE;i++){
-            const px=vertical?SIZE-1-coord:i,py=vertical?i:coord;
-            const dOff=((ay+PAD+py)*aw+(ax+PAD+px))*4;
-            dst[dOff]=dst[dOff]*ia+r*alpha+.5;dst[dOff+1]=dst[dOff+1]*ia+g*alpha+.5;dst[dOff+2]=dst[dOff+2]*ia+b*alpha+.5;
-          }
-        };
-        for(let w0=0;w0<darkW;w0++)blendLine(pos+w0-Math.floor(darkW/2),0x49,0x38,0x27,0x45/255);
-        blendLine(pos+darkW,0xf0,0xd5,0xa0,0x2b/255);
-      }
-    }
+    if(tv===1)roadWear(tx,ty,dst,aw,ax+PAD,ay+PAD);
     // Extrude edge texels into the PAD border so projected tile joins stay seamless.
     for(let y=0;y<SIZE;y++){
       const rowOff=((ay+PAD+y)*aw)*4;
@@ -230,18 +238,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
       layerCtx.clearRect(0,0,SIZE,SIZE);texture(layerCtx,id);
       layerCtx.globalCompositeOperation='destination-in';layerCtx.drawImage(masks.get(SIZE,membership),0,0);layerCtx.globalCompositeOperation='source-over';ctx.drawImage(layer,0,0);
     }
-    if(tile.terrain===1){
-      // Continuous cart ruts follow road edges, not the orientation of a texture.
-      // Each edge lane carries one wheel track; junctions remain unmarked.
-      const horizontal=neighbors[3]===1&&neighbors[5]===1&&(neighbors[1]!==1||neighbors[7]!==1);
-      const vertical=neighbors[1]===1&&neighbors[7]===1&&(neighbors[3]!==1||neighbors[5]!==1);
-      if(horizontal!==vertical){
-        ctx.save();if(vertical){ctx.translate(SIZE,0);ctx.rotate(Math.PI/2);}
-        const edge=horizontal?(neighbors[1]!==1):(neighbors[5]!==1),y=SIZE*(edge?.67:.33);
-        ctx.strokeStyle='#49382745';ctx.lineWidth=SIZE*.035;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(SIZE,y);ctx.stroke();
-        ctx.strokeStyle='#f0d5a02b';ctx.lineWidth=SIZE*.015;ctx.beginPath();ctx.moveTo(0,y+SIZE*.035);ctx.lineTo(SIZE,y+SIZE*.035);ctx.stroke();ctx.restore();
-      }
-    }
+    if(tile.terrain===1)roadWear(tx,ty,null,SIZE,0,0);
     // Extrude actual edge texels. Stretching the material changes its coordinate
     // phase and leaves partially transparent samples along projected joins.
     const cacheable=!reuseScratch||(allSame&&!hasAnyPaint);
@@ -372,7 +369,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
             ctx.setTransform((x1-x0)/SIZE*scale,(y1-y0)/SIZE*scale,(x2-x1)/SIZE*scale,(y2-y1)/SIZE*scale,x0*scale+ox,y0*scale+oy);
             ctx.drawImage(slot.canvas,slot.sx+PAD-expand,slot.sy+PAD-expand,SIZE+expand*2,SIZE+expand*2,-expand,-expand,SIZE+expand*2,SIZE+expand*2);
             if(elev){
-              const dx=(h1+h2-h0-h3)*.5,dy=(h3+h2-h0-h1)*.5,sh=Math.max(-.22,Math.min(.22,(dx+dy)*.5));
+              const dx=(h1+h2-h0-h3)*.5,dy=(h3+h2-h0-h1)*.5,sh=terrainLight(dx,dy);
               const si=Math.round(sh*100)+22;
               if(si!==22){ctx.fillStyle=SHADE_COLORS[si];ctx.fillRect(0,0,SIZE,SIZE);}
             }
@@ -383,7 +380,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
             triangle(ctx,slot.canvas,p0,p1,p2,true,slot.sx,slot.sy);
             triangle(ctx,slot.canvas,p0,p2,p3,false,slot.sx,slot.sy);
             if(elev){
-              const dx=(h1+h2-h0-h3)*.5,dy=(h3+h2-h0-h1)*.5,sh=Math.max(-.22,Math.min(.22,(dx+dy)*.5));
+              const dx=(h1+h2-h0-h3)*.5,dy=(h3+h2-h0-h1)*.5,sh=terrainLight(dx,dy);
               const si=Math.round(sh*100)+22;
               if(si!==22){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(p3.x,p3.y);ctx.closePath();ctx.fillStyle=SHADE_COLORS[si];ctx.fill();}
             }
@@ -413,7 +410,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         }else{triangle(ctx,image,p0,p1,p2,true);triangle(ctx,image,p0,p2,p3,false);}
         if(map.elevations){
           const i=tile.y*stride+tile.x,dx=(elev[i+1]+elev[i+stride+1]-elev[i]-elev[i+stride])/2,dy=(elev[i+stride]+elev[i+stride+1]-elev[i]-elev[i+1])/2;
-          const shade=Math.max(-.22,Math.min(.22,(dx+dy)*.5));
+          const shade=terrainLight(dx,dy);
           ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=shade>0?`rgba(255,244,200,${shade})`:`rgba(20,42,34,${-shade})`;ctx.fill();
         }
         ctx.restore();spent+=performance.now()-started;builds++;return true;
@@ -429,7 +426,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         triangle(c,image,points[0],points[1],points[2],true);triangle(c,image,points[0],points[2],points[3],false);
         if(map.elevations){
           const i=tile.y*stride+tile.x,dx=(elev[i+1]+elev[i+stride+1]-elev[i]-elev[i+stride])/2,dy=(elev[i+stride]+elev[i+stride+1]-elev[i]-elev[i+1])/2;
-          const shade=Math.max(-.22,Math.min(.22,(dx+dy)*.5));
+          const shade=terrainLight(dx,dy);
           c.globalCompositeOperation='source-atop';c.fillStyle=shade>0?`rgba(255,244,200,${shade})`:`rgba(20,42,34,${-shade})`;c.fillRect(left,top,width,height);
         }
         cached={surface,left,top,width,height,pixels:surface.width*surface.height};tiles.set(key,cached);pixels+=cached.pixels;builds++;

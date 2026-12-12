@@ -1,14 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createMapTerrainMasks} from '../src/map-terrain-masks.js';
+import {terrainLight} from '../src/map-terrain.js';
 
 function fixture(){const canvases=[];return{canvases,createElement(){const canvas={width:0,height:0,getContext(){return{createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)};},putImageData(image){canvas.data=image.data;}};}};canvases.push(canvas);return canvas;}};}
-function reference(size,bits){const out=new Uint8ClampedArray(size*size*4),smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};for(let y=0;y<size;y++)for(let x=0;x<size;x++){const gx=(x+.5)/size-.5,gy=(y+.5)/size-.5,ix=Math.floor(gx),iy=Math.floor(gy),sx=smooth((gx-ix-.30)/.40),sy=smooth((gy-iy-.30)/.40);const at=(dx,dy)=>(bits>>((iy+dy+1)*3+ix+dx+1))&1;const a=(at(0,0)*(1-sx)+at(1,0)*sx)*(1-sy)+(at(0,1)*(1-sx)+at(1,1)*sx)*sy;out[(y*size+x)*4+3]=Math.round(a*255);}return out;}
-
-test('cached transition alpha matches existing terrain for every neighbor pattern at both resolutions',()=>{
+test('complementary terrain masks preserve coverage and solid centers at every LOD',()=>{
   const doc=fixture(),cache=createMapTerrainMasks(doc);
-  for(const size of [48,96])for(let bits=0;bits<512;bits++)assert.deepEqual(cache.get(size,bits).data,reference(size,bits));
+  for(const size of [24,48,96])for(let bits=0;bits<256;bits++){
+    const first=cache.get(size,bits).data,second=cache.get(size,511^bits).data;
+    assert.equal(first[4*(size/2*size+size/2)+3],bits&16?255:0);
+    for(let index=3;index<first.length;index+=4)assert.ok(Math.abs(first[index]+second[index]-255)<=1);
+  }
   assert.equal(cache.stats().masks,32);cache.clear();assert.ok(doc.canvases.every(c=>c.width===1&&c.height===1));
+});
+
+test('road verges vary along the edge but meet across adjacent tiles',()=>{
+  const cache=createMapTerrainMasks(fixture());
+  for(const size of [24,48,96]){
+    const left=cache.get(size,0b100100100).data,right=cache.get(size,0b110110110).data;
+    const edge=[];
+    for(let row=0;row<size;row++){
+      const near=left[4*(row*size+size-1)+3],far=right[4*row*size+3];
+      assert.ok(far>=near&&far-near<=25);edge.push(near);
+    }
+    assert.ok(Math.max(...edge)-Math.min(...edge)>50);
+  }
+});
+
+test('hill light reveals diagonal slopes while preserving flats and limiting contrast',()=>{
+  assert.equal(terrainLight(0,0),0);
+  assert.ok(terrainLight(.04,-.04)>.03);
+  assert.equal(terrainLight(.04,-.04),-terrainLight(-.04,.04));
+  assert.ok(terrainLight(5,5)<=.22);
 });
 
 test('terrain masks reuse independent of texture phase and release least-recently used surfaces',()=>{

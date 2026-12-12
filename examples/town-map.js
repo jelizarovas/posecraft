@@ -65,7 +65,8 @@ export function createTownMap({width=128,height=128,seed=2026}={}){
   const inset=Math.abs(y-(cy+13));
   paint(cx+27-inset/3|0,y,Math.max(2,7-Math.floor(inset/2)),1,2);
  }
- paint(cx+22,cy-2,7,2,1);
+ paint(cx+19,cy-2,14,2,1);
+ paint(cx+31,cy-1,5,1,1);
  paint(cx+22,cy+13,7,2,1);
 
  const house=(id,art,x,y,w,h)=>({id,kind:'house',art,x,y,width:w,height:h});

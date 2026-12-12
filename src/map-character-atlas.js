@@ -7,6 +7,8 @@ import {defaultBlendMs} from './map-character-loader.js';
 import {samplePose} from './map-pose.js';
 import {sculptMesh} from './map-sculpt.js';
 import {villagerMesh} from './map-villager-mesh.js';
+import {workTool,workTools} from './map-work-tools.js';
+import {mountedHero} from './map-horse.js';
 import {villageRigs,villagePoseAge} from './map-village-rigs.js';
 import {traversalPoser} from '../tools/adventurer-traversal-poses.mjs';
 
@@ -187,7 +189,7 @@ export async function createMapCharacterAtlas(map,cast,url,invalidate,editable=f
     const key=new DirectionalLight(0xffe2ae,3.2),fill=new DirectionalLight(0xb5c2c9,.6);
     key.position.set(-3,6,4);fill.position.set(4,2,-3);
     scene.add(new HemisphereLight(0xe3deca,0x33372a,2.1),key,fill);
-    const cache=new Map(),material=new MeshStandardMaterial({vertexColors:true,roughness:.5});
+    const cache=new Map(),tools=new Map(),material=new MeshStandardMaterial({vertexColors:true,roughness:.5});
     const createRig=villageRigs();
     for(const definition of cast){
       const spec=map.art.images[(map.art.actors[definition.id]??map.art.actors.hero).idle.image];
@@ -230,10 +232,15 @@ export async function createMapCharacterAtlas(map,cast,url,invalidate,editable=f
         const gait=mapActorGait(actor,reduced);
         const state=presentations?.get(actor.id),action=reduced||gait!=='idle'?'idle':state?.action??'idle';
         const special=actor.traversalAction||(actor.jumping?'jump':actor.rolling?'roll':actor.swimDepth>0?'swim':null);
-        const motion=slot.rig?gait:special||(Object.hasOwn(clips,action)&&action!=='idle'?action:gait);
-        if(actor.id!==map.actors[0].id&&!special&&!slot.blending&&poseTick!==null&&slot.tick===poseTick&&slot.root.visible&&slot.action===action&&slot.motion===motion)continue;
+        const tool=slot.rig||special?null:workTool(state);
+        const mounted=actor.id==='hero'&&!slot.rig&&!special&&!tool&&state?.mounted===true;
+        const waving=tool==='hoe'&&action==='social';
+        const motion=mounted||slot.rig||(tool&&!waving)?gait:special||(Object.hasOwn(clips,action)&&action!=='idle'?action:gait);
+        if(actor.id!==map.actors[0].id&&!special&&!slot.blending&&poseTick!==null&&slot.tick===poseTick&&slot.root.visible&&slot.action===action&&slot.motion===motion&&slot.frame.tool===tool)continue;
         slot.tick=poseTick;
-        const age=action==='idle'||!slot.rig?0:villagePoseAge(action,Math.max(0,timeMs/1000-state.since));
+        const working=tool==='hoe'&&(action==='hoe'||action==='till');
+        const elapsed=state?Math.max(0,timeMs/1000-state.since):0;
+        const age=working?elapsed:slot.rig?villagePoseAge(action,elapsed):0;
         let phase=gait==='idle'?0:((actor.phase??0)/(2*Math.PI)%1+1)%1;
         if(!slot.rig){
           if(actor.traversalAction)phase=motion==='climb-down'?1-actor.traversalProgress:motion==='hang'&&reduced?0:actor.traversalProgress;
@@ -242,15 +249,30 @@ export async function createMapCharacterAtlas(map,cast,url,invalidate,editable=f
           else if(motion==='swim')phase=reduced?0:(timeMs*(actor.walking?.00085:.00042))%1;
           else if(motion!==gait)phase=Math.max(0,timeMs/1000-state.since)/actions.get(clips[motion]).duration%1;
         }
-        if(!refresh&&!slot.blending&&slot.motion===motion&&slot.phase===phase&&slot.facing===actor.facing&&slot.action===action&&slot.age===age&&slot.reduced===reduced){slot.time=timeMs;slot.reduced=reduced;continue;}
+        if(!refresh&&slot.mounted===mounted&&!slot.blending&&slot.frame.tool===tool&&slot.motion===motion&&slot.phase===phase&&slot.facing===actor.facing&&slot.action===action&&slot.age===age&&slot.reduced===reduced){slot.time=timeMs;slot.reduced=reduced;continue;}
+        if(slot.frame.tool)slot.tools.restore();
+        if(slot.mounted&&!mounted){slot.frame.spec=slot.horse.restore();slot.motion='idle';}
+        slot.frame.tool=tool;
         slot.action=action;slot.age=age;
         const keys=slot.profile?.poses?.[motion];
         const offset=keys?.length&&!reduced?samplePose(keys,phase,slot.sample):null;
-        if(slot.rig)slot.rig(gait,phase,action,age,offset);
+        if(mounted){
+          if(!slot.mounted){
+            slot.time=timeMs;
+            poseBody(slot,'idle',0,actions,timeMs,reduced,null);
+            slot.horse??=mountedHero(slot.root,slot.mixer.getRoot(),material,slot.frame.spec,actor.stride??2.4);
+          }
+          slot.frame.spec=slot.horse.pose(gait,phase*2%1);
+        }else if(slot.rig)slot.rig(gait,phase,action,age,offset);
         else poseBody(slot,motion,phase,actions,timeMs,reduced,offset);
+        slot.mounted=mounted;slot.frame.mounted=mounted;
         slot.time=timeMs;slot.reduced=reduced;
         slot.motion=motion;slot.phase=phase;slot.facing=actor.facing;
         slot.root.rotation.y=Math.PI/2-actor.facing;
+        if(tool){
+          slot.tools??=workTools(slot.root,slot.mixer.getRoot(),material,tools);
+          slot.tools.pose(tool,age,phase,working,waving);
+        }
         slot.root.updateMatrixWorld(true);
         contactAnchor(slot,camera,motion);
         dirty=true;

@@ -1,4 +1,4 @@
-import {createMapTerrainPainter} from './map-terrain.js';
+import {createMapTerrainPainter,terrainLight} from './map-terrain.js';
 import {terrainTileCorners,terrainHeightOffset} from './map-cliffs.js';
 import {projectMap} from './map.js';
 import {artTerrainSelection} from './map-art-layout.js';
@@ -12,7 +12,7 @@ export function createMapGpuTerrain(map,doc,art,{onUpdate}={}){
   let plan=[],handle=0,disposed=false,builds=0,workSlices=0,buildMs=0,pending=false,clock=0;
   function entry(tile){const id=tile.y*map.width+tile.x;let e=tiles.get(id);if(!e){
     const points=terrainTileCorners(map,tile.x,tile.y).map(p=>projectMap(map,p));let shade=0;
-    if(map.elevations){const stride=map.width+1,i=tile.y*stride+tile.x,h=map.elevations,dx=(h[i+1]+h[i+stride+1]-h[i]-h[i+stride])/2,dy=(h[i+stride]+h[i+stride+1]-h[i]-h[i+1])/2;shade=Math.max(-.22,Math.min(.22,(dx+dy)*.5));}
+    if(map.elevations){const stride=map.width+1,i=tile.y*stride+tile.x,h=map.elevations,dx=(h[i+1]+h[i+stride+1]-h[i]-h[i+stride])/2,dy=(h[i+stride]+h[i+stride+1]-h[i]-h[i+1])/2;shade=terrainLight(dx,dy);}
     e={tile,points,image:null,shade,level:terrainHeightOffset(map,{x:tile.x+.5,y:tile.y+.5}),used:clock};tiles.set(id,e);
     const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
     e.left=Math.min(...xs);e.right=Math.max(...xs);e.top=Math.min(...ys);e.bottom=Math.max(...ys);
@@ -38,7 +38,7 @@ export function createMapGpuTerrain(map,doc,art,{onUpdate}={}){
         if(chunk.images&&chunk.entries.every((entry,index)=>ready(entry)&&entry.image===chunk.images[index])){gpu.drawQuads(chunk.items);continue;}
         const images=chunk.entries.map(e=>ready(e)?e.image:preview(e));
         if(!chunk.images||images.some((image,i)=>image!==chunk.images[i])){
-          chunk.images=images;chunk.items=chunk.entries.map((e,i)=>{const shade=e.shade,tint=shade<0?[1+shade*.92,1+shade*.84,1+shade*.87,1]:[1+shade*.12,1+shade*.08,1,1];return{image:images[i],points:e.points,inset:ready(e)?4/e.image.width:0,tint};});
+          chunk.images=images;chunk.items=chunk.entries.map((e,i)=>{const shade=e.shade,tint=shade<0?[1+shade*.92,1+shade*.84,1+shade*.87,1]:[1+shade*.68,1+shade*.43,1+shade*.18,1];return{image:images[i],points:e.points,inset:ready(e)?4/e.image.width:0,tint};});
         }gpu.drawQuads(chunk.items);
       }
       pending=plan.some(e=>!ready(e)&&!e.untextured);schedule();

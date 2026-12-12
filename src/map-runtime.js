@@ -1,7 +1,7 @@
 import {MapNavigationJob} from './map-navigation.js';
 import {continuousSegmentClear,mapWaterDepth} from './map-collision.js';
 import {planMapVault} from './map-vault.js';
-import {manualTraversalPlan} from './map-traversal.js';
+import {manualTraversalPlan,terrainClimbPlan} from './map-traversal.js';
 import {groundHeight} from './map-art-layout.js';
 import {terrainHeightOffset} from './map-cliffs.js';
 import {MapRoutePreparation,routeHeading,angleDelta,brakeMapMotion} from './map-motion.js';
@@ -228,7 +228,7 @@ export class MapController {
   Object.assign(actor,{walking:false,running:false,skidding:false,jumping:false,jumpProgress:0,rolling:false,rollProgress:0,turning:true,gaitWeight:0,lift:0});
   this.emit({type:'map.turn.started',actor:id,request,target:job.target});return promise;
  }
- moveTo(id,target,{signal,gait='walk',allowVault}={}){
+ moveTo(id,target,{signal,gait='walk',allowVault,allowClimb=false}={}){
   this.check();const actor=this.actors.get(id);if(!actor)throw Error('Unknown map actor.');
   if(gait!=='walk'&&gait!=='run')throw TypeError('Map gait must be walk or run.');
   if(signal!==undefined&&(!signal||typeof signal.aborted!=='boolean'||typeof signal.addEventListener!=='function'||typeof signal.removeEventListener!=='function'))throw Error('Expected AbortSignal.');
@@ -236,7 +236,9 @@ export class MapController {
   if(typeof target==='string'&&!prop)throw Error('Unknown map object.');
   if(!prop&&(!point(target)||target.x<0||target.y<0||target.x>=this.map.width||target.y>=this.map.height))throw Error('Map destination must be inside the grid.');
   if(allowVault!==undefined&&typeof allowVault!=='boolean')throw TypeError('allowVault must be a boolean.');
-  const continuous=this.map.navigation?.mode==='continuous',authoredTraversal=prop?.traversal?.endpoints,manual=authoredTraversal?manualTraversalPlan(this.index,prop,actor):null;
+  if(typeof allowClimb!=='boolean')throw TypeError('allowClimb must be a boolean.');
+  const continuous=this.map.navigation?.mode==='continuous',authoredTraversal=prop?.traversal?.endpoints;
+  let manual=authoredTraversal?manualTraversalPlan(this.index,prop,actor):null;
   if(authoredTraversal&&!manual)return Promise.reject(Error('Traversal exit is blocked.'));
   const destination=prop?null:continuous?{x:target.x,y:target.y}:cell(target);
   const goals=manual?[manual.entry]:prop?approachTiles(this.map,this.index,prop):[destination];
@@ -248,17 +250,21 @@ export class MapController {
   if(actor.jumping||actor.rolling){
    const active=this.active.get(id),heading=Math.atan2(goals[0].y-actor.y,goals[0].x-actor.x);
    if(active?.jump&&active.gait==='run'&&Math.abs(angleDelta(active.jump.heading,heading))>.35)active.rollOnLand=true;
-   return this.deferVault(id,()=>this.moveTo(id,target,{signal,gait,allowVault}),signal);
+   return this.deferVault(id,()=>this.moveTo(id,target,{signal,gait,allowVault,allowClimb}),signal);
   }
   if(this.active.size>=16&&!this.active.has(id))return Promise.reject(Error('At most 16 map movements may be active.'));
   // Reject invalid destinations before replacing a valid movement.
+  if(allowClimb&&continuous&&destination){
+   manual=terrainClimbPlan(this.index,actor,destination);
+   if(manual)goals[0]=manual.entry;
+  }
   const previous=this.active.get(id),request='map-'+(++this.serial);let job;
   const momentum=previous?.skid?.velocity??previous?.motion,velocity=momentum?Math.hypot(momentum.x,momentum.y):0;
   const desired=Math.atan2(goals[0].y-actor.y,goals[0].x-actor.x);
   const skid=this.map.navigation?.mode==='continuous'&&previous?.gait==='run'&&velocity>.15&&(previous.skid||Math.abs(angleDelta(Math.atan2(momentum.y,momentum.x),desired))>.45)
    ?{velocity:{...momentum},deceleration:actor.speed*1.8*3.5}:null;
   const actorAllowsVault=allowVault??(actor.appearance?.kind!=='livestock');
-  const promise=new Promise((resolve,reject)=>{const abort=()=>this.cancelRequest(id,request);job={actor:id,request,gait,skid,target:typeof target==='string'?target:destination,prop,goals,manualTraversal:manual,start:{x:actor.x,y:actor.y},resolve,reject,signal,abort,route:null,index:1,velocity:0,allowVault:!manual&&actorAllowsVault,swims};signal?.addEventListener('abort',abort,{once:true});this.active.set(id,job);});
+  const promise=new Promise((resolve,reject)=>{const abort=()=>this.cancelRequest(id,request);job={actor:id,request,gait,skid,target:typeof target==='string'?target:destination,prop,goals,manualTraversal:manual,start:{x:actor.x,y:actor.y},resolve,reject,signal,abort,route:null,index:1,velocity:0,allowVault:!authoredTraversal&&actorAllowsVault,swims};signal?.addEventListener('abort',abort,{once:true});this.active.set(id,job);});
   promise.catch(()=>{});if(previous)this.finish(previous,abortError('Movement replaced.'));if(this.active.get(id)!==job)return promise;actor.walking=!!skid;actor.running=!!skid;actor.skidding=!!skid;actor.turning=false;if(!skid)actor.gaitWeight=0;actor.gait=gait;this.emit({type:'map.move.started',actor:id,request,target:job.target,gait});
   if(!skid)this.requestPath(job);
   return promise;
@@ -305,14 +311,15 @@ export class MapController {
   }
   job.jump=null;job.motion=null;job.velocity=0;
   // Establish recovery before delivering the landing event: callbacks may redirect.
-  if(job.rollOnLand){
+  if(job.rollOnLand&&!jump.manual){
    const speed=Math.hypot(jump.landing.x-jump.start.x,jump.landing.y-jump.start.y)/jump.duration;
    job.roll={elapsed:0,duration:.85,velocity:{x:Math.cos(jump.heading)*speed*.65,y:Math.sin(jump.heading)*speed*.65},deceleration:speed*1.3};
    actor.rolling=true;actor.rollProgress=0;actor.walking=false;actor.running=false;
   }
   this.emit({type:'map.vault.landed',actor:actor.id,object:jump.object,x:actor.x,y:actor.y});
   if(this.active.get(actor.id)!==job)return;
-  if(jump.manual){
+  if(jump.manual&&!job.prop){job.manualTraversal=null;job.goals=[job.target];}
+  else if(jump.manual){
    if(job.stopAfterVault)this.finish(job,abortError('Movement cancelled after landing.'));else this.arrive(job);
    const pending=this.afterVault.get(actor.id);if(pending){this.afterVault.delete(actor.id);pending.run();}return;
   }
@@ -369,7 +376,7 @@ export class MapController {
  }
 
  beginManualTraversal(job){
-  const actor=this.actors.get(job.actor),jump=manualTraversalPlan(this.index,job.prop,actor);
+  const actor=this.actors.get(job.actor),jump=manualTraversalPlan(this.index,this.index.prop(job.manualTraversal.object),actor);
   if(!jump||Math.hypot(actor.x-jump.entry.x,actor.y-jump.entry.y)>.08){this.finish(job,Error('Traversal exit became blocked.'));return;}
   jump.start={x:actor.x,y:actor.y};jump.startZ=groundHeight(this.map,actor);job.jump=jump;job.route=null;job.motion=null;job.velocity=0;
   Object.assign(actor,{jumping:true,jumpProgress:0,vaultId:jump.object,traversalAction:jump.action,traversalProgress:0,facing:jump.heading,travelFacing:jump.heading,walking:false,running:false});

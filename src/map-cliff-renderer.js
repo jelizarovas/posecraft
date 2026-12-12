@@ -35,12 +35,24 @@ export function drawCliffFace(ctx,map,prop,art){
  if(image&&!pattern){pattern=ctx.createPattern(image,'repeat');pattern.setTransform({a:224*scale/image.naturalWidth,d:224*scale/image.naturalHeight,b:0,c:0,e:0,f:0});patterns.set(ctx,pattern);}
  ctx.fillStyle=pattern||'#777866';ctx.fillRect(b.x,b.y,b.width,b.height);
  ctx.fillStyle=prop.cliffFace.edge==='east'?'#20322c38':'#e9c89215';ctx.fillRect(b.x,b.y,b.width,b.height);
- const gradient=ctx.createLinearGradient(0,b.y,0,b.y+b.height);gradient.addColorStop(0,'#18251950');gradient.addColorStop(.12,'#18251900');gradient.addColorStop(1,'#18251940');ctx.fillStyle=gradient;ctx.fillRect(b.x,b.y,b.width,b.height);
+ const run=p[1].x-p[0].x,rise=p[1].y-p[0].y,slope=rise/run;
+ const depth=(p[3].y-p[0].y)/(1+slope*slope);
+ const gradient=ctx.createLinearGradient(p[0].x,p[0].y,p[0].x-depth*slope,p[0].y+depth);
+ gradient.addColorStop(0,'#142512bd');gradient.addColorStop(.15,'#29311940');gradient.addColorStop(.42,'#29311900');gradient.addColorStop(.8,'#14282725');gradient.addColorStop(1,'#10232287');
+ ctx.fillStyle=gradient;ctx.fillRect(b.x,b.y,b.width,b.height);
+ if(map.terrain[prop.y*map.width+prop.x]===0){
+  const east=prop.cliffFace.edge==='east';
+  for(const [length,color] of [[1.6,'#1d2a17a0'],[1,east?'#414e27df':'#55602cdd'],[.44,east?'#657432ba':'#89973ac0']]){
+   ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);ctx.lineTo(p[1].x,p[1].y);
+   for(let step=20;step>=0;step--){
+    const ratio=step/20,x=p[0].x+run*ratio,phase=x/scale;
+    const fringe=3.5+1.4*Math.sin(phase*.21)+1.2*Math.cos(phase*.73)+.85*Math.sin(phase*2.3);
+    ctx.lineTo(x,p[0].y+rise*ratio+fringe*scale*length);
+   }
+   ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  }
+ }
  ctx.restore();
- // An uneven moss lip joins the cliff face to the textured ground above.
- ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);ctx.lineTo(p[1].x,p[1].y);
- for(let i=12;i>=0;i--){const t=i/12;ctx.lineTo(p[0].x+(p[1].x-p[0].x)*t,p[0].y+(p[1].y-p[0].y)*t+(1.6+Math.sin(i*7+prop.x*3+prop.y)*1.1)*scale);}
- ctx.closePath();ctx.fillStyle='#53623e';ctx.fill();
 }
 
 /** Animated water uses visible tile/face geometry only; no offscreen simulation. */

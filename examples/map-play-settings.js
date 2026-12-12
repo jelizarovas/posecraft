@@ -17,7 +17,7 @@ export function readPlaySettings(storage){
 }
 
 /** The dialog lives inside the fullscreen root, so its exit control stays available. */
-export function mountPlaySettings(view,initial,{onAudio}={}){
+export function mountPlaySettings(view,initial,{onAudio,extraSnapshot}={}){
   const settings={...initial},button=document.querySelector('#settings-toggle'),dialog=document.querySelector('#play-settings'),fps=document.querySelector('#fps'),message=dialog.querySelector('[data-settings-message]');
   const controls=[...dialog.querySelectorAll('[data-setting]')],fullscreen=dialog.querySelector('[data-fullscreen]');
   const supported=!!document.documentElement.requestFullscreen;
@@ -42,7 +42,7 @@ export function mountPlaySettings(view,initial,{onAudio}={}){
     if(key==='renderer'){
       if(!['canvas2d','webgl2'].includes(input.value)||input.value===settings.renderer)return;
       try{
-        sessionStorage.setItem(rendererResumeKey,JSON.stringify({renderer:input.value,path:location.pathname,draft:new URLSearchParams(location.search).has('draft'),snapshot:view.snapshot()}));
+        sessionStorage.setItem(rendererResumeKey,JSON.stringify({renderer:input.value,path:location.pathname,draft:new URLSearchParams(location.search).has('draft'),snapshot:view.snapshot(),extra:extraSnapshot?.()}));
       }catch{refresh();message.textContent='Could not preserve your position. Renderer was not changed.';return;}
       settings.renderer=input.value;save();
       const url=new URL(location.href);url.searchParams.set('renderer',settings.renderer);location.replace(url.href);return;

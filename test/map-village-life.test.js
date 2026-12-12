@@ -17,6 +17,39 @@ const home=(x,y,width=4,height=4)=>({x,y,width,height});
 const actor=(id,species,role,x,y,extra={})=>({id,npc:{species,role,home:home(x,y),...extra}});
 async function flush(turns=12){while(turns--)await Promise.resolve();}
 
+test('greetings interrupt solo travel once, face the visitor and release the routine',async()=>{
+ const fixtureState=fixture([actor('mara','human','farmer',0,0)],{hold:true});
+ const {view,clock,calls,document}=fixtureState,life=startVillageLife(view,{document,...clock});
+ clock.advance(0);await flush();
+ assert.equal(life.greet('mara',{x:1,y:2}),true);
+ await flush();clock.advance(0);await flush();
+ assert.equal(life.state().actors.mara.action,'social');
+ assert.deepEqual(calls.at(-1).target,{x:1,y:2});
+ assert.equal(life.greet('mara',{x:1,y:2}),false);
+ clock.advance(1850);await flush();assert.equal(life.state().actors.mara.action,'idle');
+ life.dispose();assert.equal(life.greet('mara',{x:1,y:2}),false);
+});
+
+test('a carrier keeps the hoe while waving and finishes the interrupted harvest',async()=>{
+ const {view,clock,document,calls}=fixture([actor('carrier','human','carrier',30,30,{work:{x:15,y:15}})]);
+ const life=startVillageLife(view,{document,...clock,initialDelay:0});
+ await flush();clock.advance(750);
+ assert.ok(life.greet('carrier',{x:16,y:15}));await flush();
+ assert.equal(life.state().actors.carrier.carrying,'hoe');
+ clock.advance(1850);await flush();assert.equal(life.state().actors.carrier.action,'till');
+ clock.advance(1250);await flush();assert.equal(life.state().actors.carrier.action,'harvest');
+ assert.equal(life.greet('carrier',{x:16,y:15}),false);
+ clock.advance(1000);await flush();assert.equal(calls.at(-1).target,'town-granary');life.dispose();
+});
+
+test('animal reactions start and end even when pathfinding is busy',async()=>{
+ const {view,clock,document}=fixture([actor('mara','human','farmer',0,0),actor('cow','cow',null,5,5)],{hold:true});
+ const life=startVillageLife(view,{document,...clock,maxConcurrent:1,initialDelay:0});
+ assert.ok(life.greet('cow',{x:6,y:6}));await flush();
+ assert.equal(life.state().actors.cow.action,'react');assert.equal(life.state().active,1);
+ clock.advance(1400);await flush();assert.equal(life.state().actors.cow.action,'idle');life.dispose();
+});
+
 test('village life discovers metadata actors and caps concurrent pathfinding',async()=>{
  const actors=[actor('sheep-1','sheep',null,0,0),actor('cow-1','cow',null,6,0),actor('hen-1','chicken',null,11,0)];
  const f=fixture(actors,{hold:true}),life=startVillageLife(f.view,{seed:4,initialDelay:0,maxConcurrent:2,document:f.document,...f.clock,onEvent:event=>f.events.push(event)});

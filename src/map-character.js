@@ -178,7 +178,11 @@ export function drawMapActor(ctx,map,actor,definition,reduced=false,{shadow=true
     return;
   }
   ctx.save();ctx.translate(position.x,position.y);ctx.scale(scale,scale);
-  if(shadow){ctx.save();ctx.translate(13,6);ctx.rotate(.35);ellipse(ctx,0,0,20,5,'#19271c3d');ctx.restore();ellipse(ctx,0,1,7,2.5,'#13221b66');}
+  if(shadow&&liveFrame?.mounted){
+    const angle=actor.facing+Math.PI/4;
+    ctx.save();ctx.scale(1,.5);ctx.rotate(angle);
+    ellipse(ctx,0,1,32,11,'#19271c52');ellipse(ctx,0,1,21,8,'#13221b47');ctx.restore();
+  }else if(shadow){ctx.save();ctx.translate(13,6);ctx.rotate(.35);ellipse(ctx,0,0,20,5,'#19271c3d');ctx.restore();ellipse(ctx,0,1,7,2.5,'#13221b66');}
   ctx.translate(0,-(actor.lift||0)*map.tileSize.height/scale);
   if(liveFrame){
     const {image,x,y,width,height,spec,hand}=liveFrame;

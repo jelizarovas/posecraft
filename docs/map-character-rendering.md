@@ -6,7 +6,17 @@ For replacement NPC and animal artwork, follow the [asset production brief](npc-
 
 ## What the current demo uses
 
-The stock `play.html` starts with sprites and progressively enables live 3D for all 17 actors. The hero and six adults share an adventurer rig with headwear, packs and palette changes. Pip and Wren, three sheep and three chickens use articulated, instanced shapes. Both cows share contoured body, neck, limb and tail geometry. Tools, the ball, ripples and ambient sky birds are still separate 2D artwork. Use `?characters=sprites` for comparison. Terrain renderer selection is independent. Drafts opt in per actor; the prototype cast skips live 3D.
+The stock `play.html` expedition starts on horseback with live characters. Mounting changes the walk and run presentation, not collision or speed. Special moves (including vaults, climbs and swimming) use the on-foot poses and then return to the saddle. Sprite mode has no mount. The horse adds one draw call and 1,652 triangles when visible.
+
+Tap supplies to gather them, or tap a roof badge or choose **Places** to travel. Recruit scouts and riders before challenging stronger guards. Challenges compare power directly, without a tactical battle. Claim sites to collect income when ending a day. Secure both bases and all three producers. Changing renderer preserves progress; an ordinary reload starts over.
+
+`mountMap` accepts runtime `worldItems` with projected drawing bounds, depth, picking and interaction callbacks. The expedition and mount are demo integrations, not Studio-editable or exported map data. Draft and prototype previews do not start an expedition.
+
+The three expedition WebP sheets total about 134 KiB encoded and 689 KiB decoded as RGBA. Map illustrations and guard portraits cache nine 144 × 150 canvases (759 KiB); six 72 × 72 icons add 122 KiB plus about 20 KiB per displayed HUD canvas. These are raw pixel estimates, excluding browser and GPU overhead and the two local Roboto weights.
+
+The stock `play.html` starts with sprites and progressively enables live 3D for all 17 actors. The hero and six adults share an adventurer rig with headwear, packs and palette changes. Pip and Wren, three sheep and three chickens use articulated, instanced shapes. Both cows share contoured body, neck, limb and tail geometry. The hoe and wheelbarrow use shared 3D geometry with hand grips in the existing atlas (one and two extra draw calls respectively per refreshed worker). Sprites retain drawn tools. The ball, ripples and ambient sky birds remain 2D. Use `?characters=sprites` for comparison. Terrain renderer selection is independent. Drafts opt in per actor; the prototype cast skips live 3D.
+
+Tap a resident or press E nearby to greet them. Available villagers turn and wave, animals look up, and farmers resume interrupted field work. Paired routines, escapes and deliveries take priority. The tools follow runtime presentation actions, not separately editable Studio meshes.
 
 The source is a rigged Quaternius glTF with 24 animation clips. The map loads idle, walk, run, jump and roll WebP atlases, each with 16 directions. Walk and run each contain 12 frames per direction; idle contains one, jump eight and roll sixteen. The hop uses its own crouch, tuck and landing poses shared with live playback; the roll includes its recovery. World movement and jump height belong to the runtime, not the images.
 

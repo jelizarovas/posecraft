@@ -49,8 +49,32 @@ export function startVillageLife(view,{seed=1,random,intervalMs=[900,1800],dwell
  function clearSchedule(){if(timer!==null){clearTimer(timer);timer=null;}}
  function schedule(record,delay){record.busy=false;record.due=paused?delay:now()+delay;arrange();}
  function releaseReservation(record){const release=record.release;record.release=null;try{release?.();}catch{}}
- function finishDwell(record){record.afterDwell?.();record.afterDwell=null;if(record.continuation){record.phase='routine';run(record);return;}setState(record,'idle',null,{carrying:null,ball:null});releaseReservation(record);record.phase='routine';schedule(record,duration(intervalMs,choose));}
- function arrange(){clearSchedule();if(disposed||paused)return;const ready=[...records.values()].filter(record=>!record.busy&&!record.reserved&&record.due!==null).sort((a,b)=>a.due-b.due||a.id.localeCompare(b.id));while(ready[0]?.due<=now()&&active<maxConcurrent){const record=ready.shift();record.due=null;if(record.phase==='dwell')finishDwell(record);else run(record);}if(active>=maxConcurrent)return;const due=ready.find(record=>!record.reserved)?.due;if(due!==undefined)timer=setTimer(arrange,Math.max(0,due-now()));}
+ function finishDwell(record){
+  record.greeting=null;record.afterDwell?.();record.afterDwell=null;record.phase='routine';
+  if(record.continuation){schedule(record,0);return;}
+  setState(record,'idle',null,{carrying:null,ball:null});releaseReservation(record);
+  if(record.npc.role!=='herder')schedule(record,duration(intervalMs,choose));
+ }
+ let arranging=false;
+ function arrange(){
+  if(arranging||disposed||paused)return;
+  clearSchedule();arranging=true;
+  try{
+   while(!paused&&!disposed){
+    let next=null;
+    for(const record of records.values()){
+     if(record.busy||record.reserved||record.due===null)continue;
+     if(active>=maxConcurrent&&record.phase!=='dwell'&&!record.greeting)continue;
+     if(!next||record.due<next.due||record.due===next.due&&record.id.localeCompare(next.id)<0)next=record;
+    }
+    if(!next)return;
+    const delay=next.due-now();
+    if(delay>0){timer=setTimer(arrange,delay);return;}
+    next.due=null;
+    if(next.phase==='dwell')finishDwell(next);else run(next);
+   }
+  }finally{arranging=false;}
+ }
  async function move(record,destination,action,{carrying=record.carrying,target=destination,targetActor=null,gait='walk',signal=record.signal?.signal}={}){setState(record,action,target,{carrying,targetActor});await record.actor.moveTo(destination,{gait,signal});}
  async function face(record,target,action=record.action,signal=record.signal?.signal){setState(record,action,record.target,{carrying:record.carrying,targetActor:record.targetActor});if(typeof record.actor.faceTo==='function')await record.actor.faceTo(copyPoint(target),{signal});}
  function careChoice(species){const ids=species==='sheep'?['sheep-hay','sheep-water']:species==='cow'?['cow-hay','cow-water']:['chicken-grain','chicken-bucket'];const id=ids[Math.floor(choose()*ids.length)],prop=props.find(item=>item.id===id);return prop&&{id,point:center(prop),action:/water|bucket/.test(id)?'drink':'hay'};}
@@ -67,25 +91,71 @@ export function startVillageLife(view,{seed=1,random,intervalMs=[900,1800],dwell
   await move(record,safePoint(record,first),action,{targetActor:peer.id});await move(peer,safePoint(peer,second),peerAction,{targetActor:record.id,signal});await face(record,actorPoint(peer),action);await face(peer,actorPoint(record),peerAction,signal);
  }
  async function animalRoutine(record){
-  const gate=gateFor(props,record.npc.home),herder=humans.find(item=>item.npc.role==='herder'&&!item.reserved&&!item.busy);if(gate&&herder&&choose()<escapeChance)return escapeRoutine(record,gate,herder);const roll=choose(),care=careChoice(record.npc.species);if(roll<.3&&care){await move(record,care.id,care.action,{target:care.point});await face(record,care.point,care.action);return;}
-  const available=animals.filter(item=>item!==record&&!item.escaped&&!item.busy&&!item.reserved),same=available.filter(item=>item.npc.species===record.npc.species),cross=available.map(item=>({item,border:neighboringHomes(record.npc.home,item.npc.home)})).filter(candidate=>candidate.border),useSame=same.length&&choose()<.65;
+  const gate=gateFor(props,record.npc.home),herder=humans.find(item=>item.npc.role==='herder'&&!item.reserved&&!item.greeting&&!item.busy);if(gate&&herder&&choose()<escapeChance)return escapeRoutine(record,gate,herder);const roll=choose(),care=careChoice(record.npc.species);if(roll<.3&&care){await move(record,care.id,care.action,{target:care.point});await face(record,care.point,care.action);return;}
+  const available=animals.filter(item=>item!==record&&!item.escaped&&!item.greeting&&!item.busy&&!item.reserved),same=available.filter(item=>item.npc.species===record.npc.species),cross=available.map(item=>({item,border:neighboringHomes(record.npc.home,item.npc.home)})).filter(candidate=>candidate.border),useSame=same.length&&choose()<.65;
   if(roll<.55&&(useSame||cross.length)){const peer=useSame?same[Math.floor(choose()*same.length)]:cross[Math.floor(choose()*cross.length)].item,border=useSame?null:neighboringHomes(record.npc.home,peer.npc.home);return socialRoutine(record,peer,border);}
   await move(record,safeHomePoint(record),'graze');
  }
  function workPoint(record){if(finitePoint(record.npc.work)&&openPoint(record.npc.work))return copyPoint(record.npc.work);return fieldPoints[Math.floor(choose()*fieldPoints.length)]??safeHomePoint(record);}
  async function farmerRoutine(record){if(record.continuation){const next=record.continuation;record.continuation=null;return next();}const work=workPoint(record),granary=props.find(prop=>prop.id==='town-granary'),granaryPoint=granary?center(granary):center(record.npc.home),transport=record.npc.role==='carrier'||record.cycle++%2===1;await move(record,work,'till');await face(record,{x:work.x+1,y:work.y},'till');record.dwellOverride=2000;if(transport)record.continuation=()=>{setState(record,'harvest',work,{carrying:'harvest',ball:null});record.dwellOverride=1000;record.continuation=async()=>{await move(record,granary?'town-granary':granaryPoint,'carry',{carrying:'wheelbarrow',target:granaryPoint});setState(record,'harvest',granaryPoint,{carrying:null,ball:null});record.dwellOverride=1500;};};}
  async function childRoutine(record){
-  const mate=children.find(item=>item!==record&&!item.busy&&!item.reserved);if(!mate){await move(record,safeHomePoint(record),'play-ball',{gait:'run'});return;}mate.reserved=true;record.release=()=>{mate.reserved=false;mate.phase='routine';setState(mate,'idle',null,{carrying:mate.carrying,ball:null});schedule(mate,duration(intervalMs,choose));};
+  const mate=children.find(item=>item!==record&&!item.greeting&&!item.busy&&!item.reserved);if(!mate){await move(record,safeHomePoint(record),'play-ball',{gait:'run'});return;}mate.reserved=true;record.release=()=>{mate.reserved=false;mate.phase='routine';setState(mate,'idle',null,{carrying:mate.carrying,ball:null});schedule(mate,duration(intervalMs,choose));};
   const a=actorPoint(record),b=actorPoint(mate),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,offset={x:dx/length*1.1,y:dy/length*1.1},first={x:mid.x-offset.x,y:mid.y-offset.y},second={x:mid.x+offset.x,y:mid.y+offset.y},signal=record.signal.signal;
   await move(record,safePoint(record,first),'play-ball',{gait:'run',targetActor:mate.id,carrying:null,ball:null});await move(mate,safePoint(mate,second),'play-ball',{gait:'run',targetActor:record.id,carrying:null,ball:null,signal});await face(record,actorPoint(mate),'play-ball');await face(mate,actorPoint(record),'play-ball',signal);const owner=ballOwner===mate.id?mate:record,recipient=owner===record?mate:record,dwell=duration(dwellMs,choose),ball={from:actorPoint(owner),to:actorPoint(recipient),duration:dwell/1000,ownerId:owner.id};record.dwellOverride=dwell;setState(owner,'play-ball',actorPoint(recipient),{targetActor:recipient.id,carrying:null,ball});setState(recipient,'play-ball',actorPoint(owner),{targetActor:owner.id,carrying:null,ball:null});record.afterDwell=()=>{ballOwner=recipient.id;owner.ball=null;owner.carrying=null;recipient.carrying='ball';present(owner);present(recipient);};
  }
  async function routine(record){if(animalSpecies.has(record.npc.species))return animalRoutine(record);if(record.npc.species==='child')return childRoutine(record);if(record.npc.role==='farmer'||record.npc.role==='carrier')return farmerRoutine(record);await move(record,safeHomePoint(record),'social');}
+ function greet(id,player){
+  const record=records.get(id);
+  if(disposed||paused||!record||!finitePoint(player)||record.greeting||record.reserved||record.release||record.escaped||record.carrying||record.action==='harvest')return false;
+  record.greeting=copyPoint(player);
+  if(record.action==='till')record.carrying='hoe';
+  if(record.phase==='dwell'&&record.action==='till'){
+   const work=record.target,next=record.continuation,remaining=Math.max(0,record.due-now());
+   record.continuation=async()=>{
+    await face(record,{x:work.x+1,y:work.y},'idle');
+    setState(record,'till',work,{carrying:null});record.continuation=next;record.dwellOverride=remaining;
+   };
+  }
+  record.phase='routine';
+  if(record.busy)record.signal.abort();else schedule(record,0);
+  return true;
+ }
+ async function greeting(record){
+  const target=record.greeting;
+  await face(record,target,'idle');
+  if(disposed||record.signal?.signal.aborted)return;
+  const animal=animalSpecies.has(record.npc.species);
+  setState(record,animal?'react':'social',target);
+  record.dwellOverride=animal?1400:1850;
+  emit('village.greeting',record);
+ }
  function run(record){
-  if(disposed||paused||record.busy||record.reserved)return;record.busy=true;active++;const command=new AbortController();record.signal=command;let task;
+  if(disposed||paused||record.busy||record.reserved)return;
+  const routineSlot=!record.greeting,command=new AbortController();
+  record.busy=true;if(routineSlot)active++;record.signal=command;let task;
   // Enter the routine synchronously so paired actors and herders are reserved
   // before arrange() can release another actor in the same timer turn.
-  try{task=routine(record);}catch(error){task=Promise.reject(error);}
-  Promise.resolve(task).then(()=>{if(!disposed&&!command.signal.aborted){record.phase='dwell';const dwell=record.dwellOverride??duration(dwellMs,choose);record.dwellOverride=null;schedule(record,dwell);}}).catch(error=>{releaseReservation(record);if(!abortError(error)){report(error);emit('village.error',record,{error});}if(!disposed){setState(record,'idle',null,{carrying:null,ball:null});record.phase='routine';record.continuation=null;record.afterDwell=null;schedule(record,retryMs);}}).finally(()=>{active=Math.max(0,active-1);if(record.signal===command)record.signal=null;if(disposed||command.signal.aborted)record.busy=false;arrange();});
+  try{task=record.greeting?greeting(record):routine(record);}catch(error){task=Promise.reject(error);}
+  Promise.resolve(task).then(()=>{
+   if(disposed||command.signal.aborted)return;
+   record.phase='dwell';const dwell=record.dwellOverride??duration(dwellMs,choose);
+   record.dwellOverride=null;schedule(record,dwell);
+  }).catch(error=>{
+   if(command.signal.aborted&&record.greeting)return;
+   releaseReservation(record);
+   if(!abortError(error)){report(error);emit('village.error',record,{error});}
+   if(disposed)return;
+   setState(record,'idle',null,{carrying:null,ball:null});record.phase='routine';
+   record.greeting=null;record.continuation=null;record.afterDwell=null;record.dwellOverride=null;
+   if(record.npc.role!=='herder')schedule(record,retryMs);
+  }).finally(()=>{
+   if(routineSlot)active=Math.max(0,active-1);
+   if(record.signal===command){
+    record.signal=null;
+    if(command.signal.aborted){record.busy=false;if(record.greeting&&!disposed)schedule(record,0);}
+   }
+   arrange();
+  });
  }
  function setPaused(next){if(disposed||paused===next)return;paused=next;const time=now();if(paused){clearSchedule();for(const record of records.values())if(record.due!==null)record.due=Math.max(0,record.due-time);}else{for(const record of records.values())if(record.due!==null)record.due=time+record.due;arrange();}}
  function pause(){manualPaused=true;setPaused(true);}function resume(){manualPaused=false;setPaused(visibilityPaused);}function visibility(){visibilityPaused=!!hostDocument.hidden;setPaused(manualPaused||visibilityPaused);}
@@ -94,7 +164,7 @@ export function startVillageLife(view,{seed=1,random,intervalMs=[900,1800],dwell
  const take=predicate=>{const index=pending.findIndex(predicate);if(index>=0)startup.push(...pending.splice(index,1));};
  take(item=>item.npc.role==='farmer');take(item=>item.npc.role==='carrier');take(item=>item.npc.species==='sheep');take(item=>item.npc.species==='cow');take(item=>item.npc.species==='chicken');take(item=>item.npc.species==='child');take(item=>item.npc.species==='child');
  let offset=0;for(const record of [...startup,...pending])schedule(record,initialDelay+offset++*25);
- return{pause,resume,get paused(){return paused;},get moving(){return active>0;},state(){return{paused,moving:active>0,active,actors:Object.fromEntries([...records].map(([id,record])=>[id,{action:record.action,target:copyPoint(record.target),targetActor:record.targetActor,carrying:record.carrying,ball:record.ball&&{...record.ball,from:copyPoint(record.ball.from),to:copyPoint(record.ball.to)},escaped:record.escaped,moving:record.busy}]))};},dispose(){if(disposed)return;disposed=true;clearSchedule();hostDocument?.removeEventListener?.('visibilitychange',visibility);for(const record of records.values()){record.signal?.abort();record.signal=null;record.due=null;record.busy=false;record.reserved=false;record.release=null;record.continuation=null;record.afterDwell=null;setState(record,'idle',null,{carrying:null,ball:null});}active=0;}};
+ return{pause,resume,greet,get paused(){return paused;},get moving(){return active>0;},state(){return{paused,moving:active>0,active,actors:Object.fromEntries([...records].map(([id,record])=>[id,{action:record.action,target:copyPoint(record.target),targetActor:record.targetActor,carrying:record.carrying,ball:record.ball&&{...record.ball,from:copyPoint(record.ball.from),to:copyPoint(record.ball.to)},escaped:record.escaped,moving:record.busy}]))};},dispose(){if(disposed)return;disposed=true;clearSchedule();hostDocument?.removeEventListener?.('visibilitychange',visibility);for(const record of records.values()){record.signal?.abort();record.signal=null;record.due=null;record.busy=false;record.reserved=false;record.release=null;record.continuation=null;record.afterDwell=null;setState(record,'idle',null,{carrying:null,ball:null});}active=0;}};
 }
 
 export const villageSpecies=Object.freeze([...supportedSpecies]);

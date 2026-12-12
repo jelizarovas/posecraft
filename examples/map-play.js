@@ -11,6 +11,8 @@ import {upgradeStockBranches} from './map-editor-catalog.js';
 import {readPlaySettings,mountPlaySettings,rendererResumeKey} from './map-play-settings.js';
 import {mountMapAudio} from '../src/map-audio.js';
 import {applyAuthenticCast} from './village-cast.js';
+import {mountAdventure} from './adventure-view.js';
+import './adventure.css';
 
 const draftKey='posecraft-map-editor-draft-v1';
 const query=new URLSearchParams(location.search);
@@ -34,17 +36,22 @@ if(query.get('cast')==='prototype'&&!query.has('draft'))applyAuthenticCast(map);
 const settings=readPlaySettings();
 const requestedRenderer=query.get('renderer');
 if(['canvas2d','webgl2'].includes(requestedRenderer))settings.renderer=requestedRenderer;
+const worldItems=[];
+let adventure,resumedAdventure;
+const stock=!query.has('draft')&&query.get('cast')!=='prototype'&&query.get('view')!=='cliffs';
 const view = mountMap(document.querySelector('#game'), map, {
   ...settings,
+  worldItems,onEvent:event=>adventure?.onEvent(event),
   loadCharacters:query.get('cast')==='prototype'||query.get('characters')==='sprites'?undefined:characterLoader(map,!query.has('draft')),
   // The full-window game takes W A S D, Space and E wherever focus is.
   keyboard:'document',
+  onActorInteract:(id,player)=>townLife?.greet?.(id,player),
   onError(error) { if (error.name !== 'AbortError') console.error(error); },
 });
 const audio=mountMapAudio(view,map,{volume:settings.volume,muted:!settings.sound});
-const settingsMenu=mountPlaySettings(view,settings,{onAudio(next){audio.setVolume(next.volume);audio.setMuted(!next.sound);}});
+const settingsMenu=mountPlaySettings(view,settings,{extraSnapshot:()=>adventure?.snapshot(),onAudio(next){audio.setVolume(next.volume);audio.setMuted(!next.sound);}});
 const loading=showLoading(view);
-view.zoomTo(2.5);
+view.zoomTo(stock?(window.innerWidth<600?1.25:1.85):2.5);
 view.focusActor(map.actors[0].id);
 // A local review link opens directly at the waterfall valley, with no extra UI.
 if(query.get('view')==='cliffs'&&map.terraces?.length){
@@ -53,8 +60,14 @@ if(query.get('view')==='cliffs'&&map.terraces?.length){
 }
 try{
  const resume=JSON.parse(sessionStorage.getItem(rendererResumeKey)||'null');sessionStorage.removeItem(rendererResumeKey);
- if(resume?.renderer===settings.renderer&&resume.path===location.pathname&&resume.draft===query.has('draft'))await view.restore(resume.snapshot);
+ if(resume?.renderer===settings.renderer&&resume.path===location.pathname&&resume.draft===query.has('draft')){
+   await view.restore(resume.snapshot);resumedAdventure=resume.extra;
+ }
 }catch(error){console.warn('Could not restore the renderer-switch position.',error);}
+if(stock){
+  try{adventure=await mountAdventure(view,map,worldItems,query.get('characters')!=='sprites',resumedAdventure);}
+  catch(error){console.error('Could not load expedition artwork',error);}
+}
 const routes=townNpcRoutes(map);
 const townLife=map.actors.some(actor=>actor.npc)?startVillageLife(view,{seed:map.seed,onError:error=>console.warn('Village routine:',error.message)}):map.id.startsWith('town-')&&Object.keys(routes).every(id=>map.actors.some(a=>a.id===id))
   ?startTownLife(view,{routes,onError:error=>console.warn('Town resident:',error.message)}):null;
@@ -95,10 +108,10 @@ const fpsTimer=setInterval(()=>{
 document.addEventListener('visibilitychange',resetFPS);
 
 // Console access for local scene inspection without adding controls to the game.
-window.mapPlay = {map, view,townLife,audio};
+window.mapPlay = {map,view,townLife,audio,adventure};
 if (import.meta.hot) import.meta.hot.dispose(() => {
   clearInterval(fpsTimer);loading.dispose();
-  settingsMenu.dispose();
+  adventure?.dispose();settingsMenu.dispose();
   audio.dispose();
   document.removeEventListener('visibilitychange',resetFPS);
   townLife?.dispose();view.dispose();

@@ -84,5 +84,12 @@ export function mountMap(element: HTMLElement, map: MapDocument, options?: {
   /** Automatically follow accepted movement commands. Defaults to false. */
   followOnMove?: boolean;
   onCameraChange?: (tracking: MapCameraTracking) => void;
+  onActorInteract?: (actorId: string, player: MapPoint) => void;
+  worldItems?: Array<MapPoint & {
+    id:string; hidden?:boolean; overlay?:boolean;
+    bounds:{x:number;y:number;width:number;height:number};
+    draw(context:CanvasRenderingContext2D,bounds:{x:number;y:number;width:number;height:number}):void;
+    select(gait:'walk'|'run'):void;
+  }>;
   reducedMotion?: boolean | 'system';
 }): MapView;

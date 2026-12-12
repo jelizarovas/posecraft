@@ -134,8 +134,10 @@ function drawVillager(ctx,map,actor,definition,reduced,options){
   }
   ctx.save();ctx.translate(position.x,position.y-finite(actor.lift)*map.tileSize.height);ctx.scale(mapScale*bodyScale,mapScale*bodyScale);
   if(!options.liveFrame&&appearance.hat&&appearance.hat!=='none')drawHat(ctx,joints(),appearance.hat,style,bodyScale<.9);
-  if(carrying==='wheelbarrow'||action==='harvest')drawWheelbarrow(ctx,joints(),style);
-  if(carrying==='farmhoe'||carrying==='hoe'||action==='hoe'||action==='till')drawHoe(ctx,joints(),time);
+  if(!options.liveFrame){
+    if(carrying==='wheelbarrow'||action==='harvest')drawWheelbarrow(ctx,joints(),style);
+    if(carrying==='farmhoe'||carrying==='hoe'||action==='hoe'||action==='till')drawHoe(ctx,joints(),actor.walking||reduced?0:time);
+  }
   if(carrying==='ball'&&!presentation.ball)drawBall(ctx,joints(),presentation);
   if(carrying==='basket'||carrying==='produce')drawBasket(ctx,joints(),style);
   if(!options.liveFrame&&(action==='social'||action==='wave'))drawSocial(ctx,joints(),time);

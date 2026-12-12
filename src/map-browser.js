@@ -16,6 +16,7 @@ import {continuousSegmentClear} from './map-collision.js';
 import {cliffDrawProps,drawCliffFace,drawCliffWater,drawRiverWater,cliffSceneryMasks,clipCliffScenery} from './map-cliff-renderer.js';
 import {createMapBirdLife,drawMapBirds,mapBirdWakeDelay} from './map-birds.js';
 import {terrainTileCorners} from './map-cliffs.js';
+import {traversalEndpoints} from './map-traversal.js';
 import {createMapGpu} from './map-gpu.js';
 import {drawGpuRoute,drawGpuRiver} from './map-gpu-effects.js';
 import {createMapGpuTerrain} from './map-gpu-terrain.js';
@@ -72,7 +73,7 @@ if(p.cliffFace){drawCliffFace(ctx,map,p,art);return;}if(isMapFence(p)){drawMapFe
   ctx.restore();
 }
 /** Mount a viewport-sized map. Offscreen tiles and props never enter the draw list. */
-export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='worker',autoplay=true,reducedMotion='system',followOnMove=false,onCameraChange,renderer='canvas2d',movementMode='auto',maxPixelRatio=2,shadows=true,showRoute=true,keyboard='canvas'}={}){
+export function mountMap(element,map,{loadCharacters,onEvent,onError,onActorInteract,worldItems=[],execution='worker',autoplay=true,reducedMotion='system',followOnMove=false,onCameraChange,renderer='canvas2d',movementMode='auto',maxPixelRatio=2,shadows=true,showRoute=true,keyboard='canvas'}={}){
   if(!element?.appendChild)throw new TypeError('mountMap needs a DOM element.');
   assertMap(map);
   validatePreferences({movementMode,followOnMove,maxPixelRatio,shadows,showRoute,reducedMotion,keyboard});
@@ -99,10 +100,17 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
   const definitions=new Map(map.actors.map(a=>[a.id,a]));
   const cliffs=cliffDrawProps(map),birds=createMapBirdLife(map);
   const presentations=new Map();let animationTime=0,visibleNpcAnimation=false,birdWakeTimer=0;
-  const actorBounds=actor=>npcActorBounds(map,actor,definitions.get(actor.id),presentations.get(actor.id))||baseActorBounds(map,actor);
+  function actorBounds(actor){
+    const state=presentations.get(actor.id);
+    const bounds=npcActorBounds(map,actor,definitions.get(actor.id),state)||baseActorBounds(map,actor);
+    if(!state?.mounted)return bounds;
+    const pad=map.tileSize.width*.5;
+    return {x:bounds.x-pad,y:bounds.y-pad,width:bounds.width+2*pad,height:bounds.height+2*pad};
+  }
   let characterLayer=null,characterStatus={mode:loadCharacters?'loading':'sprites',active:0};
   const visibleBounds=new Map();
   function drawActor(context,actor,{shadow=shadows}={}){
+    if(actor.worldItem){actor.worldItem.draw(context,actor.bounds);return;}
     const definition=definitions.get(actor.id),state=presentations.get(actor.id);
     const presentation=state?{...state,time:animationTime,age:Math.max(0,animationTime-state.since)}:undefined;
     const liveFrame=characterLayer?.frame(actor.id);
@@ -226,7 +234,7 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
     // reveal mask is only needed when they overlap cover that does reveal it.
     const hasCrops=foreground.props.length>foreground.silhouetteProps.length;
     const hasShortPlants=hasCrops&&foreground.props.some(shortCrop);
-    const showSilhouette=!hasShortPlants||foreground.silhouetteProps.length>0||!foreground.props.every(shortCrop);
+    const showSilhouette=!actor.worldItem&&(!hasShortPlants||foreground.silhouetteProps.length>0||!foreground.props.every(shortCrop));
     const splitMask=hasShortPlants&&showSilhouette;
     const buffers=splitMask?scratch:showSilhouette?withSilhouette:bodyOnly;
     const w=right-left,h=bottom-top;
@@ -325,7 +333,14 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
     visibleNpcAnimation=!reduced()&&actors.some(a=>{const action=presentations.get(a.id)?.action;return a.swimDepth>0||action&&action!=='idle'&&definitions.get(a.id)?.appearance;});
     const animatedFalls=drawCliffWater(ctx,map,cliffs,rect,now/1000,{reduced:reduced(),art});
     const occlusion=cachedOcclusion;let occlusionCandidates=0,maskedActors=0,scratchPixels=0;
-    actors.sort((a,b)=>a.x+a.y-b.x-b.y);
+    const actorCount=actors.length;
+    for(const item of worldItems){
+      const bounds=item.bounds;
+      if(item.hidden||bounds.x>=rect.x+rect.width||bounds.x+bounds.width<=rect.x||bounds.y>=rect.y+rect.height||bounds.y+bounds.height<=rect.y)continue;
+      visibleBounds.set(item.id,bounds);
+      actors.push({id:item.id,x:item.x,y:item.y,worldItem:item,bounds});
+    }
+    actors.sort((a,b)=>Number(!!a.worldItem?.overlay)-Number(!!b.worldItem?.overlay)||a.x+a.y-b.x-b.y);
     pickActors=actors;
     const slots=[];let batchWidth=0,batchHeight=0;
     function flushMasks(){
@@ -334,6 +349,7 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
       slots.length=0;batchWidth=batchHeight=0;
     }
     for(const actor of actors){
+      if(actor.worldItem?.overlay)continue;
       const bounds=visibleBounds.get(actor.id),foreground=occlusion.foreground(actor,bounds);
       occlusionCandidates+=foreground.candidates;
       if(!foreground.props.length){flushMasks();drawActor(ctx,actor);continue;}
@@ -343,12 +359,13 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
       slot.start=batchWidth;batchWidth+=slot.w;batchHeight=Math.max(batchHeight,slot.h);slots.push(slot);maskedActors++;
     }
     flushMasks();
+    for(const actor of actors)if(actor.worldItem?.overlay)drawActor(ctx,actor);
     if(keyboardUsed){const target=interactionTarget();interactionHint=target;if(target)drawInteractionHint(target);}
     const animatedBirds=drawMapBirds(ctx,map,birds,now/1000,rect,{reduced:reduced()});
     win.clearTimeout(birdWakeTimer);birdWakeTimer=0;
     if(playing&&!animatedBirds){const delay=mapBirdWakeDelay(map,birds,now/1000,rect,{reduced:reduced()});if(delay>0)birdWakeTimer=win.setTimeout(()=>{birdWakeTimer=0;invalidate();},delay);}
     visibleNpcAnimation ||= !reduced()&&(animatedFalls>0||animatedRiver>0||animatedBirds);
-    const terrainCache=terrain.stats(),sceneryCache=scenery.stats();drawnFrames++;lastStats={characters:characterLayer?.stats()??characterStatus,renderer:gpu?'webgl2':'canvas2d',rendererFallback,gpu:gpu?.stats()??null,visibleTiles:view.tiles.length,visibleProps:view.props.length,visibleActors:actors.length,candidateActors:frame.candidateActors,candidateRouteSegments:frame.candidateRouteSegments,occlusionCandidates,maskedActors,scratchPixels,art:art.stats(),totalTiles:map.width*map.height,totalProps:map.props.length,drawnFrames,terrainBuilds:terrainCache.builds,sceneryBuilds:sceneryCache.builds,viewQueries,terrainCache,sceneryCache,paintMs:performance.now()-paintStart,backingWidth:canvas.width,backingHeight:canvas.height,camera:{...camera,zoom,tracking:cameraTracking()},...view.stats};
+    const terrainCache=terrain.stats(),sceneryCache=scenery.stats();drawnFrames++;lastStats={characters:characterLayer?.stats()??characterStatus,renderer:gpu?'webgl2':'canvas2d',rendererFallback,gpu:gpu?.stats()??null,visibleTiles:view.tiles.length,visibleProps:view.props.length,visibleActors:actorCount,candidateActors:frame.candidateActors,candidateRouteSegments:frame.candidateRouteSegments,occlusionCandidates,maskedActors,scratchPixels,art:art.stats(),totalTiles:map.width*map.height,totalProps:map.props.length,drawnFrames,terrainBuilds:terrainCache.builds,sceneryBuilds:sceneryCache.builds,viewQueries,terrainCache,sceneryCache,paintMs:performance.now()-paintStart,backingWidth:canvas.width,backingHeight:canvas.height,camera:{...camera,zoom,tracking:cameraTracking()},...view.stats};
     const statusText=`${view.tiles.length.toLocaleString()} / ${(map.width*map.height).toLocaleString()} tiles · ${view.props.length} / ${map.props.length} props in view`;if(status.textContent!==statusText)status.textContent=statusText;
     // Chunk preparation runs in shared background slices with coalesced repaints,
     // and ambient-only animation is paced to ~30 Hz outside active interaction.
@@ -388,24 +405,41 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
     hitContext.save();hitContext.setTransform(zoom,0,0,zoom,.5-world.x*zoom,.5-world.y*zoom);
     draw(hitContext);hitContext.restore();return hitContext.getImageData(0,0,1,1).data[3]>=24;
   }
-  function hitAnimal(point){
+  function interactiveActor(id){
+    const definition=definitions.get(id);
+    return id!==map.actors[0]?.id&&(definition?.appearance?.kind==='livestock'||onActorInteract&&definition?.npc);
+  }
+  function hitResident(point){
     const world=toWorld(point.x,point.y);
     for(let i=pickActors.length-1;i>=0;i--){
-      const actor=pickActors[i];if(definitions.get(actor.id)?.appearance?.kind!=='livestock')continue;
-      const bounds=actorBounds(actor);
+      const actor=pickActors[i];if(actor.worldItem?actor.worldItem.hidden:!interactiveActor(actor.id))continue;
+      const bounds=actor.bounds??actorBounds(actor);
       if(world.x<bounds.x||world.x>=bounds.x+bounds.width||world.y<bounds.y||world.y>=bounds.y+bounds.height)continue;
       if(hitsDrawing(world,context=>{
-        drawActor(context,actor,{shadow:false});context.globalCompositeOperation='destination-out';
+        drawActor(context,actor,{shadow:false});if(actor.worldItem?.overlay)return;
+        context.globalCompositeOperation='destination-out';
         for(const prop of cachedOcclusion.foreground(actor,bounds).props)drawProp(context,map,prop,controller.objects[prop.id],{shadow:false,art});
       }))return actor;
     }return null;
   }
   function animalApproach(animal,player){
     const radius=map.navigation?.radius??.12,heading=Math.atan2(player.y-animal.y,player.x-animal.x);
-    const distance=definitions.get(animal.id)?.npc?.species==='chicken'?.4:.7;
+    const distance=definitions.get(animal.id)?.appearance?.kind==='villager'?1.1:definitions.get(animal.id)?.npc?.species==='chicken'?.4:.7;
     const candidates=Array.from({length:16},(_,i)=>{const angle=heading+Math.ceil(i/2)*(i%2?1:-1)*Math.PI/8;return{x:animal.x+Math.cos(angle)*distance,y:animal.y+Math.sin(angle)*distance};});
     // Stay on the animal's side of a rail, even when the player is outside its pen.
     return candidates.find(p=>continuousSegmentClear(index,animal,p,radius))??{x:animal.x,y:animal.y};
+  }
+  async function visitResident(player,resident,gait){
+    const near=()=>{
+      const here=controller.actorPosition(player.id),there=controller.actorPosition(resident.id);
+      return Math.hypot(here.x-there.x,here.y-there.y)<=1.9&&continuousSegmentClear(index,here,there,map.navigation?.radius??.12);
+    };
+    if(!onActorInteract||!near())await moveTo(player.id,animalApproach(resident,player),{gait});
+    if(disposed||onActorInteract&&!near())return;
+    const target=controller.actorPosition(resident.id);
+    const turn=controller.faceTo(player.id,{x:target.x,y:target.y});
+    onActorInteract?.(resident.id,controller.actorPosition(player.id));
+    await turn;
   }
   // Scenery overhang must not steal ground destinations behind it. Its
   // footprint still blocks navigation; only interactive props capture clicks.
@@ -442,6 +476,17 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
     }
     return entry.item;
   }return null;}
+  const climbs=map.props.filter(prop=>prop.traversal?.kind==='climb'&&prop.traversal.endpoints);
+  function wallClimb(point,target){
+    if(!climbs.length||!map.terraces?.length)return null;
+    const ground=mapToScreen(target);
+    if(Math.hypot(point.x-ground.x,point.y-ground.y)<1)return null;
+    return climbs.find(prop=>{
+      const [start,end]=traversalEndpoints(prop),dx=end.x-start.x,dy=end.y-start.y;
+      const along=clamp(((target.x-start.x)*dx+(target.y-start.y)*dy)/(dx*dx+dy*dy),0,1);
+      return Math.hypot(target.x-start.x-along*dx,target.y-start.y-along*dy)<.6;
+    });
+  }
   function pointerUp(e){
     if(!pointers.has(e.pointerId))return;
     if(e.type==='pointercancel'||e.type==='lostpointercapture')lastTap=null;
@@ -451,11 +496,13 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
       const actor=controller.actorPosition(map.actors[0].id);
       const doubleTap=lastTap&&e.timeStamp-lastTap.time<340&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<28;
       const run=movementMode==='run'||movementMode==='auto'&&(e.shiftKey||doubleTap||actor.gait==='run');
-      const animal=hitAnimal(p),prop=animal?null:hitProp(p),target=animal?animalApproach(animal,actor):screenToMap(p.x,p.y);
+      const animal=hitResident(p),target=animal?.worldItem?{x:animal.x,y:animal.y}:animal?animalApproach(animal,actor):screenToMap(p.x,p.y),prop=animal?null:hitProp(p)??wallClimb(p,target);
       const destination=doubleTap&&movementMode==='auto'?lastTap.target:prop?.id||(map.navigation?.mode==='continuous'?target:{x:Math.floor(target.x),y:Math.floor(target.y)});
       lastTap=run?null:{...p,time:e.timeStamp,target:destination};
       const turn=e.altKey||e.timeStamp-gesture.time>=400||(!prop&&!run&&map.navigation?.mode==='continuous'&&Math.hypot(target.x-actor.x,target.y-actor.y)<.3);
-      (turn?controller.faceTo(actor.id,target):moveTo(actor.id,destination,{gait:run?'run':'walk'})).catch(report);
+      if(animal?.worldItem&&!e.altKey&&e.timeStamp-gesture.time<400)animal.worldItem.select(run?'run':'walk');
+      else if(animal&&onActorInteract&&!e.altKey&&e.timeStamp-gesture.time<400)visitResident(actor,animal,run?'run':'walk').catch(report);
+      else (turn?controller.faceTo(actor.id,target):moveTo(actor.id,destination,{gait:run?'run':'walk',allowClimb:!animal})).catch(report);
     }
     if(pointers.size){const point=[...pointers.values()][0];gesture={point,start:point,camera:{...camera},moved:true};}else gesture=null;
   }
@@ -509,8 +556,13 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
         if(distance<=reach)offer(score(dx,dy,distance),{prop});
       }
     }
+    for(const item of worldItems){
+      if(item.hidden||item.overlay)continue;
+      const dx=item.x-actor.x,dy=item.y-actor.y,distance=Math.hypot(dx,dy);
+      if(distance<=reach)offer(score(dx,dy,distance),{item});
+    }
     for(const other of controller.actors.values()){
-      if(other.id===player.id||definitions.get(other.id)?.appearance?.kind!=='livestock')continue;
+      if(!interactiveActor(other.id))continue;
       const dx=other.x-actor.x,dy=other.y-actor.y,distance=Math.hypot(dx,dy);
       if(distance<=reach+.4)offer(score(dx,dy,distance),{animal:other});
     }
@@ -518,7 +570,7 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
   }
   /** A small key cap over whatever E would use, shown once keys are in use. */
   function drawInteractionHint(target){
-    const bounds=target.prop?mapPropArtBounds(map,target.prop):actorBounds(controller.actorPosition(target.animal.id));
+    const bounds=target.item?.bounds??(target.prop?mapPropArtBounds(map,target.prop):actorBounds(controller.actorPosition(target.animal.id)));
     const size=15/zoom,x=bounds.x+bounds.width/2,y=Math.max(bounds.y,bounds.y+bounds.height*.18)-size*.9;
     ctx.save();ctx.globalAlpha=.92;ctx.beginPath();ctx.roundRect(x-size/2,y-size/2,size,size,size*.22);ctx.fillStyle='#17251de6';ctx.fill();ctx.lineWidth=1.2/zoom;ctx.strokeStyle='#e8f1d6';ctx.stroke();
     ctx.fillStyle='#f3f5ec';ctx.font=`600 ${10/zoom}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('E',x,y+.5/zoom);ctx.restore();
@@ -526,9 +578,9 @@ export function mountMap(element,map,{loadCharacters,onEvent,onError,execution='
   function interact(){
     const player=map.actors[0],target=interactionTarget();if(!player||!target)return false;
     keyboardUsed=true;
-    if(target.prop)moveTo(player.id,target.prop.id,{gait:'walk'}).catch(report);
-    else{const actor=controller.actorPosition(player.id),approach=animalApproach(target.animal,actor),animal=target.animal;
-      moveTo(player.id,approach,{gait:'walk'}).then(()=>controller.faceTo(player.id,{x:animal.x,y:animal.y})).catch(report);}
+    if(target.item)target.item.select('walk');
+    else if(target.prop)moveTo(player.id,target.prop.id,{gait:'walk'}).catch(report);
+    else visitResident(controller.actorPosition(player.id),target.animal,'walk').catch(report);
     return true;
   }
   function movementKey(e){
