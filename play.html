@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#263b2b" />
     <title>Littlelands · Posecraft</title>
+    <link rel="icon" href="./studio-icon.svg" type="image/svg+xml">
     <style>
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #263b2b; }
       #game { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; }
@@ -49,7 +50,7 @@
         <p class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span> <span><kbd>Shift</kbd> run</span> <span><kbd>Space</kbd> jump</span> <span><kbd>E</kbd> interact</span></p>
       </div>
     </div>
-    <output id="fps" title="Actual map frames drawn per second. Idle maps stop redrawing to save power.">— FPS</output>
+    <span id="fps" title="Actual map frames drawn per second. Idle maps stop redrawing to save power.">— FPS</span>
     <button id="settings-toggle" type="button" aria-label="Open game settings" aria-haspopup="dialog" aria-controls="play-settings" aria-expanded="false">☰</button>
     <dialog id="play-settings" aria-labelledby="settings-title">
       <header><h1 id="settings-title">Game settings</h1><button type="button" data-close aria-label="Close settings">✕</button></header>
@@ -60,6 +61,7 @@
       <label>Recenter on waypoint<input type="checkbox" data-setting="followOnMove"></label>
       <label>Resolution<select data-setting="maxPixelRatio" aria-label="Resolution"><option value="1">Low · 1×</option><option value="1.5">Medium · 1.5×</option><option value="2">High · 2×</option></select></label>
       <label>Shadows<input type="checkbox" data-setting="shadows"></label>
+      <label>Player outline<input type="checkbox" data-setting="playerOutline" checked></label>
       <label>Motion effects<select data-setting="reducedMotion" aria-label="Motion effects"><option value="system">System</option><option value="false">Full</option><option value="true">Reduced</option></select></label>
       <label>Route arrows<input type="checkbox" data-setting="showRoute"></label>
       <label>FPS counter<input type="checkbox" data-setting="showFPS"></label>

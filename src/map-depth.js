@@ -3,30 +3,84 @@ import {artPropSelection, mapImageBounds, groundHeight} from './map-art-layout.j
 import {propCollisionParts} from './map-collision.js';
 import {isMapFence,mapFenceBounds} from './map-fence.js';
 import {terrainHeightOffset,terrainTileCorners} from './map-cliffs.js';
+import {traversalEndpoints} from './map-traversal.js';
+
+export function paintPlayerOutline(output,body,cover,{start,w,h},dpr){
+  const radius=Math.max(1,Math.round(2*dpr));
+  output.save();
+  output.beginPath();output.rect(start,0,w,h);output.clip();
+  output.clearRect(start,0,w,h);
+  output.globalCompositeOperation='source-over';
+  for(const offset of [-radius,radius]){
+    output.drawImage(body,start,0,w,h,start+offset,0,w,h);
+    output.drawImage(body,start,0,w,h,start,offset,w,h);
+  }
+  output.globalCompositeOperation='destination-out';
+  output.drawImage(body,start,0,w,h,start,0,w,h);
+  output.globalCompositeOperation='source-in';
+  output.fillStyle='#e7f4c5';output.fillRect(start,0,w,h);
+  output.globalCompositeOperation='destination-in';
+  output.drawImage(cover,start,0,w,h,start,0,w,h);
+  output.restore();
+}
+
+const climbSupports=new WeakMap();
+function climbSupport(map,id){
+  if(!map?.props)return;
+  let cache=climbSupports.get(map);
+  if(cache?.props!==map.props||cache?.terraces!==map.terraces){
+    cache={props:map.props,terraces:map.terraces,edges:new Map()};
+    for(const ladder of map.props){
+      if(ladder.traversal?.kind!=='climb')continue;
+      const endpoints=traversalEndpoints(ladder);if(!endpoints)continue;
+      const [high,low]=endpoints.sort((first,second)=>terrainHeightOffset(map,second)-terrainHeightOffset(map,first));
+      if(terrainHeightOffset(map,high)===terrainHeightOffset(map,low))continue;
+      const x=Math.floor(high.x),y=Math.floor(high.y);
+      const dx=Math.floor(low.x)-x,dy=Math.floor(low.y)-y;
+      if(dx===1&&dy===0||dy===1&&dx===0)cache.edges.set(ladder.id,{x,y,edge:dx?'east':'south'});
+    }
+    climbSupports.set(map,cache);
+  }
+  return cache.edges.get(id);
+}
 
 /** A point beyond either camera-facing edge is in front of the solid footprint. */
+const oxTeams=new WeakMap();
+function isOxTeam(actor,map){
+  if(actor.npc||!map?.actors)return actor.npc?.species==='ox';
+  let teams=oxTeams.get(map.actors);
+  if(!teams){
+    teams=new Set(map.actors.filter(definition=>definition.npc?.species==='ox').map(definition=>definition.id));
+    oxTeams.set(map.actors,teams);
+  }
+  return teams.has(actor.id);
+}
+
 export function mapPropOccludesActor(prop,actor,map){
+  if(actor.vaultId&&(actor.traversalAction==='climb-up'||actor.traversalAction==='climb-down')){
+    if(actor.vaultId===prop.id)return false;
+    if(prop.cliffTop||prop.cliffFace){
+      const support=climbSupport(map,actor.vaultId);
+      if(support&&support.x===prop.x&&support.y===prop.y&&(prop.cliffTop||prop.cliffFace.edge===support.edge))return false;
+    }
+  }
   if(prop.cliffTop){
     const actorZ=(actor.z??(map?groundHeight(map,actor):0))+(actor.lift??0),delta=prop.cliffHeight-actorZ;
     if(delta<=.05)return false;
-    const rayX=actor.x+delta,rayY=actor.y+delta;
-    return rayX>=prop.x&&rayX<=prop.x+1&&rayY>=prop.y&&rayY<=prop.y+1;
+    return actor.x<prop.x+1&&actor.y<prop.y+1;
   }
   if(prop.cliffFace){
-    const face=prop.cliffFace,[a,b]=face.top;
-    if((actor.z??(map?groundHeight(map,actor):0))>=Math.min(a.z,b.z)-.05)return false;
-    const distance=face.edge==='south'?a.y-actor.y:a.x-actor.x;
-    if(distance<=0)return false;
-    const along=face.edge==='south'?actor.x+distance:actor.y+distance;
-    const lo=face.edge==='south'?Math.min(a.x,b.x):Math.min(a.y,b.y),hi=face.edge==='south'?Math.max(a.x,b.x):Math.max(a.y,b.y);
-    return along>=lo&&along<=hi;
+    if(prop.cliffRim)return false;
+    const [start,end]=prop.cliffFace.top;
+    const height=(actor.z??(map?groundHeight(map,actor):0))+(actor.lift??0);
+    return height<Math.min(start.z,end.z)-.05&&actor.x<prop.x+1&&actor.y<prop.y+1;
   }
   if(actor.lift>0&&actor.vaultId===prop.id)return false;
   if(prop.occlusion?.mode==='ground')return false;
   // Crops and other low foliage are walk-through cover. Their artwork only
   // belongs in front while the actor stands in the planted footprint; using
   // the usual center-depth rule makes the same plants flicker behind a walker.
-  if(prop.occlusion?.mode==='low-foliage')return actor.x>=prop.x&&actor.x<=prop.x+prop.width&&actor.y>=prop.y&&actor.y<=prop.y+prop.height;
+  if(prop.occlusion?.mode==='low-foliage')return actor.x>=prop.x&&actor.x<=prop.x+prop.width&&actor.y>=prop.y&&actor.y<=prop.y+prop.height&&!isOxTeam(actor,map);
   const parts=propCollisionParts(prop);
   // Walkable artwork still has visual depth (crops, for example). Small round
   // props keep center depth so a tree's canopy can cover more than its trunk.
@@ -59,7 +113,8 @@ function mapPropFallbackBounds(map,prop){
 }
 
 export function mapActorArtBounds(map,actor){
- const s=map.tileSize.width/64,p=projectMap(map,actor),bounds={x:p.x-32*s,y:p.y-74*s-(actor.lift||0)*map.tileSize.height,width:64*s,height:94*s+(actor.lift||0)*map.tileSize.height};
+ const s=map.tileSize.width/64,p=projectMap(map,actor),lift=(actor.lift||0)*map.tileSize.height;
+ const bounds={x:p.x-32*s,y:p.y-74*s-Math.max(0,lift),width:64*s,height:94*s+Math.abs(lift)};
  const support=actor.vaultAnchor??actor.supportContact??actor.ledgeContact;
  if(support){
   // The hand-anchored image can extend away from the logical actor origin.

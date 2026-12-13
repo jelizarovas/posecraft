@@ -1,4 +1,4 @@
-const columns = { gold: 0, wood: 1, stone: 2 };
+const columns = { gold: 0, wood: 1, stone: 2, power: 3 };
 let atlas;
 let loading;
 
@@ -17,9 +17,9 @@ export function preloadSupplies() {
 }
 
 export function drawSupply(ctx, kind) {
-  ctx.drawImage(atlas, columns[kind] * 144, 0, 144, 150, -24, -44, 48, 50);
+  ctx.drawImage(atlas, columns[kind] * 96, 0, 96, 96, -16, -26, 32, 32);
 }
 
 export function drawSupplyIcon(ctx, kind) {
-  ctx.drawImage(atlas, columns[kind] * 72, 150, 72, 72, 0, 0, 24, 24);
+  ctx.drawImage(atlas, columns[kind] * 72, 96, 72, 72, 0, 0, 24, 24);
 }

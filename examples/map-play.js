@@ -4,14 +4,19 @@ import {upgradeWoodlandArt} from './woodland-map.js';
 import {createTownMap,townNpcRoutes} from './town-map.js';
 import {startTownLife} from './map-town-life.js';
 import {startVillageLife} from './map-village-life.js';
+import {startForestry} from './map-forestry.js';
+import {startWatch} from './map-watch.js';
 import {mountMap} from '../src/map-browser.js';
 import {characterLoader} from '../src/map-character-loader.js';
+import {camps} from './map-adventure.js';
 import {assertMap} from '../src/map.js';
 import {upgradeStockBranches} from './map-editor-catalog.js';
 import {readPlaySettings,mountPlaySettings,rendererResumeKey} from './map-play-settings.js';
 import {mountMapAudio} from '../src/map-audio.js';
 import {applyAuthenticCast} from './village-cast.js';
 import {mountAdventure} from './adventure-view.js';
+import {prepareFounding,startSettlement} from './settlement-life.js';
+import {startInn} from './inn-life.js';
 import './adventure.css';
 
 const draftKey='posecraft-map-editor-draft-v1';
@@ -37,19 +42,28 @@ const settings=readPlaySettings();
 const requestedRenderer=query.get('renderer');
 if(['canvas2d','webgl2'].includes(requestedRenderer))settings.renderer=requestedRenderer;
 const worldItems=[];
-let adventure,resumedAdventure;
+let adventure,resumedAdventure,townLife,forestry,watch,settlement,inn;
 const stock=!query.has('draft')&&query.get('cast')!=='prototype'&&query.get('view')!=='cliffs';
+if(stock&&query.has('founding'))try{resumedAdventure=JSON.parse(localStorage.getItem('posecraft.founding.v1'));}catch{}
+const layout=stock&&query.has('founding')?prepareFounding(map,resumedAdventure?.settlement):null;
+const canRide=stock&&query.get('characters')!=='sprites';
+const enemies=stock?camps.map(({id})=>({id,npc:{species:id==='wolves'?'wolf':'adult',design:id}})):[];
+if(canRide)map.actors.push({...map.actors[0],id:'hero-horse',name:'Sorrel',speed:4.8,stride:3.2});
 const view = mountMap(document.querySelector('#game'), map, {
   ...settings,
   worldItems,onEvent:event=>adventure?.onEvent(event),
-  loadCharacters:query.get('cast')==='prototype'||query.get('characters')==='sprites'?undefined:characterLoader(map,!query.has('draft')),
+  loadCharacters:query.get('cast')==='prototype'||query.get('characters')==='sprites'?undefined:characterLoader(map,!query.has('draft'),false,enemies),
   // The full-window game takes W A S D, Space and E wherever focus is.
   keyboard:'document',
   onActorInteract:(id,player)=>townLife?.greet?.(id,player),
+  onActorInspect:id=>adventure?.inspect(id),
   onError(error) { if (error.name !== 'AbortError') console.error(error); },
 });
+if(canRide)view.controller.setActorIndoors('hero-horse',true);
 const audio=mountMapAudio(view,map,{volume:settings.volume,muted:!settings.sound});
-const settingsMenu=mountPlaySettings(view,settings,{extraSnapshot:()=>adventure?.snapshot(),onAudio(next){audio.setVolume(next.volume);audio.setMuted(!next.sound);}});
+const settingsMenu=mountPlaySettings(view,settings,{extraSnapshot:()=>adventure?{
+  ...adventure.snapshot(),farm:townLife?.farmSnapshot?.(),economy:townLife?.economy?.snapshot(),forestry:forestry?.snapshot(),settlement:settlement?.snapshot()
+}:undefined,onAudio(next){audio.setVolume(next.volume);audio.setMuted(!next.sound);}});
 const loading=showLoading(view);
 view.zoomTo(stock?(window.innerWidth<600?1.25:1.85):2.5);
 view.focusActor(map.actors[0].id);
@@ -62,15 +76,43 @@ try{
  const resume=JSON.parse(sessionStorage.getItem(rendererResumeKey)||'null');sessionStorage.removeItem(rendererResumeKey);
  if(resume?.renderer===settings.renderer&&resume.path===location.pathname&&resume.draft===query.has('draft')){
    await view.restore(resume.snapshot);resumedAdventure=resume.extra;
+ }else if(layout&&resumedAdventure?.leadActors){
+   const state=view.controller.snapshot(),target=resumedAdventure.lead?.id;
+   const animal=view.controller.actors.get(target);
+   if(['cow','sheep','chicken'].includes(animal?.npc?.species)){
+     state.actors=state.actors.map(actor=>actor.id==='hero'||actor.id===target?
+       resumedAdventure.leadActors.find(saved=>saved.id===actor.id):actor);
+     view.controller.restore(state);
+     view.focusActor('hero');view.invalidate();
+   }
  }
-}catch(error){console.warn('Could not restore the renderer-switch position.',error);}
+}catch(error){console.warn('Could not restore saved positions.',error);}
 if(stock){
-  try{adventure=await mountAdventure(view,map,worldItems,query.get('characters')!=='sprites',resumedAdventure);}
+  try{
+    if(layout){
+      settlement=startSettlement(view,map,layout,resumedAdventure?.settlement);
+      if(!resumedAdventure){view.focusActor(layout.workers[0].id);view.followActor(layout.workers[0].id);}
+    }
+    adventure=await mountAdventure(view,map,worldItems,canRide,resumedAdventure,settlement);
+    inn=startInn(view,map,worldItems,settlement);
+  }
   catch(error){console.error('Could not load expedition artwork',error);}
 }
 const routes=townNpcRoutes(map);
-const townLife=map.actors.some(actor=>actor.npc)?startVillageLife(view,{seed:map.seed,onError:error=>console.warn('Village routine:',error.message)}):map.id.startsWith('town-')&&Object.keys(routes).every(id=>map.actors.some(a=>a.id===id))
+const reportRoutine=error=>console.warn('Village routine:',error.message);
+townLife=layout?startVillageLife(view,{seed:map.seed,animalsOnly:true,pasture:settlement?.pasture,onError:reportRoutine}):map.actors.some(actor=>actor.npc)?startVillageLife(view,{
+  pasture:adventure?.pasture,shortage:adventure?.shortage,
+  seed:map.seed,onError:reportRoutine,onEvent:event=>adventure?.onEvent(event),economy:!!adventure,savedFarm:resumedAdventure?.farm,
+  savedEconomy:resumedAdventure?.economy??{version:1,day:adventure?.game.day},onHarvest:gold=>adventure?.deliver({gold})
+}):map.id.startsWith('town-')&&Object.keys(routes).every(id=>map.actors.some(a=>a.id===id))
   ?startTownLife(view,{routes,onError:error=>console.warn('Town resident:',error.message)}):null;
+if(adventure&&!layout){
+  adventure.connectVillage(townLife?.economy);
+  watch=startWatch(view,map,{townLife,onError:reportRoutine});
+  forestry=startForestry(view,map,{saved:resumedAdventure?.forestry,townLife,onDelivery:adventure.deliver,onError:reportRoutine});
+}
+adventure?.bandits.connect(townLife,watch);
+adventure?.connectPasture(townLife);
 
 /**
  * Cover the map until its artwork has decoded and the first view is drawn
@@ -108,10 +150,21 @@ const fpsTimer=setInterval(()=>{
 document.addEventListener('visibilitychange',resetFPS);
 
 // Console access for local scene inspection without adding controls to the game.
-window.mapPlay = {map,view,townLife,audio,adventure};
+function saveFounding(){
+  if(!settlement||!adventure)return;
+  try{
+    const target=adventure.lead.id;
+    const leadActors=target?view.controller.snapshot().actors.filter(actor=>actor.id==='hero'||actor.id===target):undefined;
+    localStorage.setItem('posecraft.founding.v1',JSON.stringify({...adventure.snapshot(),leadActors,settlement:settlement.snapshot()}));
+  }
+  catch(error){console.warn('Could not save founding progress',error);}
+}
+if(layout)window.addEventListener('pagehide',saveFounding);
+window.mapPlay = {map,view,townLife,audio,adventure,forestry,settlement,inn};
 if (import.meta.hot) import.meta.hot.dispose(() => {
+  saveFounding();window.removeEventListener('pagehide',saveFounding);settlement?.dispose();inn?.dispose();
   clearInterval(fpsTimer);loading.dispose();
-  adventure?.dispose();settingsMenu.dispose();
+  watch?.dispose();forestry?.dispose();adventure?.dispose();settingsMenu.dispose();
   audio.dispose();
   document.removeEventListener('visibilitychange',resetFPS);
   townLife?.dispose();view.dispose();

@@ -1,7 +1,7 @@
 import {terrainTileCorners} from './map-cliffs.js';
 import {projectMap} from './map.js';
 import {artTerrainSelection} from './map-art-layout.js';
-import {createMapTerrainMasks,terrainBlendWeights} from './map-terrain-masks.js';
+import {createMapTerrainMasks,terrainBlendWeights,vergeOpacity} from './map-terrain-masks.js';
 
 const PAD=4;
 export function terrainLight(dx,dy){
@@ -49,7 +49,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
   function ensureFast(){
     if(fastSize===SIZE&&maskOffsets)return;
     clearFast();fastSize=SIZE;
-    maskOffsets=new Int8Array(SIZE);maskWeights=terrainBlendWeights(SIZE);
+    maskOffsets=new Int8Array(SIZE);maskWeights=Array.from({length:4},(_,phase)=>terrainBlendWeights(SIZE,phase));
     for(let i=0;i<SIZE;i++)maskOffsets[i]=i+.5<SIZE/2?-1:0;
     const cell=SIZE+PAD*2;
     atlasCols=Math.max(8,Math.floor(1024/cell));
@@ -89,7 +89,9 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
     paintPixels.set(id,entry);
     return entry;
   }
-  function blendLayer(dst,aw,ax,ay,src,tx,ty,membership,respectSrcAlpha){
+  const roadCoverage=new Uint8ClampedArray(96*96);
+  function blendLayer(dst,aw,ax,ay,src,tx,ty,membership,respectSrcAlpha,coverage=null){
+    const weightsX=maskWeights[ty%4],weightsY=maskWeights[tx%4];
     const sData=src.data,sw=src.w,sx0=(((tx%src.rx)+src.rx)%src.rx)*SIZE,sy0=(((ty%src.ry)+src.ry)%src.ry)*SIZE;
     if(membership===511&&!respectSrcAlpha){
       for(let y=0;y<SIZE;y++){
@@ -105,9 +107,13 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
       const r1a=oy===0?b3:b6,r1b=oy===0?b4:b7,r1c=oy===0?b5:b8;
       let dOff=((ay+PAD+y)*aw+(ax+PAD))*4,sOff=((sy0+y)*sw+sx0)*4;
       for(let x=0;x<SIZE;x++,dOff+=4,sOff+=4){
-        const ox=maskOffsets[x]+1,sx=maskWeights[y*SIZE+x],sy=maskWeights[x*SIZE+y];
+        const ox=maskOffsets[x]+1,sx=weightsX[y*SIZE+x],sy=weightsY[x*SIZE+y];
         const v00=ox===0?r0a:r0b,v10=ox===0?r0b:r0c,v01=ox===0?r1a:r1b,v11=ox===0?r1b:r1c;
         let a=(v00*(1-sx)+v10*sx)*(1-sy)+(v01*(1-sx)+v11*sx)*sy;
+        if(coverage){
+          if(respectSrcAlpha)a*=vergeOpacity[coverage[y*SIZE+x]];
+          else coverage[y*SIZE+x]=Math.round(a*255);
+        }
         if(respectSrcAlpha)a*=sData[sOff+3]/255;
         if(a<=0)continue;
         if(a>=1){dst[dOff]=sData[sOff];dst[dOff+1]=sData[sOff+1];dst[dOff+2]=sData[sOff+2];}
@@ -131,7 +137,8 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         const shoulder=Math.max(0,1-Math.abs(distance-.21)*4.6);
         const groove=Math.max(0,1-Math.abs(offset)*14);
         const lip=Math.max(0,1-Math.abs(offset-.064)*21);
-        const level=wear*(lip*16-groove*35-shoulder*25)+distance*(1-distance)*38;
+        const fade=Math.min(1,distance*8,(1-distance)*8);
+        const level=fade*(wear*(lip*16-groove*35-shoulder*25)+distance*(1-distance)*38);
         const lane=near?across:SIZE-1-across;
         const index=((top+(horizontal?lane:along))*width+left+(horizontal?along:lane))*4;
         pixels[index]+=level;pixels[index+1]+=level*.83;pixels[index+2]+=level*.62;
@@ -150,23 +157,25 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         dst[dOff]=bData[sOff];dst[dOff+1]=bData[sOff+1];dst[dOff+2]=bData[sOff+2];dst[dOff+3]=255;
       }
     }
+    let coverage=null;
     for(let ki=0;ki<3;ki++){
       const kind=ki===0?3:ki===1?2:1;
       if(kind===3?!(nBits&12):!(nBits&(1<<kind)))continue;
       const src=swPixels[kind];if(!src)continue;
       let membership=0;
       for(let i=0;i<9;i++){const v=neighbors[i];if(kind===3?(v===2||v===3):v===kind)membership|=1<<i;}
-      if(membership)blendLayer(dst,aw,ax,ay,src,tx,ty,membership,false);
+      if(kind===1&&tv===1&&membership!==511&&paintIds)coverage=roadCoverage;
+      if(membership)blendLayer(dst,aw,ax,ay,src,tx,ty,membership,false,coverage);
     }
+    if(tv===1)roadWear(tx,ty,dst,aw,ax+PAD,ay+PAD);
     if(paintIds){
       for(let pi=0;pi<paintIds.length;pi++){
         const id=paintIds[pi],src=ensurePaint(id);if(!src)continue;
         let membership=0;
         for(let i=0;i<9;i++)if(painted[i]===id&&neighbors[i]===tv)membership|=1<<i;
-        if(membership)blendLayer(dst,aw,ax,ay,src,tx,ty,membership,true);
+        if(membership)blendLayer(dst,aw,ax,ay,src,tx,ty,membership,true,coverage);
       }
     }
-    if(tv===1)roadWear(tx,ty,dst,aw,ax+PAD,ay+PAD);
     // Extrude edge texels into the PAD border so projected tile joins stay seamless.
     for(let y=0;y<SIZE;y++){
       const rowOff=((ay+PAD+y)*aw)*4;
@@ -198,7 +207,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
         painted[i]=pv;if(pv){hasAnyPaint=true;pKey+=i+':'+pv+',';}
       }
     }
-    let key=SIZE+'|'+nKey+'|';
+    let key=SIZE+'|'+nKey+'|'+(allSame&&!hasAnyPaint?'':`${tx%4},${ty%4}|`);
     for(let i=0;i<4;i++)if(selections[i]&&(nBits&(1<<i)))key+=(tx%repeatW[i])+','+(ty%repeatH[i])+';';
     if(hasAnyPaint){
       const variants=[...new Set(painted.filter(Boolean))].sort();
@@ -220,14 +229,17 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
       c.save();c.scale(SIZE,SIZE);c.translate(-tx,-ty);c.fillStyle=art.pattern(c,id);c.fillRect(tx,ty,1,1);c.restore();
     }
     const base=selections[0]&&art.image(selections[0].id)?selections[0]:selections[tile.terrain]&&art.image(selections[tile.terrain].id)?selections[tile.terrain]:effective;texture(ctx,base.id);
+    let roadMask=null;
     for(const kind of [3,2,1]){
       const selected=selections[kind],belongs=v=>kind===3?v===2||v===3:v===kind;
       if(!selected||!art.image(selected.id)||!neighbors.some(belongs))continue;
       if(neighbors.every(belongs)){texture(ctx,selected.id);continue;}
       layerCtx.clearRect(0,0,SIZE,SIZE);texture(layerCtx,selected.id);
       const membership=neighbors.reduce((bits,value,i)=>bits|(belongs(value)?1<<i:0),0);
-      layerCtx.globalCompositeOperation='destination-in';layerCtx.drawImage(masks.get(SIZE,membership),0,0);layerCtx.globalCompositeOperation='source-over';ctx.drawImage(layer,0,0);
+      if(kind===1&&tile.terrain===1&&hasAnyPaint)roadMask=masks.get(SIZE,membership,tx,ty,true);
+      layerCtx.globalCompositeOperation='destination-in';layerCtx.drawImage(masks.get(SIZE,membership,tx,ty),0,0);layerCtx.globalCompositeOperation='source-over';ctx.drawImage(layer,0,0);
     }
+    if(tile.terrain===1)roadWear(tx,ty,null,SIZE,0,0);
     // Sparse visual paint is a second ground layer. It never changes terrain
     // cost or collision, and only blends across cells with the same base kind.
     const variants=[...new Set(painted.filter(Boolean))].sort();
@@ -236,9 +248,10 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
       const membership=painted.reduce((bits,value,i)=>bits|(value===id&&neighbors[i]===tile.terrain?1<<i:0),0);
       if(!membership)continue;
       layerCtx.clearRect(0,0,SIZE,SIZE);texture(layerCtx,id);
-      layerCtx.globalCompositeOperation='destination-in';layerCtx.drawImage(masks.get(SIZE,membership),0,0);layerCtx.globalCompositeOperation='source-over';ctx.drawImage(layer,0,0);
+      layerCtx.globalCompositeOperation='destination-in';layerCtx.drawImage(masks.get(SIZE,membership,tx,ty),0,0);
+      if(roadMask)layerCtx.drawImage(roadMask,0,0);
+      layerCtx.globalCompositeOperation='source-over';ctx.drawImage(layer,0,0);
     }
-    if(tile.terrain===1)roadWear(tx,ty,null,SIZE,0,0);
     // Extrude actual edge texels. Stretching the material changes its coordinate
     // phase and leaves partially transparent samples along projected joins.
     const cacheable=!reuseScratch||(allSame&&!hasAnyPaint);
@@ -312,7 +325,7 @@ export function createMapTerrainPainter(map,doc,art,{materialLimit=256}={}){
             for(let pi=0;pi<paintIds.length;pi++)if(!ensurePaint(paintIds[pi])){ok=false;break;}
           }
           if(!ok){batchSlots[slotTotal++]=null;count++;continue;}
-          let key=nKey+'|';
+          let key=nKey+`|${tx%4},${ty%4}|`;
           for(let i=0;i<4;i++)if(selections[i]&&(nBits&(1<<i)))key+=(tx%repeatW[i])+','+(ty%repeatH[i])+';';
           if(paintIds){
             key+='|'+pKey+'|';

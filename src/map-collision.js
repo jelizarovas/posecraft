@@ -51,7 +51,25 @@ export function mapWaterDepth(map,x,y){
  }
  return Math.min(1,distance/.45);
 }
-export function continuousSegmentClear(index,a,b,radius=.12,{allowVault=false,ignoreProp=null,ignoreCliffs=false,allowWater=false}={}){
+export function trafficIndex(index,traffic){
+ return traffic?.length?Object.assign(Object.create(index),{traffic}):index;
+}
+
+export function trafficClear(traffic,from,to){
+ if(!traffic)return true;
+ const left=Math.min(from.x,to.x),right=Math.max(from.x,to.x),top=Math.min(from.y,to.y),bottom=Math.max(from.y,to.y);
+ for(const obstacle of traffic){
+  const {x,y,radius}=obstacle;
+  if(x+radius<=left||x-radius>=right||y+radius<=top||y-radius>=bottom)continue;
+  if(segmentPointDistance(from,to,obstacle)>=radius)continue;
+  if((from.x!==to.x||from.y!==to.y)&&(from.x-x)*(to.x-from.x)+(from.y-y)*(to.y-from.y)>=0)continue;
+  return false;
+ }
+ return true;
+}
+
+export function continuousSegmentClear(index,a,b,radius=.12,{allowVault=false,ignoreProp=null,ignoreCliffs=false,allowWater=false,ignoreTraffic=false}={}){
+ if(!ignoreTraffic&&!trafficClear(index.traffic,a,b))return false;
  const map=index.map;
  if([a,b].some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<radius||p.y<radius||p.x>map.width-radius||p.y>map.height-radius))return false;
  if(!ignoreCliffs&&segmentCrossesCliff(map,a,b,radius))return false;

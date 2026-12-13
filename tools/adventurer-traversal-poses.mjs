@@ -27,13 +27,32 @@ const jump={
   leftHand:[[0,.24,.91,.1],[1,.33,.89,-.26],[4,.55,1.3,-.24],[6,.61,1.32,-.07],[9,.42,.97,.35],[10,.24,.91,.1]],
   rightHand:[[0,-.24,.91,.1],[1,-.33,.89,-.26],[4,-.33,1.59,.47],[6,-.44,1.45,.47],[9,-.42,.97,.35],[10,-.24,.91,.1]]
 };
-const step={
-  body:[[0,5,0,0,0],[4,23,-8,5,-.09],[7,17,5,-3,-.05],[10,5,0,0,0]],
-  leftBoot:[[0,.13,.03,0],[4,.15,.61,.31],[7,.14,.22,.2],[10,.13,.03,0]],
-  rightBoot:[[0,-.13,.03,0],[4,-.14,.04,-.23],[7,-.13,.28,-.25],[10,-.13,.03,0]],
-  leftHand:[[0,.24,.91,.1],[4,.38,1.21,-.14],[7,.3,1.32,.46],[10,.24,.91,.1]],
-  rightHand:[[0,-.24,.91,.1],[4,-.29,1.49,.5],[7,-.38,1.13,-.13],[10,-.24,.91,.1]]
-};
+function ease(value){
+  const weight=Math.max(0,Math.min(1,value));
+  return weight*weight*(3-2*weight);
+}
+
+export function ladderPose(progress,rungs,steps){
+  const mount=ease(progress/.1),exit=ease((progress-.86)/.14),weight=mount*(1-exit);
+  const shift=Math.cos(Math.PI*rungs)*weight,stepOver=4*exit*(1-exit);
+  const remaining=steps-rungs,mantle=ease((3-remaining)/2.5)*weight;
+  const pose={body:[5+9*weight+17*mantle+9*stepOver,7*shift,4*shift,-.065*weight-.09*stepOver-.07*mantle]};
+  for(const [label,sign] of [['left',1],['right',-1]]){
+    const footPhase=(rungs+(sign===1?0:1))%2,handPhase=(footPhase+1)%2;
+    const stride=ease((footPhase-.08)/.9),reach=ease(handPhase/.85);
+    const swing=Math.sin(Math.PI*stride),release=Math.sin(Math.PI*reach);
+    const grip=ease((progress-(sign===1?0:.025))/.075)*(1-ease((progress-(sign===1?.81:.86))/.1));
+    const handHeight=Math.min(1.24+.58*(2*reach-handPhase),.51+.58*remaining);
+    const lead=steps%2===0?-sign:sign;
+    pose[label+'Boot']=[sign*(.13+.045*weight+.06*swing*weight),
+      .03+weight*(.58*Math.min(2*stride-footPhase,remaining)+.09*swing)+Math.max(0,-lead)*.12*stepOver,
+      weight*(.23-.19*swing)+lead*.17*stepOver];
+    pose[label+'Hand']=[sign*(.24+.08*grip),.91+grip*(handHeight-.91),.1+grip*(.33-.16*release*(1-mantle))];
+    pose[label+'Grip']=grip*(1-.85*release*(1-mantle));
+    pose[label+'Reach']=grip*(1-.8*mantle);
+  }
+  return pose;
+}
 const swim={body:[[0,22,0,0,0],[5,31,0,0,0],[10,22,0,0,0]]};
 for(const [label,sign] of [['left',1],['right',-1]]){
   swim[label+'Hand']=[[0,.18*sign,1.28,.81],[4,.68*sign,1.22,.47],[7,.47*sign,1.16,.04],[10,.18*sign,1.28,.81]];
@@ -103,33 +122,34 @@ export function traversalPoser(T,model){
     return end;
   }
   const tilt=(pitch,yaw,bank)=>q().setFromEuler(new T.Euler(...[pitch,yaw,bank].map(T.MathUtils.degToRad),'YXZ'));
-  return function pose(name,frame){
+  return function pose(name,frame,rungs,steps){
     for(const [jointName,joint] of Object.entries(bones)){joint.quaternion.copy(rest[jointName].local);joint.position.copy(rest[jointName].offset);}
     if(name===null)return;
-    const isVault=name==='vault',isHang=name==='hang',free=name==='jump'||name==='step'||name==='swim';
-    const tracks={vault,hang,climbLedge,jump,step,swim}[name];
+    const isVault=name==='vault',isHang=name==='hang',free=name==='jump'||name==='swim';
+    const ladder=name==='ladder'?ladderPose(frame,rungs,steps):null;
+    const tracks={vault,hang,climbLedge,jump,swim}[name];
     const sway=isHang?Math.sin(frame*Math.PI/3):0;
-    const [pitch,yaw,bank,compression]=sample(tracks.body,frame);
+    const [pitch,yaw,bank,compression]=ladder?.body??sample(tracks.body,frame);
     const [turn]=isVault?sample(vault.turn,frame):[0];
     const [plant]=isVault?sample(vault.plant,frame):[0];
     const body=bones.Body;
     body.position.y+=compression;
     orient(body,tilt(pitch,yaw,-bank-sway*1.8).multiply(rest.Body.q));
-    orient(bones.Head,tilt(pitch*.32-(isHang||name==='climbLedge'||name==='swim'?8:0),yaw*.35,-bank*.38).multiply(rest.Head.q));
+    orient(bones.Head,tilt(pitch*.32-(ladder?pitch-5:isHang||name==='climbLedge'||name==='swim'?8:0),yaw*.35,-bank*.38).multiply(rest.Head.q));
     for(const [side,sign,label] of [['L',1,'left'],['R',-1,'right']]){
-      const boot=vec(...sample(tracks[label+'Boot'],frame));
+      const boot=vec(...(ladder?.[label+'Boot']??sample(tracks[label+'Boot'],frame)));
       boot.x+=sway*.035;boot.z+=sway*.023*sign;
       if(isHang)boot.y+=(1-Math.cos(frame*Math.PI/3))*.019*sign;
-      const knee=vec(sign*.18-turn*.36,turn*.65,1);
+      const knee=vec(sign*(ladder?.68:.18)-turn*.36,turn*.65,1);
       const ankle=limb('UpperLeg'+side,'LowerLeg'+side,'Foot'+side,boot,knee);
       const foot=bones['Foot'+side];
       foot.position.copy(foot.parent.worldToLocal(armature.localToWorld(ankle)));
-      let toePitch=Math.min(22,boot.y*65);
+      let toePitch=ladder?3:Math.min(22,boot.y*65);
       if(isVault)toePitch-=18*turn;
       if(name==='climbLedge'&&side==='L')toePitch-=32*T.MathUtils.smoothstep(boot.y,.23,1);
       orient(foot,tilt(toePitch,-turn*30,-turn*50).multiply(rest[foot.name].q));
 
-      const hand=vec(...sample(tracks[label+'Hand'],frame));
+      const hand=vec(...(ladder?.[label+'Hand']??sample(tracks[label+'Hand'],frame)));
       const overhead=isVault?0:T.MathUtils.clamp((hand.y-1.4)/.43,0,1);
       const shoulder=bones['Shoulder'+side];
       orient(shoulder,tilt(0,0,sign*overhead*44).multiply(rotation(shoulder)));
@@ -138,8 +158,8 @@ export function traversalPoser(T,model){
       const wrist=bones['Wrist'+side],tip=rest['Middle4'+side].p;
       const fingers=tip.clone().sub(rest[wrist.name].p);
       const width=rest['Pinky2'+side].p.clone().sub(rest['Index2'+side].p);
-      const grip=isVault||free?(side==='L'?plant:0):Math.min(1,Math.max(0,(hand.y-1.3)/.44));
-      const reach=isVault||free?0:Math.min(1,(11-frame)/1.5);
+      const grip=ladder?ladder[label+'Grip']:isVault||free?(side==='L'?plant:0):Math.min(1,Math.max(0,(hand.y-1.3)/.44));
+      const reach=ladder?ladder[label+'Reach']:isVault||free?0:Math.min(1,(11-frame)/1.5);
       const forearm=position(wrist).sub(position(bones['LowerArm'+side])).normalize();
       const forward=isVault||free?forearm.lerp(vec(sign*.05,-.08,1),grip):
         vec(sign*.04,-.90+.60*reach+1.35*grip,.25+.75*reach-.76*grip);

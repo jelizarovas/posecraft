@@ -24,5 +24,26 @@ try{
   for(const sample of result.slice(0,2))assert.ok(sample.matches/sample.opaque>.97,`${sample.name} must remain normally colored in front of the wall: ${JSON.stringify(sample)}`);
   for(const sample of result.slice(2)){assert.ok(sample.changed>80,`${sample.name} must show the masked silhouette`);assert.ok(sample.stats.scratchPixels<sample.stats.backingWidth*sample.stats.backingHeight*3,'Scratch canvases must stay within viewport dimensions');}
   assert.ok(result[3].matches>500,'Partially hidden actor must retain normal colors outside the prop artwork, rather than tinting the whole character');
-  assert.deepEqual(errors,[]);console.log(JSON.stringify(result.map(({name,opaque,matches,changed})=>({name,opaque,matches,changed}))));await page.evaluate(()=>view.dispose());
+  const proof=await page.evaluate(async house=>{
+    const actor={id:'hero',x:5.5,y:3.5,speed:3,color:'#e65bb1'};
+    const map={format:'posecraft-map',version:1,id:'outline',name:'Outline',seed:1,width:12,height:12,tileSize:{width:96,height:48},terrain:Array(144).fill(0),props:[house]};
+    async function capture(actors){
+      if(actors){
+        view.dispose();window.view=mountMap(document.querySelector('#map'),{...map,actors},{execution:'main',autoplay:false,reducedMotion:true});
+        view.panTo(5.5,4.5);view.zoomTo(1.8);await view.ready;
+        await new Promise(resolve=>setTimeout(resolve,350));
+      }
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return document.querySelector('#map canvas').getContext('2d').getImageData(375,80,100,160).data;
+    }
+    const roof=await capture([]),outlined=await capture([actor]);
+    view.setPlayerOutline(false);const disabled=await capture();
+    view.setPlayerOutline(true);const restored=await capture();
+    const npc=await capture([{...actor,id:'player',x:1.5,y:1.5},actor]);
+    const different=(first,second)=>first.filter((value,index)=>value!==second[index]).length;
+    return{ring:different(roof,outlined),disabled:different(roof,disabled),restored:different(outlined,restored),npc:different(roof,npc)};
+  },house);
+  assert.ok(proof.ring>300&&proof.ring<4500,`Only the contour should change roof pixels: ${JSON.stringify(proof)}`);
+  assert.deepEqual({...proof,ring:0},{ring:0,disabled:0,restored:0,npc:0});
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({proof,result:result.map(({name,opaque,matches,changed})=>({name,opaque,matches,changed}))}));await page.evaluate(()=>view.dispose());
 }finally{await browser.close();}

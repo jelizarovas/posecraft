@@ -1,5 +1,7 @@
 # Millbrook town artwork
 
+The district sprites are WebP composites of this project's town, woodland, farm and editor art. The taproom pairs two woodland inn wings with a tankard sign. The brewhouse adds copper kettles to the workshop, and the lumber yard stacks logs against a barn. The family croft combines a cottage and shed, while a birch shades the orchard cottage. The wash pool groups the farm trough and buckets, while the flood stone carries a river crest on the editor stone. These use ordinary image brushes with independent collision footprints; they need no extra runtime drawing pass.
+
 The textured chest has closed and opened states in `chest.webp` and `chest-open.webp`, generated with the built-in image tool. Exact prompts are in [chest-prompts.json](chest-prompts.json). The generated two-cell sheet was split and downsampled to 384 × 512 per state, preserving alpha. Both states share a display canvas and anchor; the map supplies the ground shadow.
 
 Original assets generated with the built-in image_gen tool on September 19, 2026. The exact prompts are in [prompts.json](prompts.json).

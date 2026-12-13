@@ -114,13 +114,13 @@ export function createMapSceneryChunks(map,doc,{drawShadow,drawProp,prepare,extr
   }
   function cells(rect){const list=[];for(let cy=Math.floor(rect.y/CELL);cy<=Math.floor((rect.y+rect.height-1e-6)/CELL);cy++)for(let cx=Math.floor(rect.x/CELL);cx<=Math.floor((rect.x+rect.width-1e-6)/CELL);cx++){const id=`${cx}:${cy}`;if(!buckets.has(id))continue;const d=descriptor(cx,cy);if(intersects(d,rect))list.push(d);}return list;}
   function keyed(d,objects){const state=stateKey(d,objects),latestKey=`${d.id}@${state}`;return{...d,state,latestKey,key:`${latestKey}@${rasterScale}`};}
-  let previousPlanKey,previousEmpty=false;
+  let previousPlanKey,previousState;
   const cellRange=rect=>[Math.floor(rect.x/CELL),Math.floor(rect.y/CELL),Math.floor((rect.x+rect.width-1e-6)/CELL),Math.floor((rect.y+rect.height-1e-6)/CELL)].join(':');
   function configure(rect,scale,viewportPixels,objects,freezeLod,prefetch){
     const planKey=[cellRange(rect),scale,viewportPixels,freezeLod,prefetch&&cellRange(prefetch),prefetch&&cellRange(prefetch.focus??prefetch)].join('|');
-    const empty=Object.keys(objects).length===0;
-    if(plan.length&&planKey===previousPlanKey&&(empty&&previousEmpty||plan.every(cell=>cell.state===stateKey(cell,objects))&&ring.every(cell=>cell.state===stateKey(cell,objects))))return;
-    previousPlanKey=planKey;previousEmpty=empty;
+    const state=Object.isFrozen(objects)?objects:JSON.stringify(objects);
+    if(plan.length&&planKey===previousPlanKey&&state===previousState)return;
+    previousPlanKey=planKey;previousState=state;
     const list=cells(rect);
     maxPixels=fixedScale?5*MIB:Math.max(2*MIB,Math.min(8*MIB,Math.max(0,viewportPixels)*4));detailBudget=maxPixels-Math.min(MIB/2,maxPixels/8);
     let desired=chooseTier(scale);const cost=s=>list.length*CELL*CELL*s*s;while(desired>1/8&&cost(desired)>detailBudget)desired/=2;

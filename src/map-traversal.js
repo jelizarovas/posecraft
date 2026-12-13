@@ -4,6 +4,7 @@ import {terrainHeightOffset} from './map-cliffs.js';
 
 export const traversalActivation=prop=>prop.traversal?.activation??'auto';
 export const traversalEndpoints=prop=>prop.traversal?.endpoints?.map(p=>({x:prop.x+p.x,y:prop.y+p.y}))??null;
+export const ladderTravel=progress=>Math.max(0,Math.min(1,(progress-.1)/.76));
 function supportPoint(index,prop){const parts=propCollisionParts(prop);let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(const p of parts)if(p.shape==='circle'){left=Math.min(left,p.x-p.radius);right=Math.max(right,p.x+p.radius);top=Math.min(top,p.y-p.radius);bottom=Math.max(bottom,p.y+p.radius);}else{left=Math.min(left,p.x);right=Math.max(right,p.x+p.width);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y+p.height);}const point={x:(left+right)/2,y:(top+bottom)/2};return{x:point.x,y:point.y,z:groundHeight(index.map,point)+prop.traversal.height};}
 
 /** Resolve the authored entry and exit from the actor's current side. */
@@ -16,7 +17,10 @@ export function manualTraversalPlan(index,prop,actor){
  const startZ=groundHeight(index.map,entry),endZ=groundHeight(index.map,exit),kind=prop.traversal.kind;
  if(kind==='climb'&&Math.abs(endZ-startZ)<=.02)return null;
  const action=kind==='climb'?(endZ>startZ?'climb-up':'climb-down'):'vault';
- return{object:prop.id,entry,landing:exit,start:{...entry},elapsed:0,duration:kind==='climb'?Math.max(.65,Math.min(1.8,.55+Math.hypot(exit.x-entry.x,exit.y-entry.y)*.45)):Math.max(.5,Math.min(1.1,.35+Math.hypot(exit.x-entry.x,exit.y-entry.y)*.3)),height:prop.traversal.height,heading:Math.atan2(exit.y-entry.y,exit.x-entry.x),startZ,endZ,action,style:prop.traversal.style??(prop.kind==='rock'?'rock':'branch'),supportPoint:supportPoint(index,prop),manual:true};
+ const span=Math.hypot(exit.x-entry.x,exit.y-entry.y),rise=Math.abs(endZ-startZ);
+ const duration=kind==='climb'?Math.min(4,Math.max(.65,Math.min(1.8,.55+span*.45),.55+rise*.42)):Math.max(.5,Math.min(1.1,.35+span*.3));
+ const heading=action==='climb-down'?Math.atan2(entry.y-exit.y,entry.x-exit.x):Math.atan2(exit.y-entry.y,exit.x-entry.x);
+ return{object:prop.id,entry,landing:exit,start:{...entry},elapsed:0,duration,height:prop.traversal.height,heading,startZ,endZ,action,style:prop.traversal.style??(prop.kind==='rock'?'rock':'branch'),supportPoint:supportPoint(index,prop),manual:true};
 }
 
 export function terrainClimbPlan(index,actor,target){

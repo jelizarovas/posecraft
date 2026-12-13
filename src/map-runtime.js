@@ -1,7 +1,7 @@
 import {MapNavigationJob} from './map-navigation.js';
-import {continuousSegmentClear,mapWaterDepth} from './map-collision.js';
+import {continuousSegmentClear,mapWaterDepth,trafficClear,trafficIndex} from './map-collision.js';
 import {planMapVault} from './map-vault.js';
-import {manualTraversalPlan,terrainClimbPlan} from './map-traversal.js';
+import {manualTraversalPlan,terrainClimbPlan,ladderTravel} from './map-traversal.js';
 import {groundHeight} from './map-art-layout.js';
 import {terrainHeightOffset} from './map-cliffs.js';
 import {MapRoutePreparation,routeHeading,angleDelta,brakeMapMotion} from './map-motion.js';
@@ -80,7 +80,7 @@ export class MapController {
   const radius=this.map.navigation?.radius??0,start={x:actor.x,y:actor.y},reach={x:start.x+v.x*duration*.8,y:start.y+v.y*duration*.8};
   // Land at the farthest clear point along the hop. Low crossings can be cleared.
   // Hops may land in water when the actor can swim.
-  const clear=to=>this.steerClear(start,to,radius,{allowVault:true,allowWater:job.swims})&&this.steerClear(to,to,radius,{allowWater:job.swims});
+  const traffic=this.trafficFor(actor),clear=to=>trafficClear(traffic,start,to)&&this.steerClear(start,to,radius,{allowVault:true,allowWater:job.swims})&&this.steerClear(to,to,radius,{allowWater:job.swims});
   let landing=start;
   if(clear(reach))landing=reach;
   else{let low=0,high=1;for(let n=0;n<10;n++){const t=(low+high)/2,to={x:start.x+(reach.x-start.x)*t,y:start.y+(reach.y-start.y)*t};if(clear(to))low=t;else high=t;}landing={x:start.x+(reach.x-start.x)*low,y:start.y+(reach.y-start.y)*low};}
@@ -154,7 +154,7 @@ export class MapController {
   const radius=this.map.navigation?.radius??0,start={x:actor.x,y:actor.y};
   for(const distance of [.95,.75,.55]){
    const landing={x:start.x+input.x*distance,y:start.y+input.y*distance};
-   if(mapWaterDepth(this.map,landing.x,landing.y)<=0||!this.steerClear(start,landing,radius,{allowWater:true}))continue;
+   if(!trafficClear(this.trafficFor(actor),start,landing)||mapWaterDepth(this.map,landing.x,landing.y)<=0||!this.steerClear(start,landing,radius,{allowWater:true}))continue;
    const heading=Math.atan2(input.y,input.x);
    job.jump={hop:true,dive:true,start,landing,startZ:groundHeight(this.map,actor),endZ:groundHeight(this.map,landing),height:.34,duration:.42,elapsed:0,heading,style:'hop',action:null,object:null};
    Object.assign(actor,{jumping:true,jumpProgress:0,vaultId:null,traversalAction:null,traversalProgress:0,supportContact:null,facing:heading,travelFacing:heading,walking:false,running:false});
@@ -170,13 +170,13 @@ export class MapController {
  }
  advanceSteer(job,dt){
   const actor=this.actors.get(job.actor),radius=this.map.navigation?.radius??0,v=job.velocity;
-  const input=job.input;
+  const input=job.input,traffic=this.trafficFor(actor,4);
   // Swimming is slower than walking and never runs; wading eases between them.
-  const depth=mapWaterDepth(this.map,actor.x,actor.y),gait=depth>0?'walk':job.gait,speed=(actor.speed??3.5)*(gait==='run'?1.8:1)*(1-.45*depth);
+  const depth=mapWaterDepth(this.map,actor.x,actor.y),gait=depth>0?'walk':job.gait,speed=this.speedFor(actor,gait)*(1-.45*depth);
   if(depth===0&&input&&job.swims&&Math.hypot(v.x,v.y)>speed*.35&&mapWaterDepth(this.map,actor.x+input.x*.32,actor.y+input.y*.32)>0&&this.dive(job,actor,input))return;
   if(depth===0&&this.map.navigation?.mode==='continuous'&&input&&Math.hypot(v.x,v.y)>speed*.4&&job.allowVault!==false&&actor.appearance?.kind!=='livestock'){
    // Walking into a low crossing vaults it, exactly as routed movement does.
-   const jump=planMapVault(this.index,actor,[{x:actor.x,y:actor.y},{x:actor.x+input.x*2.5,y:actor.y+input.y*2.5}],1,job.gait);
+   const jump=planMapVault(trafficIndex(this.index,traffic),actor,[{x:actor.x,y:actor.y},{x:actor.x+input.x*2.5,y:actor.y+input.y*2.5}],1,job.gait);
    if(jump&&Math.abs(angleDelta(actor.facing,jump.heading))<.6){
     job.jump=jump;Object.assign(actor,{jumping:true,jumpProgress:0,vaultId:jump.object,traversalAction:jump.action,traversalProgress:0,facing:jump.heading,travelFacing:jump.heading});
     this.emit({type:'map.vault.started',actor:actor.id,object:jump.object,x:actor.x,y:actor.y,gait:job.gait});
@@ -193,7 +193,7 @@ export class MapController {
    const from={x:actor.x,y:actor.y};let moved=null;
    for(const [ax,ay] of [[mx,my],[mx,0],[0,my]]){
     if(!ax&&!ay)continue;const to={x:from.x+ax,y:from.y+ay};
-    if(this.steerClear(from,to,radius,{allowWater:job.swims})){moved=to;if(ax!==mx)v.x=0;if(ay!==my)v.y=0;break;}
+    if(trafficClear(traffic,from,to)&&this.steerClear(from,to,radius,{allowWater:job.swims})){moved=to;if(ax!==mx)v.x=0;if(ay!==my)v.y=0;break;}
    }
    if(!moved){v.x=0;v.y=0;break;}
    const length=Math.hypot(moved.x-from.x,moved.y-from.y);actor.x=moved.x;actor.y=moved.y;travelled+=length;
@@ -228,8 +228,55 @@ export class MapController {
   Object.assign(actor,{walking:false,running:false,skidding:false,jumping:false,jumpProgress:0,rolling:false,rollProgress:0,turning:true,gaitWeight:0,lift:0});
   this.emit({type:'map.turn.started',actor:id,request,target:job.target});return promise;
  }
- moveTo(id,target,{signal,gait='walk',allowVault,allowClimb=false}={}){
+ setTraffic({actorRadius=0,obstacles=[]}={}){
+  this.check();
+  if(!Number.isFinite(actorRadius)||actorRadius<0||!Array.isArray(obstacles)||obstacles.some(point=>![point.x,point.y,point.radius].every(Number.isFinite)||point.radius<=0))throw TypeError('Invalid traffic footprint.');
+  this.actorRadius=actorRadius;
+  this.obstacles=obstacles.map(({x,y,radius})=>({x,y,radius:radius+actorRadius}));
+ }
+ trafficFor(actor,range=Infinity,ignoreId){
+  if(!this.actorRadius&&!this.obstacles?.length)return;
+  const traffic=[];
+  const nearby=(point,radius)=>Math.abs(point.x-actor.x)<=range+radius&&Math.abs(point.y-actor.y)<=range+radius;
+  for(const obstacle of this.obstacles)if(nearby(obstacle,obstacle.radius))traffic.push(obstacle);
+  const radius=this.actorRadius*2;
+  if(radius)for(const other of this.actors.values()){
+   if(other===actor||other.indoors||other.id===ignoreId)continue;
+   const point=this.active.get(other.id)?.jump?.landing??other;
+   if(nearby(point,radius))traffic.push({x:point.x,y:point.y,radius});
+  }
+  return traffic;
+ }
+ emergeNear(id,anchorId){
+  this.check();const actor=this.actors.get(id),anchor=this.actors.get(anchorId);
+  if(!actor?.indoors||!anchor||anchor.indoors||this.active.has(id)||this.map.navigation?.mode!=='continuous')return false;
+  const traffic=this.trafficFor(actor);
+  for(let step=0;step<16;step++){
+   const angle=anchor.facing+Math.PI/2+step*7*Math.PI/8;
+   const target={x:anchor.x+1.2*Math.cos(angle),y:anchor.y+1.2*Math.sin(angle)};
+   if(!continuousSegmentClear(this.index,anchor,target,this.map.navigation.radius)||!trafficClear(traffic,target,target))continue;
+   Object.assign(actor,target,{facing:anchor.facing,travelFacing:anchor.facing,lastGround:target,indoors:false});
+   this.indexActor(actor);return true;
+  }
+  return false;
+ }
+ setActorIndoors(id,indoors){
+  this.check();const actor=this.actors.get(id);
+  if(!actor)throw Error('Unknown map actor.');
+  if(!indoors&&actor.indoors&&!trafficClear(this.trafficFor(actor,4),actor,actor))return false;
+  actor.indoors=indoors;
+  return true;
+ }
+ setActorPace(id,pace){
+  this.check();const actor=this.actors.get(id);
+  if(!actor)throw Error('Unknown map actor.');
+  if(pace&&![pace.walk,pace.run].every(value=>Number.isFinite(value)&&value>0&&value<=32))throw TypeError('Invalid actor pace.');
+  actor.pace=pace?{walk:pace.walk,run:pace.run}:null;
+ }
+ speedFor(actor,gait){return actor.pace?.[gait]??(actor.speed??3.5)*(gait==='run'?1.8:1);}
+ moveTo(id,target,{signal,gait='walk',allowVault,allowClimb=false,allowWater=true,stopDistance=0,followActor}={}){
   this.check();const actor=this.actors.get(id);if(!actor)throw Error('Unknown map actor.');
+  if(followActor!==undefined&&!this.actors.has(followActor))throw Error('Unknown map actor to follow.');
   if(gait!=='walk'&&gait!=='run')throw TypeError('Map gait must be walk or run.');
   if(signal!==undefined&&(!signal||typeof signal.aborted!=='boolean'||typeof signal.addEventListener!=='function'||typeof signal.removeEventListener!=='function'))throw Error('Expected AbortSignal.');
   const prop=typeof target==='string'?this.index.prop(target):null;
@@ -241,20 +288,28 @@ export class MapController {
   let manual=authoredTraversal?manualTraversalPlan(this.index,prop,actor):null;
   if(authoredTraversal&&!manual)return Promise.reject(Error('Traversal exit is blocked.'));
   const destination=prop?null:continuous?{x:target.x,y:target.y}:cell(target);
-  const goals=manual?[manual.entry]:prop?approachTiles(this.map,this.index,prop):[destination];
+  let goals=manual?[manual.entry]:prop?approachTiles(this.map,this.index,prop):[destination];
+  if(stopDistance&&continuous&&destination){
+   if(!Number.isFinite(stopDistance)||stopDistance<0)throw TypeError('Invalid stop distance.');
+   const heading=Math.atan2(actor.y-destination.y,actor.x-destination.x);
+   goals=Array.from({length:16},(_,step)=>{
+    const angle=heading+step*Math.PI/8;
+    return {x:destination.x+Math.cos(angle)*stopDistance,y:destination.y+Math.sin(angle)*stopDistance};
+   }).filter(point=>continuousSegmentClear(this.index,point,destination,this.map.navigation.radius));
+  }
   // People may be sent through or into open water; animals keep to land.
-  const swims=continuous&&actor.appearance?.kind!=='livestock';
+  const swims=continuous&&allowWater&&actor.appearance?.kind!=='livestock';
   if(!goals.length||goals.every(p=>continuous?!continuousSegmentClear(this.index,p,p,this.map.navigation.radius,{allowWater:swims}):this.index.isBlocked(p.x,p.y)))return Promise.reject(Error('Destination is blocked or has no accessible approach.'));
   if(signal?.aborted)return Promise.reject(abortError('Movement cancelled.'));
   // Routes start on land: a swimmer first swims to the shore nearest the way.
   if(actor.jumping||actor.rolling){
    const active=this.active.get(id),heading=Math.atan2(goals[0].y-actor.y,goals[0].x-actor.x);
    if(active?.jump&&active.gait==='run'&&Math.abs(angleDelta(active.jump.heading,heading))>.35)active.rollOnLand=true;
-   return this.deferVault(id,()=>this.moveTo(id,target,{signal,gait,allowVault,allowClimb}),signal);
+   return this.deferVault(id,()=>this.moveTo(id,target,{signal,gait,allowVault,allowClimb,allowWater,stopDistance,followActor}),signal);
   }
   if(this.active.size>=16&&!this.active.has(id))return Promise.reject(Error('At most 16 map movements may be active.'));
   // Reject invalid destinations before replacing a valid movement.
-  if(allowClimb&&continuous&&destination){
+  if(allowClimb&&continuous&&destination&&!stopDistance){
    manual=terrainClimbPlan(this.index,actor,destination);
    if(manual)goals[0]=manual.entry;
   }
@@ -262,22 +317,24 @@ export class MapController {
   const momentum=previous?.skid?.velocity??previous?.motion,velocity=momentum?Math.hypot(momentum.x,momentum.y):0;
   const desired=Math.atan2(goals[0].y-actor.y,goals[0].x-actor.x);
   const skid=this.map.navigation?.mode==='continuous'&&previous?.gait==='run'&&velocity>.15&&(previous.skid||Math.abs(angleDelta(Math.atan2(momentum.y,momentum.x),desired))>.45)
-   ?{velocity:{...momentum},deceleration:actor.speed*1.8*3.5}:null;
+   ?{velocity:{...momentum},deceleration:this.speedFor(actor,'run')*3.5}:null;
   const actorAllowsVault=allowVault??(actor.appearance?.kind!=='livestock');
   const promise=new Promise((resolve,reject)=>{const abort=()=>this.cancelRequest(id,request);job={actor:id,request,gait,skid,target:typeof target==='string'?target:destination,prop,goals,manualTraversal:manual,start:{x:actor.x,y:actor.y},resolve,reject,signal,abort,route:null,index:1,velocity:0,allowVault:!authoredTraversal&&actorAllowsVault,swims};signal?.addEventListener('abort',abort,{once:true});this.active.set(id,job);});
   promise.catch(()=>{});if(previous)this.finish(previous,abortError('Movement replaced.'));if(this.active.get(id)!==job)return promise;actor.walking=!!skid;actor.running=!!skid;actor.skidding=!!skid;actor.turning=false;if(!skid)actor.gaitWeight=0;actor.gait=gait;this.emit({type:'map.move.started',actor:id,request,target:job.target,gait});
+  job.followActor=followActor;
   if(!skid)this.requestPath(job);
   return promise;
  }
  requestPath(job){
-  this.ready.then(()=>{if(this.disposed||this.active.get(job.actor)!==job)return;if(this.worker)this.worker.postMessage({type:'path',request:job.request,start:job.start,goals:job.goals,allowVault:job.allowVault!==false,allowWater:job.swims===true});else{job.planning=true;this.schedulePaths();}}).catch(error=>this.finish(job,error));
+  job.pathIndex=trafficIndex(this.index,this.trafficFor(this.actors.get(job.actor),Infinity,job.followActor));
+  this.ready.then(()=>{if(this.disposed||this.active.get(job.actor)!==job)return;if(this.worker)this.worker.postMessage({type:'path',request:job.request,start:job.start,goals:job.goals,traffic:job.pathIndex.traffic,allowVault:job.allowVault!==false,allowWater:job.swims===true});else{job.planning=true;this.schedulePaths();}}).catch(error=>this.finish(job,error));
  }
  advanceSkid(job,dt){
-  const actor=this.actors.get(job.actor),result=brakeMapMotion(this.index,actor,job.skid.velocity,dt,job.skid.deceleration,this.map.navigation.radius);
+  const actor=this.actors.get(job.actor),result=brakeMapMotion(trafficIndex(this.index,this.trafficFor(actor,4)),actor,job.skid.velocity,dt,job.skid.deceleration,this.map.navigation.radius);
   actor.x=result.x;actor.y=result.y;job.skid.velocity=result.velocity;
   const target=job.goals[0],heading=Math.atan2(target.y-actor.y,target.x-actor.x),turn=angleDelta(actor.facing,heading);
   actor.facing+=Math.max(-5*dt,Math.min(5*dt,turn));
-  actor.gaitWeight=dt?Math.min(1,result.travelled/(dt*actor.speed*1.8)):actor.gaitWeight;
+  actor.gaitWeight=dt?Math.min(1,result.travelled/(dt*this.speedFor(actor,'run'))):actor.gaitWeight;
   actor.lastGround={x:actor.x,y:actor.y};this.indexActor(actor);
   // Plan from the actual stopping point, never a stale pre-slide position.
   if(Math.hypot(result.velocity.x,result.velocity.y)<.01){
@@ -287,10 +344,17 @@ export class MapController {
  advanceJump(job,dt){
   const actor=this.actors.get(job.actor),jump=job.jump;
   jump.elapsed=Math.min(jump.duration,jump.elapsed+dt);const p=jump.elapsed/jump.duration;
-  const travel=jump.style==='branch'?(p<.2?p*.3:p<.6?.06+(p-.2)*1.5:.66+(p-.6)*.85):p;
+  const climbing=jump.action==='climb-up'||jump.action==='climb-down',descending=jump.action==='climb-down';
+  let travel=jump.style==='branch'?(p<.2?p*.3:p<.6?.06+(p-.2)*1.5:.66+(p-.6)*.85):p,vertical=travel;
+  if(climbing){
+   const progress=descending?1-p:p,ascent=ladderTravel(progress);
+   const across=.12*Math.min(1,progress/.1)+.25*ascent+.63*Math.max(0,(progress-.86)/.14);
+   travel=descending?1-across:across;vertical=descending?1-ascent:ascent;
+  }
   actor.x=jump.start.x+(jump.landing.x-jump.start.x)*travel;actor.y=jump.start.y+(jump.landing.y-jump.start.y)*travel;
-  const arc=jump.action?.startsWith('climb-')?Math.sin(Math.PI*p)*Math.min(.12,jump.height*.08):4*jump.height*p*(1-p);
-  actor.lift=Math.max(0,jump.startZ+(jump.endZ-jump.startZ)*travel+arc-groundHeight(this.map,actor));
+  const arc=climbing?0:4*jump.height*p*(1-p);
+  const lift=jump.startZ+(jump.endZ-jump.startZ)*vertical+arc-groundHeight(this.map,actor);
+  actor.lift=climbing?lift:Math.max(0,lift);
   actor.jumpProgress=p;actor.traversalProgress=p;actor.facing=actor.travelFacing=jump.heading;actor.gaitWeight=0;
   if(jump.style==='branch'&&jump.supportPoint)actor.vaultAnchor??=Object.freeze({...jump.supportPoint});
   actor.supportContact=p>=.2&&p<=.62&&actor.vaultAnchor?{...actor.vaultAnchor}:null;
@@ -328,7 +392,7 @@ export class MapController {
  }
  advanceRoll(job,dt){
   const actor=this.actors.get(job.actor),roll=job.roll;
-  const result=brakeMapMotion(this.index,actor,roll.velocity,dt,roll.deceleration,this.map.navigation.radius);
+  const result=brakeMapMotion(trafficIndex(this.index,this.trafficFor(actor,4)),actor,roll.velocity,dt,roll.deceleration,this.map.navigation.radius);
   actor.x=result.x;actor.y=result.y;roll.velocity=result.velocity;roll.elapsed=Math.min(roll.duration,roll.elapsed+dt);
   actor.rollProgress=roll.elapsed/roll.duration;actor.lastGround={x:actor.x,y:actor.y};this.indexActor(actor);
   if(roll.elapsed<roll.duration)return;
@@ -346,7 +410,7 @@ export class MapController {
   if(this.timer!==null||this.disposed)return;
   this.timer=setTimeout(()=>{
    this.timer=null;const deadline=performance.now()+2,pending=[...this.active.values()].filter(j=>j.planning||j.preparation);let allocated=pending.filter(j=>j.pathJob).length;
-   for(const job of pending){if(allocated>=4)break;if(job.planning&&!job.pathJob){try{job.pathJob=new (this.map.navigation?.mode==='continuous'?MapNavigationJob:MapPathJob)(this.map,this.index,job.start,job.goals,{allowVault:job.allowVault!==false,allowWater:job.swims===true});allocated++;}catch(error){job.planning=false;this.finish(job,error);}}}
+   for(const job of pending){if(allocated>=4)break;if(job.planning&&!job.pathJob){try{job.pathJob=new (this.map.navigation?.mode==='continuous'?MapNavigationJob:MapPathJob)(this.map,job.pathIndex,job.start,job.goals,{allowVault:job.allowVault!==false,allowWater:job.swims===true});allocated++;}catch(error){job.planning=false;this.finish(job,error);}}}
    const ready=pending.filter(j=>j.pathJob||j.preparation);this.pathCursor=(this.pathCursor??0)%Math.max(1,ready.length);
    for(let i=0;i<ready.length;i++){
     const job=ready[(this.pathCursor+i)%ready.length];
@@ -361,9 +425,12 @@ export class MapController {
  accept(job,result){
   if(this.active.get(job.actor)!==job)return;
   this.stats.expanded+=result.visited??0;
+  if(result.reason==='blocked-target'&&job.pathIndex.traffic&&job.goals.every(goal=>!trafficClear(job.pathIndex.traffic,goal,goal))){
+   this.finish(job,Object.assign(Error('Destination is occupied.'),{name:'OccupiedError'}));return;
+  }
   if(result.status!=='complete'||!result.path?.length){this.finish(job,Error(result.reason||'No route to destination.'));return;}
   const actor=this.actors.get(job.actor);
-  job.preparation=new MapRoutePreparation(this.index,actor,result.path,{allowVault:job.allowVault!==false,allowWater:job.swims===true});this.schedulePaths();
+  job.preparation=new MapRoutePreparation(job.pathIndex,actor,result.path,{allowVault:job.allowVault!==false,allowWater:job.swims===true});this.schedulePaths();
  }
  completePreparation(job){
   if(this.active.get(job.actor)!==job)return;
@@ -377,7 +444,7 @@ export class MapController {
 
  beginManualTraversal(job){
   const actor=this.actors.get(job.actor),jump=manualTraversalPlan(this.index,this.index.prop(job.manualTraversal.object),actor);
-  if(!jump||Math.hypot(actor.x-jump.entry.x,actor.y-jump.entry.y)>.08){this.finish(job,Error('Traversal exit became blocked.'));return;}
+  if(!jump||!trafficClear(this.trafficFor(actor),jump.landing,jump.landing)||Math.hypot(actor.x-jump.entry.x,actor.y-jump.entry.y)>.08){this.finish(job,Error('Traversal exit became blocked.'));return;}
   jump.start={x:actor.x,y:actor.y};jump.startZ=groundHeight(this.map,actor);job.jump=jump;job.route=null;job.motion=null;job.velocity=0;
   Object.assign(actor,{jumping:true,jumpProgress:0,vaultId:jump.object,traversalAction:jump.action,traversalProgress:0,facing:jump.heading,travelFacing:jump.heading,walking:false,running:false});
   this.emit({type:'map.traversal.started',actor:actor.id,object:jump.object,action:jump.action,x:actor.x,y:actor.y});
@@ -404,9 +471,9 @@ export class MapController {
     continue;
    }
    // Routed swimmers slow with depth and cannot run, exactly as steering does.
-   const actor=this.actors.get(job.actor),startX=actor.x,startY=actor.y,depth=job.swims?mapWaterDepth(this.map,actor.x,actor.y):0,speed=(actor.speed??3.5)*(job.gait==='run'&&depth===0?1.8:1)*(1-.45*depth),acceleration=speed*5;
+   const actor=this.actors.get(job.actor),startX=actor.x,startY=actor.y,depth=job.swims?mapWaterDepth(this.map,actor.x,actor.y):0,speed=this.speedFor(actor,depth?'walk':job.gait)*(1-.45*depth),acceleration=speed*5,liveIndex=trafficIndex(this.index,this.trafficFor(actor,4));
    if(depth===0&&this.map.navigation?.mode==='continuous'&&job.allowVault!==false){
-    const jump=planMapVault(this.index,actor,job.route,job.index,job.gait);
+    const jump=planMapVault(liveIndex,actor,job.route,job.index,job.gait);
     if(jump&&job.velocity>speed*.4&&Math.abs(angleDelta(actor.facing,jump.heading))<.6){
      job.jump=jump;actor.jumping=true;actor.jumpProgress=0;actor.vaultId=jump.object;actor.traversalAction=jump.action;actor.traversalProgress=0;actor.facing=actor.travelFacing=jump.heading;
      this.emit({type:'map.vault.started',actor:actor.id,object:jump.object,x:actor.x,y:actor.y,gait:job.gait});
@@ -431,8 +498,9 @@ export class MapController {
      // into its next segment merely because look-ahead spans that corner.
      // Keep translation within 38 degrees of body facing while it turns.
      if(d>1e-9&&Math.abs(angleDelta(actor.facing,Math.atan2(dy,dx)))>.65)break;
-     if(d>1e-9&&this.map.navigation?.mode==='continuous'&&!continuousSegmentClear(this.index,actor,{x:actor.x+dx/d*length,y:actor.y+dy/d*length},this.map.navigation.radius,{allowWater:job.swims===true})){
+     if(d>1e-9&&this.map.navigation?.mode==='continuous'&&!continuousSegmentClear(liveIndex,actor,{x:actor.x+dx/d*length,y:actor.y+dy/d*length},this.map.navigation.radius,{allowWater:job.swims===true})){
       // A short runway or blocked landing means detour, never walk through a rock.
+      if((job.replans=(job.replans??0)+1)>12){job.route=null;this.finish(job,Object.assign(Error('Route is occupied.'),{name:'OccupiedError'}));break;}
       job.allowVault=false;job.route=null;job.start={x:actor.x,y:actor.y};actor.walking=false;actor.running=false;job.velocity=0;this.requestPath(job);break;
      }
      if(d>1e-9){actor.x+=dx/d*length;actor.y+=dy/d*length;actor.phase=(actor.phase+length*Math.PI*2/((actor.stride??1)*(actor.running?1.4:1)))%(Math.PI*2);actor.travelFacing=Math.atan2(dy,dx);}
@@ -463,7 +531,7 @@ export class MapController {
   const actors=[],routeSegments=[],jobs=[...this.active.values()],job=jobs.find(j=>j.kind!=='face'&&(routeActor===undefined||j.actor===routeActor)),segments=new Set();let candidateActors=0;
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const key=x+','+y;
-   for(const id of this.actorChunks.get(key)||[]){candidateActors++;const a=this.actors.get(id),p=projectMap(this.map,a);if(p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom)actors.push({...a});}
+   for(const id of this.actorChunks.get(key)||[]){candidateActors++;const a=this.actors.get(id);if(a.indoors)continue;const p=projectMap(this.map,a);if(p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom)actors.push({...a});}
    for(const i of job?.routeChunks?.get(key)||[])if(job?.route&&i>=job.index)segments.add(i);
   }
   for(const i of [...segments].sort((a,b)=>a-b)){const from=i===job.index?this.actors.get(job.actor):job.route[i-1],to=job.route[i],a=projectMap(this.map,from),b=projectMap(this.map,to);if(Math.max(a.x,b.x)>=left&&Math.min(a.x,b.x)<=right&&Math.max(a.y,b.y)>=top&&Math.min(a.y,b.y)<=bottom)routeSegments.push({from:{x:from.x,y:from.y},to:{...to},offset:(job.routeOffsets?.[i-1]??0)+(i===job.index?Math.hypot(from.x-job.route[i-1].x,from.y-job.route[i-1].y):0)});}

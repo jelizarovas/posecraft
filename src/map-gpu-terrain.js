@@ -26,7 +26,7 @@ export function createMapGpuTerrain(map,doc,art,{onUpdate}={}){
   function schedule(){if(!handle&&!disposed&&pending)handle=scheduler.setTimeout(work,0);}
   return{
     draw(gpu,visible,{view}={}){
-      clock++;plan=[];const wanted=new Map();
+      clock++;plan=[];pending=false;const wanted=new Map();
       for(const tile of visible){const e=entry(tile);if(view&&(e.right<view.x||e.left>view.x+view.width||e.bottom<view.y||e.top>view.y+view.height))continue;
         const {chunkX:x,chunkY:y,key}=e;if(wanted.has(key))continue;let chunk=chunks.get(key);
         if(!chunk){const entries=[];for(let gy=y;gy<Math.min(y+8,map.height);gy++)for(let gx=x;gx<Math.min(x+8,map.width);gx++){const candidate=entry({x:gx,y:gy,terrain:map.terrain[gy*map.width+gx]});if(candidate.level===e.level)entries.push(candidate);}
@@ -36,12 +36,16 @@ export function createMapGpuTerrain(map,doc,art,{onUpdate}={}){
       for(const chunk of [...wanted.values()].sort((a,b)=>a.level-b.level||a.x+a.y-b.x-b.y)){
         plan.push(...chunk.entries);
         if(chunk.images&&chunk.entries.every((entry,index)=>ready(entry)&&entry.image===chunk.images[index])){gpu.drawQuads(chunk.items);continue;}
-        const images=chunk.entries.map(e=>ready(e)?e.image:preview(e));
+        const images=chunk.entries.map(entry=>{
+          if(ready(entry))return entry.image;
+          if(!entry.untextured)pending=true;
+          return preview(entry);
+        });
         if(!chunk.images||images.some((image,i)=>image!==chunk.images[i])){
           chunk.images=images;chunk.items=chunk.entries.map((e,i)=>{const shade=e.shade,tint=shade<0?[1+shade*.92,1+shade*.84,1+shade*.87,1]:[1+shade*.68,1+shade*.43,1+shade*.18,1];return{image:images[i],points:e.points,inset:ready(e)?4/e.image.width:0,tint};});
         }gpu.drawQuads(chunk.items);
       }
-      pending=plan.some(e=>!ready(e)&&!e.untextured);schedule();
+      schedule();
       // Retain nearby geometry across camera reversals, with a fixed upper cap.
       if(tiles.size>12000){for(const [key,chunk]of chunks)if(chunk.used<clock){chunks.delete(key);for(const e of chunk.entries)tiles.delete(e.tile.y*map.width+e.tile.x);if(tiles.size<=10000)break;}}
     },

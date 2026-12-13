@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {startVillageLife} from '../examples/map-village-life.js';
+import {createVillageBall} from '../src/map-npc-renderer.js';
+import {projectMap} from '../src/map.js';
 import {createTownMap} from '../examples/town-map.js';
 import {MapController} from '../src/map-runtime.js';
 
@@ -64,6 +66,33 @@ test('farmers till and carriers expose a wheelbarrow trip to the granary',async(
  assert.ok(f.presentations.some(item=>item.action==='carry'&&item.carrying==='wheelbarrow'));assert.equal(life.state().actors.carrier.action,'harvest');life.dispose();
 });
 
+test('both children trap the same grounded ball between alternating passes',async()=>{
+ const {view,document,clock}=fixture([actor('pip','child',null,0,10),actor('wren','child',null,2,10)]);
+ const life=startVillageLife(view,{document,...clock,initialDelay:10,dwellMs:1000,intervalMs:200});
+ const possession=()=>{
+  const owners=Object.values(life.state().actors).filter(state=>state.ball||state.carrying==='ball');
+  assert.equal(owners.length,1);return owners[0];
+ };
+ const map={tileSize:{width:64,height:32}},sprite=createVillageBall(map);
+ let parked=possession().ball.from;
+ for(const id of ['pip','wren','pip','wren']){
+  clock.advance(id==='pip'&&clock.now()===0?10:200);await flush(20);
+  const {ball,carrying}=possession();assert.equal(ball.ownerId,id);assert.equal(carrying,null);
+  assert.deepEqual(ball.from,parked);
+  for(let tick=0;tick<=20;tick++){
+   sprite.update(ball,tick/20,false);
+   const ground=projectMap(map,sprite);
+   assert.equal(sprite.bounds.y+11,ground.y);
+   assert.ok(sprite.x>=Math.min(ball.from.x,ball.to.x)&&sprite.x<=Math.max(ball.from.x,ball.to.x));
+  }
+  assert.equal(sprite.x,ball.to.x);assert.equal(sprite.y,ball.to.y);
+  sprite.update(ball,.6,true);assert.equal(sprite.x,ball.from.x);
+  clock.advance(1000);await flush();parked=possession().ball.from;
+  assert.deepEqual(parked,ball.to);assert.equal(possession().carrying,'ball');
+ }
+ life.dispose();assert.ok(Object.values(life.state().actors).every(state=>!state.ball&&!state.carrying));
+});
+
 test('children play ball and visibility pauses the one shared schedule',async()=>{
  const f=fixture([actor('child-a','child',null,0,10),actor('child-b','child',null,6,10)]),life=startVillageLife(f.view,{seed:9,initialDelay:50,dwellMs:100,document:f.document,...f.clock});
  assert.equal(f.clock.pending(),1);f.document.hidden=true;f.listeners.get('visibilitychange')();f.clock.advance(500);await flush();assert.equal(f.calls.length,0);
@@ -96,8 +125,8 @@ test('free-range chickens do not travel to an unrelated pasture gate to escape',
  f.clock.advance(0);await flush(40);assert.ok(!f.events.some(e=>e.type==='village.escape'));assert.ok(!f.calls.some(c=>c.id==='herder'));life.dispose();
 });
 
-function realFixture(ids){
- const map=createTownMap(),keep=new Set(ids);for(const spec of map.actors)if(spec.npc&&!keep.has(spec.id))delete spec.npc;
+function realFixture(ids,map=createTownMap()){
+ const keep=new Set(ids);for(const spec of map.actors)if(spec.npc&&!keep.has(spec.id))delete spec.npc;
  const controller=new MapController(map,{execution:'main'}),presentations=new Map(),events=[];let time=0,next=0;const timers=new Map();
  const clock={now:()=>time,setTimer(fn,delay){const id=++next;timers.set(id,{fn,due:time+delay});return id;},clearTimer:id=>timers.delete(id),advance(ms){time+=ms;for(const[id,timer]of [...timers].sort((a,b)=>a[1].due-b[1].due))if(timer.due<=time){timers.delete(id);timer.fn();}}};
  const document={hidden:false,addEventListener(){},removeEventListener(){}},view={controller,setActorPresentation(id,state){presentations.set(id,state);}};
@@ -107,6 +136,66 @@ async function driveReal(f,predicate,limit=12000){
  for(let step=0;step<limit;step++){f.clock.advance(50);f.controller.advance(.1);if(step%20===0)await new Promise(resolve=>setTimeout(resolve,0));else await Promise.resolve();if(predicate())return;}
  assert.fail('real map routine did not reach its expected state');
 }
+
+test('town children run to a pass, throw, hide behind props, seek and race home',async()=>{
+ const map=createTownMap(),kids=map.actors.filter(item=>item.npc?.species==='child');
+ assert.ok(kids.length>=4);
+ const fixture=realFixture(kids.map(child=>child.id),map),games=[],errors=[];
+ const life=startVillageLife(fixture.view,{...fixture.clock,document:fixture.document,seed:12,maxConcurrent:2,onError:error=>errors.push(error.message),onEvent:event=>{if(event.type==='village.game')games.push(event);}});
+ try{
+  const ran=new Set();let caught=false;
+  await driveReal(fixture,()=>{
+   const state=life.state(),actors=Object.values(state.actors);
+   assert.ok(state.active<=2);assert.ok(actors.filter(item=>item.ball).length<=1);
+   for(const [id,item] of Object.entries(state.actors))if(item.action==='run')ran.add(id);
+   if(actors.some(item=>item.ball?.arc))caught=actors.some(item=>item.action==='catch-ball');
+   return games.some(event=>event.game==='home')&&games.at(-1).game==='kick';
+  });
+  assert.equal(caught,true);assert.equal(ran.size,kids.length);
+  const hide=games.find(event=>event.game==='hide');assert.ok(hide.covers.length>=2);
+  assert.ok(hide.covers.every(id=>map.props.some(prop=>prop.id===id)));assert.ok(games.some(event=>event.game==='seek'));
+  assert.deepEqual(errors,[]);
+ }finally{life.dispose();fixture.controller.dispose();}
+});
+
+test('a throw rises above its grounded shadow and lands at the receiver',()=>{
+ const map={tileSize:{width:64,height:32}},sprite=createVillageBall(map),ball={arc:true,duration:1,from:{x:1,y:2},to:{x:4,y:2}};
+ sprite.update(ball,.53,false);assert.ok(sprite.bounds.height>48);assert.equal(sprite.bounds.y+sprite.bounds.height-2,projectMap(map,sprite).y);
+ sprite.update(ball,1,false);assert.equal(sprite.bounds.height,13);assert.equal(sprite.x,4);
+ sprite.update(ball,.53,true);assert.equal(sprite.bounds.height,13);assert.equal(sprite.x,1);
+});
+
+test('five children rotate possession and a greeting cancels an airborne pass',async()=>{
+ const scene=fixture(['a','b','c','d','e'].map(id=>actor(id,'child',null,0,10)));
+ const life=startVillageLife(scene.view,{...scene.clock,document:scene.document});
+ try{
+  scene.clock.advance(0);await flush(30);
+  assert.equal(scene.calls.filter(call=>call.kind==='move').length,4);
+  for(const id of ['a','b']){
+   assert.equal(life.state().actors[id].action,'play-ball');
+   scene.clock.advance(1700);await flush();scene.clock.advance(250);await flush(30);
+  }
+  assert.equal(life.state().actors.c.action,'throw-ball');assert.equal(life.state().actors.d.action,'catch-ball');
+  assert.equal(life.greet('d',{x:4,y:12}),true);await flush(30);
+  assert.equal(life.state().actors.d.action,'social');
+  assert.ok(Object.values(life.state().actors).every(item=>!item.ball));
+  scene.clock.advance(300);await flush(30);
+  assert.equal(life.state().actors.d.action,'social');assert.equal(life.state().actors.a.action,'play-ball');
+ }finally{life.dispose();}
+});
+
+test('a greeting interrupts a group sprint and releases reservations before bedtime',async()=>{
+ const kids=['a','b','c','d'].map(id=>actor(id,'child',null,0,10));
+ const scene=fixture(kids,{hold:true});
+ const life=startVillageLife(scene.view,{...scene.clock,document:scene.document,economy:true,savedEconomy:{version:1,hour:20.9}});
+ try{
+  scene.clock.advance(0);await flush();assert.equal(scene.pending.length,3);
+  assert.equal(life.greet('b',{x:1,y:1}),true);await flush(30);scene.clock.advance(0);await flush();
+  assert.ok(scene.pending.slice(0,3).every(job=>job.signal.aborted));assert.equal(life.state().actors.b.action,'social');
+  scene.clock.advance(4000);await flush();scene.clock.advance(2000);await flush();
+  assert.ok(Object.values(life.state().actors).every(item=>item.action==='return-home'&&!item.ball));
+ }finally{life.dispose();}
+});
 
 test('real MapController approaches care props, granary, and the broken pasture gate',async t=>{
  await t.test('same-species partners meet, face, and hold their shared dwell',async()=>{

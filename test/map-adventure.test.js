@@ -4,6 +4,13 @@ import {expedition,sites,camps,supplies,chest} from '../examples/map-adventure.j
 import {createTownMap} from '../examples/town-map.js';
 import {MapIndex,approachTiles} from '../src/map.js';
 
+test('deliveries survive resume and invalid mixed cargo credits nothing',()=>{
+  const game=expedition();
+  game.deliver({wood:2});game.deliver({gold:8});
+  assert.throws(()=>game.deliver({gold:1,wood:-1}),/Invalid delivery/);
+  assert.deepEqual(expedition(JSON.parse(JSON.stringify(game.snapshot()))).bag,{gold:98,wood:2,stone:0});
+});
+
 test('expedition sites have entrances and supplies and guards stand on open ground',()=>{
   const map=createTownMap(),index=new MapIndex(map);
   for(const place of [...sites,chest])assert.ok(approachTiles(map,index,index.prop(place.id)).length,place.id);

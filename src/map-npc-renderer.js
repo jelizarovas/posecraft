@@ -1,4 +1,4 @@
-import {projectMap} from './map.js';
+import {groundHeight,projectMap} from './map.js';
 import {mapActorGait,sampleMapActor} from './map-character.js';
 import {getAuthenticCast, resolveAuthenticAction} from './map-cast.js';
 
@@ -52,7 +52,12 @@ function drawAnimal(ctx,map,actor,appearance,reduced,options){
     const {image,x,y,width,height,spec}=options.liveFrame,point=projectMap(map,actor);
     const scale=map.tileSize.width/64*finite(appearance.scale,1);
     ctx.save();ctx.translate(point.x,point.y);ctx.scale(scale,scale);
-    if(options.shadow!==false)drawShadow(ctx,spec.width*.24);
+    if(options.shadow!==false){
+      const contacts=options.liveFrame.contacts;
+      if(contacts){
+        for(const spot of contacts)ellipse(ctx,spot.x,spot.y,spot.width,spot.width*.39,'rgba(20,31,23,.24)');
+      }else drawShadow(ctx,spec.width*.24);
+    }
     ctx.translate(0,-finite(actor.lift)*map.tileSize.height/scale);
     ctx.drawImage(image,x,y,width,height,-spec.width*spec.anchorX,-spec.height*spec.anchorY,spec.width,spec.height);
     ctx.restore();return true;
@@ -113,8 +118,50 @@ function drawWheelbarrow(ctx,sample,style){
   for(const[lateral,depth,height,color]of produce){const p=sample.point(lateral,depth,height);ellipse(ctx,p.x,p.y,1.35,1.45,color);}
 }
 function drawHoe(ctx,sample,time=0){const hand=sample.limbs[1].hand,swing=Math.sin(time*5)*5,tip=sample.point(4,18+swing,Math.max(0,swing));line(ctx,hand,tip,'#755333',2);line(ctx,{x:tip.x-4,y:tip.y+1},{x:tip.x+4,y:tip.y-1},'#454b43',2.5);}
-function drawBall(ctx,sample,presentation){const cycle=(Math.sin(finite(presentation?.time,sample.phase)*3.2)+1)/2,t=finite(presentation?.progress,cycle),p=sample.point(8+(t-.5)*8,8,3+Math.sin(t*Math.PI)*12);ellipse(ctx,p.x,p.y,4.1,4.1,'#d96843');ctx.strokeStyle='#f0c86a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,TAU);ctx.stroke();}
-function drawSharedBall(ctx,map,actor,presentation){const ball=presentation?.ball;if(!ball?.from||!ball?.to||(ball.ownerId&&ball.ownerId!==actor.id))return false;const start=Number.isFinite(ball.startTime)?ball.startTime:0,duration=Math.max(.01,finite(ball.duration,Number.isFinite(ball.endTime)?ball.endTime-start:1)),elapsed=Number.isFinite(ball.startTime)?finite(presentation.time)-start:finite(presentation.age),t=clamp(Number.isFinite(ball.progress)?ball.progress:elapsed/duration,0,1),from=projectMap(map,ball.from),to=projectMap(map,ball.to),x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t-Math.sin(t*Math.PI)*map.tileSize.height*.85,r=map.tileSize.width/64*4;ellipse(ctx,x,y,r,r,'#d96843');ctx.strokeStyle='#f0c86a';ctx.lineWidth=Math.max(1,r*.22);ctx.beginPath();ctx.arc(x,y,r*.62,0,TAU);ctx.stroke();return true;}
+let ballSprite;
+function leatherBall(){
+  const canvas=makeCanvas(48,48),paint=canvas.getContext('2d');
+  paint.translate(24,24);
+  ellipse(paint,0,0,23,23,'#60372a');
+  ellipse(paint,0,0,21,21,'#dc5931');
+  paint.strokeStyle='#ffde99';paint.lineWidth=5;
+  for(const side of [-1,1]){
+    paint.beginPath();paint.moveTo(side*6,-19);paint.bezierCurveTo(side*19,-10,side*19,10,side*6,19);paint.stroke();
+  }
+  paint.strokeStyle='#913524';paint.lineWidth=2;
+  paint.beginPath();paint.moveTo(-21,0);paint.quadraticCurveTo(0,9,21,0);paint.stroke();
+  return canvas;
+}
+
+export function createVillageBall(map){
+  const scale=map.tileSize.width/64,radius=5*scale;
+  const bounds={x:0,y:0,width:14*scale,height:13*scale};
+  let spin=0,lift=0;
+  const item={draw(ctx){
+    if(!ballSprite)ballSprite=leatherBall();
+    ctx.save();ctx.translate(bounds.x+7*scale,bounds.y+bounds.height-2*scale);ctx.scale(scale,scale);
+    ctx.save();ctx.globalAlpha*=1-lift/80;
+    ellipse(ctx,0,0,6,2,'rgba(54,36,17,.32)');
+    ellipse(ctx,0,0,3.5,1,'rgba(54,36,17,.45)');
+    ctx.restore();ctx.translate(0,-5-lift);ctx.rotate(spin);ctx.drawImage(ballSprite,-5,-5,10,10);ctx.rotate(-spin);
+    ctx.beginPath();ctx.arc(0,0,4.75,-.55,2.6);ctx.quadraticCurveTo(2,3.4,4.05,-2.48);
+    ctx.fillStyle='rgba(74,24,13,.32)';ctx.fill();
+    ellipse(ctx,-1.5,-2.4,1.6,.9,'rgba(255,248,207,.64)');ctx.restore();
+  }};
+  return {id:Symbol('village-ball'),worldItem:item,bounds,x:0,y:0,update(ball,age,reduced){
+    const from=ball.from,to=ball.to??from;
+    const duration=Math.max(.01,ball.duration??1),kick=Math.min(.16,duration*.2);
+    const phase=reduced?0:clamp((age-kick)/(duration*.9-kick),0,1);
+    const travel=ball.arc?phase:phase*(1.55-.55*phase);
+    lift=ball.arc&&!reduced?11*clamp(Math.min(age/kick,(duration-age)/(.1*duration)),0,1)+112*phase*(1-phase):0;
+    bounds.height=(13+lift)*scale;
+    this.x=from.x+(to.x-from.x)*travel;this.y=from.y+(to.y-from.y)*travel;
+    const center=(this.x-this.y)*map.tileSize.width/2;
+    spin=center/radius;
+    bounds.x=center-7*scale;
+    bounds.y=(this.x+this.y-2*groundHeight(map,this))*map.tileSize.height/2-(11+lift)*scale;
+  }};
+}
 function drawBasket(ctx,sample,style){const p=sample.limbs[1].hand;polygon(ctx,[{x:p.x-5,y:p.y},{x:p.x+5,y:p.y},{x:p.x+4,y:p.y+6},{x:p.x-4,y:p.y+6}],'#a8783f','#5d4228');ctx.beginPath();ctx.arc(p.x,p.y,5,Math.PI,TAU);ctx.strokeStyle=style.dark;ctx.lineWidth=1.3;ctx.stroke();}
 function drawSocial(ctx,sample,time){const hand=sample.limbs[1].hand,raise={x:hand.x+Math.sin(time*6)*2,y:hand.y-9};line(ctx,hand,raise,'#d5a17a',3);}
 function rasterSample(source){const map=p=>({x:p.x,y:p.y*1.48,depth:p.depth}),point=(...args)=>map(source.point(...args));return{...source,point,limbs:source.limbs.map(limb=>({...limb,hand:map(limb.hand),elbow:map(limb.elbow),shoulder:map(limb.shoulder)}))};}
@@ -135,13 +182,18 @@ function drawVillager(ctx,map,actor,definition,reduced,options){
   ctx.save();ctx.translate(position.x,position.y-finite(actor.lift)*map.tileSize.height);ctx.scale(mapScale*bodyScale,mapScale*bodyScale);
   if(!options.liveFrame&&appearance.hat&&appearance.hat!=='none')drawHat(ctx,joints(),appearance.hat,style,bodyScale<.9);
   if(!options.liveFrame){
+    if(action==='chop'){
+      const hand=joints().limbs[1].hand,lift=reduced?0:Math.max(0,Math.sin((presentation.age??0)*TAU-.75));
+      const tip=joints().point(0,21-15*lift,12+23*lift);
+      line(ctx,hand,tip,'#814626',3);
+      line(ctx,{x:tip.x-3,y:tip.y-3},{x:tip.x+3,y:tip.y+3},'#4a565c',5);
+    }
     if(carrying==='wheelbarrow'||action==='harvest')drawWheelbarrow(ctx,joints(),style);
     if(carrying==='farmhoe'||carrying==='hoe'||action==='hoe'||action==='till')drawHoe(ctx,joints(),actor.walking||reduced?0:time);
   }
-  if(carrying==='ball'&&!presentation.ball)drawBall(ctx,joints(),presentation);
   if(carrying==='basket'||carrying==='produce')drawBasket(ctx,joints(),style);
   if(!options.liveFrame&&(action==='social'||action==='wave'))drawSocial(ctx,joints(),time);
-  ctx.restore();drawSharedBall(ctx,map,actor,presentation);return true;
+  ctx.restore();return true;
 }
 
 const authenticImages = new Map();
@@ -224,10 +276,6 @@ function drawAuthenticActor(ctx, map, actor, definition, authentic, reduced, opt
   ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
   ctx.restore();
 
-  if (authentic.id === 'npc-child-1') {
-    drawSharedBall(ctx, map, actor, presentation);
-  }
-
   return true;
 }
 
@@ -260,11 +308,7 @@ export function npcActorBounds(map,actor,definition,presentation){
       return{x:p.x-34*scale,y:p.y-lift-74*scale,width:68*scale,height:94*scale+lift};
     }
   }
-  let bounds={x:p.x-width*.62-extra,y:p.y-lift-height-extra,width:width*1.24+extra*2,height:height+extra*1.5+lift};
-  const ball=presentation?.ball;if(ball?.from&&ball?.to&&(!ball.ownerId||ball.ownerId===actor.id)){
-    const a=projectMap(map,ball.from),b=projectMap(map,ball.to),radius=map.tileSize.width/64*5,arc=map.tileSize.height*.85+radius,left=Math.min(bounds.x,a.x-radius,b.x-radius),top=Math.min(bounds.y,a.y-arc,b.y-arc),right=Math.max(bounds.x+bounds.width,a.x+radius,b.x+radius),bottom=Math.max(bounds.y+bounds.height,a.y+radius,b.y+radius);bounds={x:left,y:top,width:right-left,height:bottom-top};
-  }
-  return bounds;
+  return {x:p.x-width*.62-extra,y:p.y-lift-height-extra,width:width*1.24+extra*2,height:height+extra*1.5+lift};
 }
 
 /** Clears the small shared style cache; useful for long-lived hot-reload hosts. */

@@ -106,59 +106,97 @@ def wolf():
     form(-9.9, 14.33, 2.86, 1.81, black, shine=.58, taper=-.45)
 
 
-def slime():
-    shadow(15)
-    jelly = '063643 0bb28a c6fc5a'
-    form(0, 10, 13.6, 11.9, jelly, shine=1.12, taper=.24)
-    form(-6*direction, 17.6, 2.45, .91, '91db66 ffffc2 ffffff', 36*direction, .85)
-    form(-9*direction, 15, .71, .79, cream, shine=1)
-    for offset, lift, size in [(-10, 3, 5), (8, 2, 6), (-2, 1.4, 6.2)]:
-        form(offset, lift, size, 3.4, '07434b 1bb584 a1ea50', shine=.51)
-    for offset, lift, size in [(8,13,1.3), (6,16,.74), (-11,8,.75), (10,9,.55), (2,19,.7), (6,6,.91)]:
-        form(offset, lift, size, size, jelly, shine=1)
-    for offset, tilt in [(-8.4,-23), (1.4,23)]:
-        form(offset, 11.2, 3.36, 1.91, '06413a 31bb72 a8ec53', tilt)
-        form(offset, 11.6, 2.86, 1.76, black, tilt, .31)
-    form(-3.7, 7, 2.4, 1.26, black)
-    form(-2.7, 6.8, .61, 1, cream, taper=-.8)
-    form(-2, 21.8, 2.45, 5.4, '15452e 498c24 d2ee5b', 51, .38, taper=.54)
-    form(2.4, 22.1, 1.95, 4.4, '164534 408e37 cceb63', -56, .48, taper=.66)
+leather = '201519 643723 b67943'
+cloth = '171825 38313a 70605b'
+russet = '451722 9d3122 ed7640'
+moss = '172429 435341 8f9658'
+skin = '542723 b65d38 f3b873'
+brass = '492415 b87530 ffdb7e'
 
 
-def beetle():
-    shadow(18)
-    shell = '3a122c c22c20 ffb340'
+def fold(palette, *vertices):
+    shades = list(map(pigment, palette.split()))
+    bounds = [point(*vertex) for vertex in vertices]
+    mask = Image.new('1', canvas.size)
+    ImageDraw.Draw(mask).polygon(bounds, 1)
+    left, top, right, bottom = mask.getbbox()
+    pixels = canvas.load()
+    for row in range(top, bottom):
+        for column in range(left, right):
+            if mask.getpixel((column, row)):
+                side = (column-left)/(right-left)
+                rise = (bottom-row)/(bottom-top)
+                weave = .08*sin(23*side+3*rise)+random.gauss(0, .06)
+                value = max(0, min(1, .25+.64*rise-.22*side+weave))
+                pair = 0 if value < .5 else 1
+                pixels[column, row] = tuple(map(int, mix(*shades[pair:pair+2], 2*value-pair)))
+
+
+def outlaw(chief=False):
+    shadow(11)
+    coat = leather if chief else moss
+    breadth = 9 if chief else 7
+    fold(cloth, (-6, 26), (7, 27), (12, 9), (7, 11), (4, 7), (-8, 10))
     for sign in [-1, 1]:
-        for index in range(3):
-            joint = sign*(13+index*1.6)
-            level = 6+index*4
-            form(joint-sign*3, level+1, 5, 1.52, iron, -sign*14, .52)
-            form(joint+sign, level-2.6, 1.45, 4.1, iron, sign*28, .5, taper=-.68)
-            form(joint, level, 1.62, 1.66, '381b2f 8a3b30 e8a148', shine=.65)
-    form(2, 12, 14, 11.1, iron, 12, .45)
-    form(.4, 16, 12.4, 9.65, shell, 12, .76)
-    form(3, 15.9, 1.9, 10.4, black, -32)
-    form(9.1, 14.9, 6.7, 10.35, shell, -32, .88)
-    for offset, lift, size in [(9,15,2.31),(12,19,1.43),(12.5,11,1.31),(-3,19,2.36),(2,22,1.43)]:
-        form(offset, lift, size, size*.9, iron, shine=.37)
-    form(-4, 11, 10.7, 7.26, '2a162d 652331 e39951', 9, .55)
-    form(-5, 9, 9.95, 7.2, iron, 9, .52)
-    for offset, tilt in [(-12,-22),(-2,23)]:
-        form(offset, 8.45, 2.8, 1.66, black, tilt)
-        form(offset, 8.4, 2.09, .96, gold, tilt, .67)
-        form(offset+1, 3, 1.41, 3.9, cream, -tilt*1.6, .45, taper=-.72)
-    form(-9, 14, 2.21, 8.53, iron, 22, .51, taper=.28)
-    form(-13.35, 22.35, 1.16, 4.4, iron, 28, .53, taper=.76)
-    form(-10.24, 22.11, 1.22, 3.99, iron, -31, .53, taper=.74)
+        foot = sign*(6 if chief else 5)
+        form(foot*.7, 10, 3, 6, cloth, sign*17)
+        form(foot, 5, 2.5, 4.6, leather, sign*7)
+        form(foot, 7, 2.9, 1.45, leather)
+        form(foot-1, 1.5, 3.45, 1.95, leather)
+    form(0, 21, breadth, 9, coat, taper=-.15)
+    fold(coat, (-6, 21), (6, 21), (breadth, 11), (0, 12), (-2, 15), (-3, 11), (-breadth, 12))
+    fold(leather, (4, 29), (7, 27), (-5, 17), (-7, 19))
+    form(0, 17, breadth, 1.9, black, -5)
+    form(-2, 17, 1.5, 1.35, brass, shine=.4)
+    form(4, 15, 2.7, 3, leather)
+    form(4, 16, 2.8, 1.3, leather, shine=.12)
+    for sign in [-1, 1]:
+        elbow = sign*breadth
+        form(elbow, 22, 3.1, 5.7, coat, sign*19)
+        if not chief and sign == -1 and direction == 1:
+            form(-11, 19, 5, 2.4, leather, -11)
+            form(-16, 20, 3, 1.6, skin, -9)
+            form(-14.8, 21, .9, 1.6, skin, 32)
+            continue
+        form(elbow, 18, 2.7, 3.6, leather, -sign*21)
+        form(elbow-sign, 15, 2.1, 2.55, skin)
+    if chief:
+        form(0, 27, 11.5, 4.5, cream, -8, fur=1.25)
+        form(1, 29, 9.5, 4.5, iron, -8, fur=1.1)
+        form(6, 24, 1.7, 1.7, brass, shine=.6)
+        form(0, 33, 7, 7.4, leather, fur=.6)
+    else:
+        fold(moss, (-10, 25), (-5, 32), (5, 32), (11, 22), (3, 24), (-2, 21))
+        fold(moss, (-6, 37), (3, 42), (10, 34), (7, 30), (5, 26))
+        form(0, 33, 8, 8.9, moss, 9, taper=.18)
+        form(-1.3, 32, 6.5, 6.9, black)
+    form(-1.6, 32, 5.4, 5.8, skin)
+    for offset, tilt in [(-4.6, -21), (.6, 21)]:
+        form(offset, 32.6, 1.2, .93, black)
+        form(offset, 34, 2, .72, leather, tilt)
+    if chief:
+        form(-1, 27, 5.7, 5.2, leather, -9, fur=.95, taper=-.35)
+        form(-2, 28, 2, .7, black)
+        form(1, 38, 7, 4, russet, -15)
+        form(0, 36, 7.6, 2.1, russet, -6)
+    else:
+        fold(russet, (-7, 30), (5, 31), (7, 26), (-2, 22), (-7, 27))
+        form(-1, 29, 6.5, 1.9, russet, 6)
+        fold(russet, (4, 28), (8, 27), (12, 19), (8, 21))
+    form(-2.5, 30.8, 1.5, 1.45, skin)
 
 
-for index, (paint, poses) in enumerate([
-    (wolf, [(-7, 18, -.7), (0, 0, .98)]),
-    (slime, [(-2, 18, .87), (-10, 3, -.91), (10, 0, .69)]),
-    (beetle, [(-7, 18, -.74), (3, 0, .96)]),
+def captain():
+    outlaw(chief=True)
+
+
+for index, poses in enumerate([
+    [(wolf, -7, 18, -.7), (wolf, 0, 0, .98)],
+    [(outlaw, 0, 0, .73)],
+    [(outlaw, -12, 8, -.71), (captain, 3, 0, .78)],
 ]):
     canvas = Image.new('RGBA', (48*scale, 50*scale))
-    for horizontal, vertical, size in poses:
+    for paint, horizontal, vertical, size in poses:
         origin, floor = (24+horizontal)*scale, (44-vertical)*scale
         zoom, direction = abs(size)*scale, 1 if size > 0 else -1
         paint()

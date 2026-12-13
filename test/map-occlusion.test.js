@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MapOcclusionIndex,createCliffTopProps,mapActorArtBounds,mapPropOccludesActor} from '../src/map-depth.js';
+import {cliffDrawProps} from '../src/map-cliff-renderer.js';
+
+test('signed climb lift keeps the full body visible through only its own wall and lip',()=>{
+ const ladder={id:'ladder',kind:'decoration',x:4,y:5,width:3,height:3,traversal:{kind:'climb',endpoints:[{x:1.65,y:1.3},{x:1.35,y:.7}]}};
+ const map={width:12,height:12,tileSize:{width:64,height:32},terraces:[{x:5,y:5,width:2,height:1,heightOffset:7}],props:[ladder]};
+ const edges=cliffDrawProps(map).filter(prop=>prop.cliffFace.edge==='south'),tops=createCliffTopProps(map);
+ for(const traversalAction of ['climb-up','climb-down']){
+  const actor={x:5.48,y:5.96,lift:-3.2,vaultId:ladder.id,traversalAction};
+  const bounds=mapActorArtBounds(map,actor),standing=mapActorArtBounds(map,{...actor,lift:0});
+  assert.ok(bounds.y+bounds.height>=standing.y+standing.height+3.2*32-.001);
+  assert.equal(mapPropOccludesActor(ladder,actor,map),false);
+  for(const prop of [...edges,...tops]){
+   assert.equal(mapPropOccludesActor(prop,actor,map),prop.x!==5,prop.id);
+   assert.equal(mapPropOccludesActor(prop,{...actor,vaultId:null},map),true,prop.id);
+  }
+ }
+});
 
 test('long props do not hide actors beyond either camera-facing ground edge',()=>{
  const boat={id:'wreck',kind:'decoration',x:4,y:4,width:6,height:2,collision:{shape:'rect',x:0,y:0,width:6,height:2}};
@@ -38,6 +55,20 @@ test('low foliage covers a walker inside its planted footprint regardless of cen
  assert.equal(mapPropOccludesActor(wheat,{x:5,y:6.01}),false);
 });
 
+test('crop cover stays behind the whole ox rig without suppressing solid foreground',()=>{
+ const wheat={id:'wheat',kind:'decoration',x:4,y:4,width:2,height:2,occlusion:{mode:'low-foliage',lowerBodyFraction:.5}};
+ const tree={id:'tree',kind:'tree',x:5,y:5,width:1,height:1};
+ const team={id:'team',npc:{species:'ox'}},walker={id:'walker'};
+ const map={width:12,height:12,tileSize:{width:64,height:32},actors:[team,walker],props:[wheat,tree]};
+ const bounds={x:-100,y:60,width:200,height:200},index=new MapOcclusionIndex(map,map.props,bounds);
+ const position={x:4.9,y:4.9};
+ assert.equal(mapPropOccludesActor(wheat,{...team,...position}),false);
+ const foreground=index.foreground({id:team.id,...position},bounds);
+ assert.deepEqual(foreground.props,[tree]);
+ assert.deepEqual(foreground.silhouetteProps,[tree]);
+ assert.deepEqual(index.foreground({id:walker.id,...position},bounds).props,[wheat,tree]);
+});
+
 test('ground props always stay below walkers',()=>{
  const soil={id:'soil',kind:'decoration',x:4,y:4,width:1,height:1,occlusion:{mode:'ground'}};
  assert.equal(mapPropOccludesActor(soil,{x:4.1,y:4.1}),false);
@@ -51,4 +82,13 @@ test('raised terrace tops mask lower actors behind them but not actors in front 
  const hidden=index.foreground(behind,mapActorArtBounds(map,behind));assert.ok(hidden.props.some(prop=>prop.cliffTop));assert.ok(hidden.silhouetteProps.some(prop=>prop.cliffTop));
  assert.equal(index.foreground(front,mapActorArtBounds(map,front)).props.some(prop=>prop.cliffTop),false);
  assert.equal(index.foreground(upper,mapActorArtBounds(map,upper)).props.some(prop=>prop.cliffTop),false);
+ const edges=cliffDrawProps(map),solid=new MapOcclusionIndex(map,edges,viewport);
+ assert.equal(edges.filter(prop=>prop.cliffRim).length,4);
+ const crossing={x:3.3,y:3.3},cover=solid.foreground(crossing,mapActorArtBounds(map,crossing)).props;
+ assert.equal(cover.filter(prop=>prop.cliffTop).length,4);
+ assert.ok(!cover.some(prop=>prop.cliffRim));
+ const below={x:4,y:4},walls=solid.foreground(below,mapActorArtBounds(map,below)).props;
+ assert.ok(walls.some(prop=>prop.cliffFace?.edge==='east'));
+ assert.ok(walls.some(prop=>prop.cliffFace?.edge==='south'));
+ assert.ok(!solid.foreground(front,mapActorArtBounds(map,front)).props.length);
 });

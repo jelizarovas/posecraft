@@ -27,10 +27,10 @@ export interface MapActor extends MapPoint {
    sculpt?:Partial<Record<'jaw'|'brow'|'shoulders'|'waist'|'belly'|'hips'|'rump'|'ribs'|'brisket'|'forehead'|'muzzle',number>>;
    poses?:Partial<Record<'walk'|'run'|'jump',{at:number;nod:number;turn:number;swing:number}[]>>};
  id:string;name?:string;speed:number;color?:string;stride?:number;
- appearance?:({kind:'livestock';image:string}|{kind:'villager';palette:string;skin?:string;hat?:'none'|'straw'|'cap'|'hood';design?:'field'|'courier'|'mantle'|'shepherd'|'garden'|'mill'})&{
+ appearance?:({kind:'livestock';image:string}|{kind:'villager';palette:string;skin?:string;hat?:'none'|'straw'|'cap'|'hood';design?:'field'|'courier'|'mantle'|'shepherd'|'garden'|'mill'|'forester'|'warden'|'sentinel'})&{
   scale?:number;authentic?:boolean;authenticId?:string;
  };
- npc?:{species:'human'|'child'|'sheep'|'cow'|'chicken';role?:'farmer'|'carrier'|'herder'|'villager';home:MapRect};
+ npc?:{species:'human'|'child'|'sheep'|'cow'|'chicken'|'ox';role?:'farmer'|'carrier'|'herder'|'villager'|'forestry'|'patrol';home:MapRect};
 }
 export interface MapBird {id:string;species:'crow'|'eagle';home:MapPoint&{z:number};radius:number;seed?:number;roost?:'nest'|'branch'|'rock'}
 export interface MapSpriteClip {image:string;frames:number;directions:number;frameWidth:number;frameHeight:number;supportAnchors?:MapPoint[]|Array<Array<MapPoint|null>>;supportWindow?:[number,number]}
@@ -47,7 +47,7 @@ export interface MapImage {
 export interface MapArt {
   /** Direction rows, animation frame columns. Images describe a single frame's display size. */
   actors?:Record<string,{idle:MapSpriteClip;walk:MapSpriteClip;run:MapSpriteClip;jump?:MapSpriteClip;roll?:MapSpriteClip;vault?:MapSpriteClip;climbUp?:MapSpriteClip;climbDown?:MapSpriteClip}>;
-  /** At most 64 images. All referenced image IDs must exist. */
+  /** At most 70 images. All referenced image IDs must exist. */
   images: Record<string, MapImage>;
   /** Seeded stable variants for each prop kind. */
   props?: Partial<Record<MapProp['kind'], string[]>>;

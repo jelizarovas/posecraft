@@ -21,7 +21,10 @@ try{
     view.zoomTo(4);view.panTo(5.5,5);await view.ready;await new Promise(r=>setTimeout(r,600));
     return document.querySelector('#map canvas').getContext('2d').getImageData(0,0,640,480).data;
    }
-   const baseline=await render(false),cropOnly=await render(true,[]),covered=await render(true),foot=view.mapToScreen(actor);
+   const baseline=await render(false),covered=await render(true),foot=view.mapToScreen(actor);
+   view.setPlayerOutline(false);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const plain=document.querySelector('#map canvas').getContext('2d').getImageData(0,0,640,480).data;
+   view.setPlayerOutline(true);
    const art=loadMapArt({...map,props},{document});await art.ready;
    const visibleHeight=art.standingHeight('hero'),height=visibleHeight*map.tileSize.width/64*4;art.dispose();
    const cut=foot.y-height*source.occlusion.lowerBodyFraction;let changed=0,aboveCut=0,revealed=0;const edge=new Map();
@@ -29,9 +32,8 @@ try{
     const i=(y*640+x)*4,delta=Math.abs(baseline[i]-covered[i])+Math.abs(baseline[i+1]-covered[i+1])+Math.abs(baseline[i+2]-covered[i+2]);
     if(delta>35){changed++;if(y<Math.floor(cut)-1)aboveCut++;
      if(Math.abs(x-foot.x)<7&&!edge.has(x))edge.set(x,y);
-     const tint=[231,244,197],revealDelta=tint.reduce((sum,c,k)=>sum+Math.abs(covered[i+k]-(c*.66+cropOnly[i+k]*.34)),0);
-     if(revealDelta<8)revealed++;
     }
+    if(Math.abs(covered[i]-plain[i])+Math.abs(covered[i+1]-plain[i+1])+Math.abs(covered[i+2]-plain[i+2])>35)revealed++;
    }
    return{kind,changed,aboveCut,revealed,edgeRows:new Set(edge.values()).size,fraction:source.occlusion.lowerBodyFraction,visibleHeight};
   },kind);

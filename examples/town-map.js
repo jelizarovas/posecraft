@@ -1,9 +1,12 @@
 import {assertMap} from '../src/map.js';
+import {addWatch} from './map-watch.js';
 import {createWoodlandMap,woodlandArt} from './woodland-map.js';
 import {farmImages,farmPropBrushes} from './farm-assets.js';
 import {animalCareImages,animalCareBrushes,addAnimalCare} from './animal-care-assets.js';
 import {addVillageCast} from './village-cast.js';
 import {addCliffValley} from './cliff-valley.js';
+import {addTerraceLadders} from './terrace-ladders.js';
+import {addTownDistricts,districtBrushes,districtImages} from './town-districts.js';
 
 export const townImages={
  cottage:{src:'./assets/map/town/cottage.webp',width:342,height:228.001,anchorX:.5,anchorY:.78},
@@ -11,6 +14,7 @@ export const townImages={
  barn:{src:'./assets/map/town/barn.webp',width:450,height:300,anchorX:.5,anchorY:.79},
  wagon:{src:'./assets/map/town/wagon.webp',width:104,height:72,anchorX:.5,anchorY:.76},
  wheat:{src:'./assets/map/town/wheat.webp',width:72,height:48,anchorX:.5,anchorY:.63},
+ ...districtImages,
  ...farmImages
  ,...animalCareImages
 };
@@ -21,6 +25,7 @@ export const townPropBrushes=Object.freeze([
  {id:'town-barn',label:'Barn',prop:{kind:'house',art:'barn',width:6,height:4}},
  {id:'town-wagon',label:'Wagon',prop:{kind:'decoration',art:'wagon',width:1,height:3,collision:{shape:'rect',x:.18,y:.1,width:.64,height:2.8}}},
  {id:'town-wheat',label:'Wheat',prop:{kind:'decoration',art:'wheat',width:1,height:1,collision:{shape:'none'},occlusion:{mode:'low-foliage',lowerBodyFraction:.5}}},
+ ...districtBrushes,
  ...farmPropBrushes
  ,...animalCareBrushes
 ]);
@@ -46,14 +51,7 @@ export function createTownMap({width=128,height=128,seed=2026}={}){
  map.props=map.props.filter(prop=>!overlaps(prop,protectedCenter)&&!['village-house','village-chest'].includes(prop.id));
  const paint=(x,y,w,h,value=1)=>{for(let row=y;row<y+h;row++)for(let column=x;column<x+w;column++)map.terrain[row*width+column]=value;};
  paint(protectedCenter.x,protectedCenter.y,protectedCenter.width,protectedCenter.height,0);
- paint(cx-3,cy-3,7,7);
- paint(cx-18,cy-3,37,3);
- paint(cx-2,cy-14,3,25);
- paint(cx-17,cy-3,3,14);
- paint(cx-15,cy+8,29,3);
- paint(cx+11,cy-6,2,6);
- paint(cx-24,cy+4,10,2);
- paint(cx-24,cy-10,2,16);
+ addTownDistricts(map,cx,cy,paint);
 
  // The east creek stays beyond the village loop. Two grass-road crossings keep
  // it part of the town instead of turning it into a wall at the map edge.
@@ -97,7 +95,7 @@ export function createTownMap({width=128,height=128,seed=2026}={}){
   ['bush-field-3','decoration','editor-bush',cx-28,cy-11,.18],
   ['bush-field-4','decoration','editor-bush',cx-25,cy-11,.18],
   ['bush-cottage-west','decoration','editor-bush',cx-9,cy-8,.18],
-  ['bush-cottage-east','decoration','editor-bush',cx+8,cy-8,.18],
+  ['bush-cottage-east','decoration','editor-bush',cx+7,cy-7,.18],
   ['bush-south-1','decoration','editor-bush',cx-9,cy+4,.18],
   ['bush-south-2','decoration','editor-bush',cx-8,cy+4,.18]
  ];
@@ -175,6 +173,9 @@ export function createTownMap({width=128,height=128,seed=2026}={}){
 
  const sharedClips=structuredClone(woodlandArt.actors.hero);
  map.art={...structuredClone(woodlandArt),images:{...structuredClone(woodlandArt.images),...townImages,
+  road:{...woodlandArt.images.road,src:'./assets/map/terrain/cart-track.webp'},
+  setts:{src:'./assets/map/terrain/setts.webp',width:384,height:384,anchorX:0,anchorY:0},
+  roundel:{src:'./assets/map/terrain/roundel.webp',width:256,height:256,anchorX:0,anchorY:0},
   inn:{...structuredClone(woodlandArt.images.inn)},
   'editor-branches':{src:'./assets/map/editor/branches.webp',width:74,height:49.333,anchorX:.5,anchorY:.6},
   'editor-fence':{src:'./assets/map/editor/fence.webp',width:140,height:93.333,anchorX:.5,anchorY:.65},
@@ -201,7 +202,22 @@ export function createTownMap({width=128,height=128,seed=2026}={}){
  for(let x=-1;x<=ridge.width+1;x++)map.elevations[(ridge.y-1)*stride+ridge.x+x]=.2;
  for(let y=0;y<=1;y++)for(const x of [-1,ridge.width+1])map.elevations[(ridge.y+y)*stride+ridge.x+x]=y===0?.2:.1;
  for(let y=0;y<=ridge.height;y++)for(let x=0;x<=ridge.width;x++)map.elevations[(ridge.y+y)*stride+ridge.x+x]=y===0?.4:y===1?.2:0;
+ addTerraceLadders(map);
  addAnimalCare(map);
  addVillageCast(map);
+ for(const [id,name,x,y,palette,skin,hat] of [
+  ['npc-child-3','Lark',cx-.5,cy+3.5,'#348778','#895235','straw'],
+  ['npc-child-4','Kit',cx+1.5,cy+.5,'#ad4148','#ebba87','hood']
+ ]){
+  map.actors.push({id,name,x,y,speed:3.1,stride:1.6,npc:{species:'child',home:{x:cx-1,y:cy,width:5,height:4}},appearance:{kind:'villager',palette,skin,hat,scale:.66}});
+  map.art.actors[id]=sharedClips;
+ }
+ const forestryHome={x:cx+10,y:cy-3,width:6,height:3};
+ map.actors.push(
+  {id:'npc-forester',name:'Rowan',x:cx+11.5,y:cy-1.5,speed:2.2,stride:2.4,npc:{species:'human',role:'forestry',home:{...forestryHome}},appearance:{kind:'villager',design:'forester',palette:'#315e53',skin:'#a66e45',hat:'cap',scale:1.04}},
+  {id:'npc-ox',name:'Ox team',x:cx+14.5,y:cy-1.5,speed:2.2,stride:1.45,npc:{species:'ox',role:'forestry',home:{...forestryHome}},appearance:{kind:'livestock',image:'farm-cow',scale:1}}
+ );
+ map.art.actors['npc-forester']=sharedClips;
+ addWatch(map,sharedClips);
  return assertMap(map);
 }

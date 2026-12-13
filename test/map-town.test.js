@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {districtImages} from '../examples/town-districts.js';
 import {MapIndex,MapPathJob,approachTiles,assertMap} from '../src/map.js';
 import {createTownMap,townImages,townNpcRoutes,townPropBrushes} from '../examples/town-map.js';
 import {MapController} from '../src/map-runtime.js';
@@ -11,7 +13,7 @@ test('town generation is deterministic and preserves the reusable map schema',()
  const first=createTownMap(),second=createTownMap();
  assert.deepEqual(first,second);assert.equal(assertMap(JSON.parse(JSON.stringify(first))).id,'town-2026');
  assert.equal(first.width,128);assert.equal(first.height,128);
- assert.equal(first.props.filter(prop=>prop.kind==='house').length,8);
+ assert.equal(first.props.filter(prop=>prop.kind==='house').length,13);
  assert.ok(first.props.filter(prop=>prop.art==='wheat').length>=70);
  assert.ok(first.props.filter(prop=>prop.art==='wheat').every(prop=>prop.occlusion?.mode==='low-foliage'&&prop.occlusion.lowerBodyFraction===.5));
  for(const art of ['farm-pumpkin','farm-vegetables','farm-soil','farm-shack','farm-tools','farm-scarecrow','farm-poplar','farm-mine','farm-fence-broken','farm-coop','farm-sheep','farm-chicken','farm-cow'])assert.ok(first.props.some(prop=>prop.art===art)||first.actors.some(actor=>actor.appearance?.image===art),`${art} is represented in town`);
@@ -25,6 +27,37 @@ test('town generation is deterministic and preserves the reusable map schema',()
  assert.deepEqual([first.art.images.inn.width,first.art.images.oak.width,first.art.images.fir.width,first.art.images.birch.width],[248.4,220,170,175]);
  for(const [id,width,height] of [['cottage-west',4,3],['town-workshop',6,4],['town-barn',6,4],['village-house',4,3]]){
   const building=first.props.find(prop=>prop.id===id);assert.deepEqual([building.width,building.height],[width,height],`${id} keeps its scaled footprint`);
+ }
+});
+
+test('district sprites stay within transfer and decoded RGBA budgets',()=>{
+ let transfer=0,decoded=0;
+ for(const {src} of Object.values(districtImages)){
+  const bytes=readFileSync(new URL('../public/'+src,import.meta.url));
+  assert.equal(bytes.toString('ascii',12,16),'VP8X');
+  transfer+=bytes.length;
+  decoded+=(bytes.readUIntLE(24,3)+1)*(bytes.readUIntLE(27,3)+1)*4;
+ }
+ assert.ok(transfer<=200000,transfer+' bytes transferred');
+ assert.ok(decoded<=3*1024*1024,decoded+' bytes decoded');
+});
+
+test('all district frontages connect to the plaza on walkable roads after map round trip',()=>{
+ for(const size of [120,127,128]){
+  const map=assertMap(JSON.parse(JSON.stringify(createTownMap({width:size,height:size}))));
+  const index=new MapIndex(map),roads=new Set(),center=Math.floor(size/2),queue=[[center,center]];
+  for(const [column,row] of queue){
+   const key=row*size+column;
+   if(roads.has(key)||map.terrain[key]!==1||index.isBlocked(column,row))continue;
+   roads.add(key);
+   queue.push([column+1,row],[column-1,row],[column,row+1],[column,row-1]);
+  }
+  for(const id of ['town-inn','town-brewery','town-storehouse','town-memorial','town-washhouse','cottage-north','cottage-orchard','cottage-east','cottage-south']){
+   const site=map.props.find(prop=>prop.id===id);
+   assert.ok(site&&map.art.images[site.art],id);
+   assert.ok(!map.props.some(other=>other!==site&&overlap(other,site)),id+' has its own lot');
+   assert.ok(approachTiles(map,index,site).some(goal=>goal.y===site.y+site.height+.5&&roads.has(Math.floor(goal.y)*size+Math.floor(goal.x))),id+' has a road to its front');
+  }
  }
 });
 
@@ -55,7 +88,7 @@ test('plaza, farm lanes, buildings, and NPC routes stay connected and collision-
   assert.equal(index.isPointBlocked(gate.x+1,gate.y+.5),false,`${gateId} leaves a walkable opening`);
  }
  const pasture=map.props.filter(prop=>prop.id.startsWith('pasture-')&&prop.fence);assert.equal(pasture.length,9,'nine connected spans enclose both pastures');assert.ok(pasture.every(prop=>prop.fence.nodes.length===2&&prop.fence.links.length===1&&prop.traversal?.activation==='auto'),'every pasture span supports automatic and explicit vaults');assert.ok(pasture.some(prop=>prop.id==='pasture-divider'),'shared divider joins both T posts');
- const livestock=map.actors.filter(actor=>actor.appearance?.kind==='livestock');assert.equal(livestock.length,8);
+ const livestock=map.actors.filter(actor=>actor.appearance?.kind==='livestock');assert.equal(livestock.length,9);
  for(const animal of livestock){
   assert.ok(!index.isPointBlocked(animal.x,animal.y),`${animal.id} does not overlap another collider`);
   assert.ok(!water(Math.floor(animal.x),Math.floor(animal.y)),`${animal.id} stays out of the water`);

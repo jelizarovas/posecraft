@@ -1,5 +1,5 @@
 export const poseActions={adventurer:['walk','run','jump'],cow:['walk','run']};
-export const villagerDesigns=['field','courier','mantle','shepherd','garden','mill'];
+export const villagerDesigns=['field','courier','mantle','shepherd','garden','mill','forester','warden','sentinel'];
 export const sculptRegions={
   adventurer:{jaw:'Jaw width',brow:'Brow width',shoulders:'Shoulders',waist:'Waist',belly:'Belly depth',hips:'Hips'},
   cow:{rump:'Rump',ribs:'Rib cage',belly:'Underbelly',brisket:'Brisket',forehead:'Forehead',muzzle:'Muzzle'}

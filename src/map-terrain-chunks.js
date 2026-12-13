@@ -88,9 +88,10 @@ export function createMapTerrainChunks(map,doc,art,fallback,{onUpdate,externalWo
   }
   function candidates(id){return [...(byId.get(id)?.values()||[])].sort((a,b)=>b.scale-a.scale);}
   function front(d){return cache.get(d.key)||candidates(d.id)[0]||null;}
-  function chooseScale(scale,list){
+  function chooseScale(scale,list,listChanged){
     let next=scale>2.5?4:scale>1.25?2:scale>.55?1:.5;
     if(rasterScale===4&&scale>=2.2)next=4;else if(rasterScale===2&&scale>=1&&scale<=2.8)next=2;else if(rasterScale===1&&scale>=.5&&scale<=1.5)next=1;else if(rasterScale===.5&&scale<=.72)next=.5;
+    if(!listChanged&&next===rasterScale&&!pending&&planPixels<=maxPixels)return next;
     const cost=s=>list.reduce((sum,d)=>sum+Math.ceil(d.width*s)*Math.ceil(d.height*s),0);
     // An upgrade needs both the complete front and its replacement until the
     // atomic swap. Account for those fronts before selecting a tier.
@@ -130,7 +131,7 @@ export function createMapTerrainChunks(map,doc,art,fallback,{onUpdate,externalWo
     }
     // Tier selection only counts what is on screen; prefetch fits around it.
     maxPixels=budget;
-    const desired=chooseScale(scale,lastList);
+    const desired=chooseScale(scale,lastList,listChanged);
     const area=prefetch&&view?{x:Math.floor(prefetch.x/64)*64,y:Math.floor(prefetch.y/64)*64,right:Math.ceil((prefetch.x+prefetch.width)/64)*64,bottom:Math.ceil((prefetch.y+prefetch.height)/64)*64,focus:prefetch.focus,fx:Math.round(prefetch.focus.x/64),fy:Math.round(prefetch.focus.y/64)}:null;
     const nextRingKey=area?`${area.x}:${area.y}:${area.right}:${area.bottom}:${area.fx}:${area.fy}`:'';
     let next=desired;

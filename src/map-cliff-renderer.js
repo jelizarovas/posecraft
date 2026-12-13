@@ -21,15 +21,33 @@ export function clipCliffScenery(ctx,masks){
  for(const top of masks){ctx.beginPath();ctx.rect(-100000,-100000,200000,200000);top.cliffPoints.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.clip('evenodd');}
 }
 export function cliffDrawProps(map){
- return cliffFaces(map).filter(face=>face.edge==='east'||face.edge==='south').map(face=>{
-  const points=[...face.top,...[...face.bottom].reverse()].map(p=>projectMap(map,p));
+ return cliffFaces(map).map(face=>{
+  const cliffRim=face.edge==='north'||face.edge==='west';
+  const points=(cliffRim?face.top:[...face.top,...[...face.bottom].reverse()]).map(p=>projectMap(map,p));
   const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y));
-  const bounds={x:x-2,y:y-2,width:Math.max(...points.map(p=>p.x))-x+4,height:Math.max(...points.map(p=>p.y))-y+4};
-  return{id:`@cliff-${face.x}-${face.y}-${face.edge}`,kind:'decoration',x:face.x,y:face.y,width:1,height:1,cliffFace:face,cliffPoints:points,cliffBounds:bounds};
+  const pad=cliffRim?9*map.tileSize.width/64:2;
+  const bounds={x:x-pad,y:y-pad,width:Math.max(...points.map(p=>p.x))-x+2*pad,height:Math.max(...points.map(p=>p.y))-y+2*pad};
+  return{id:`@cliff-${face.x}-${face.y}-${face.edge}`,kind:'decoration',x:face.x,y:face.y,width:1,height:1,cliffFace:face,cliffRim,cliffPoints:points,cliffBounds:bounds};
  });
+}
+function drawRim(ctx,[start,end],scale,grass){
+ const run=end.x-start.x,rise=end.y-start.y,slope=rise/run,depth=8*scale/(1+slope*slope);
+ const shade=ctx.createLinearGradient(start.x,start.y,start.x+depth*slope,start.y-depth);
+ shade.addColorStop(0,'#162010cf');shade.addColorStop(1,'#16201000');
+ ctx.save();ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(end.x,end.y);
+ ctx.lineTo(end.x,end.y-8*scale);ctx.lineTo(start.x,start.y-8*scale);ctx.closePath();ctx.fillStyle=shade;ctx.fill();
+ ctx.beginPath();
+ for(let step=0;step<=24;step++){
+  const ratio=step/24,px=start.x+run*ratio,phase=px/scale;
+  const fringe=grass ? .75*Math.sin(phase*.73)+.5*Math.sin(phase*2.3):0;
+  ctx.lineTo(px,start.y+rise*ratio+fringe*scale);
+ }
+ ctx.lineWidth=3*scale;ctx.strokeStyle='#293616dc';ctx.stroke();
+ ctx.translate(0,1.2*scale);ctx.lineWidth=1.8*scale;ctx.strokeStyle=grass?'#b6bd56cf':'#cfbc8cba';ctx.stroke();ctx.restore();
 }
 export function drawCliffFace(ctx,map,prop,art){
  const p=prop.cliffPoints,b=prop.cliffBounds,scale=map.tileSize.width/64;
+ if(prop.cliffRim)return drawRim(ctx,p,scale,map.terrain[prop.y*map.width+prop.x]===0);
  ctx.save();polygon(ctx,p);ctx.clip();
  const image=art?.image('cliff-rock');let pattern=image&&patterns.get(ctx);
  if(image&&!pattern){pattern=ctx.createPattern(image,'repeat');pattern.setTransform({a:224*scale/image.naturalWidth,d:224*scale/image.naturalHeight,b:0,c:0,e:0,f:0});patterns.set(ctx,pattern);}
@@ -59,7 +77,7 @@ export function drawCliffFace(ctx,map,prop,art){
 export function drawCliffWater(ctx,map,props,rect,time,{reduced=false,art}={}){
  let falls=waterfalls.get(props);
  if(!falls){
-  falls=props.filter(({cliffFace:f})=>map.terrain[f.y*map.width+f.x]===2);
+  falls=props.filter(({cliffFace:f,cliffRim})=>!cliffRim&&map.terrain[f.y*map.width+f.x]===2);
   waterfalls.set(props,falls);
  }
  let visible=0;const scale=map.tileSize.width/64,t=reduced?0:time,image=art?.image(map.art?.terrain?.water);

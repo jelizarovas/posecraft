@@ -6,6 +6,76 @@ import {projectMap} from '../src/map.js';
 function fixture(width=20,height=20){return {format:'posecraft-map',version:1,id:'test-map',name:'Test map',width,height,seed:1,tileSize:{width:72,height:36},terrain:Array(width*height).fill(0),props:[],actors:[{id:'hero',x:2.5,y:2.5,speed:8}]};}
 async function until(c,promise){let done=false,error,result;promise.then(v=>{done=true;result=v;},e=>{done=true;error=e;});for(let i=0;i<5000&&!done;i++){if(i%20===0)await new Promise(r=>setTimeout(r,0));c.advance(1/60);}assert.ok(done,'map command must settle');if(error)throw error;return result;}
 
+test('indoor residents vacate the doorway and wait for a clear exit',async()=>{
+ const map=fixture();map.navigation={mode:'continuous',radius:.12};
+ const door={x:5.5,y:2.5};map.actors.push({id:'resident',...door,speed:3});
+ const controller=new MapController(map,{execution:'main'});
+ const visible=()=>controller.visibleFrame({x:-300,y:0,width:600,height:400}).actors.some(actor=>actor.id==='resident');
+ try{
+  controller.setTraffic({actorRadius:.4});
+  controller.setActorIndoors('resident',true);
+  assert.equal(visible(),false);
+  await until(controller,controller.moveTo('hero',door));
+  assert.equal(controller.setActorIndoors('resident',false),false);
+  await until(controller,controller.moveTo('hero',{x:7.5,y:2.5}));
+  assert.equal(controller.setActorIndoors('resident',false),true);
+  assert.equal(visible(),true);
+ }finally{controller.dispose();}
+});
+
+test('following ignores only the leader during planning, never during movement',async()=>{
+ const map=fixture();map.navigation={mode:'continuous',radius:.12};
+ map.actors.push({id:'leader',x:5.5,y:2.5,speed:3},{id:'other',x:7.5,y:4.5,speed:3});
+ const controller=new MapController(map,{execution:'main'});
+ try{
+  controller.setTraffic({actorRadius:.4});
+  const movement=controller.moveTo('hero',{x:8.5,y:2.5},{followActor:'leader'});
+  assert.deepEqual(controller.active.get('hero').pathIndex.traffic.map(point=>point.x),[7.5]);
+  for(let frame=0;frame<120;frame++){
+   if(frame%10===0)await new Promise(resolve=>setTimeout(resolve,0));
+   controller.advance(.05);
+   assert.ok(controller.actorPosition('hero').x<=4.701);
+  }
+  assert.ok(controller.actorPosition('hero').x>4);
+  controller.cancel('hero');await movement.catch(()=>{});
+ }finally{controller.dispose();}
+});
+
+test('continuous traffic routes around residents and stops beside supplies until collected',async()=>{
+ const map=fixture();map.navigation={mode:'continuous',radius:.12};
+ map.actors.push({id:'resident',x:5.5,y:2.5,speed:3});
+ const controller=new MapController(map,{execution:'main'}),pile={x:9.5,y:2.5,radius:.5};
+ try{
+  controller.setTraffic({actorRadius:.4,obstacles:[pile]});
+  const advance=controller.advance.bind(controller);
+  controller.advance=dt=>{
+   advance(dt);const hero=controller.actorPosition('hero');
+   assert.ok(Math.hypot(hero.x-5.5,hero.y-2.5)>=.8-1e-8);
+   assert.ok(Math.hypot(hero.x-pile.x,hero.y-pile.y)>=.9-1e-8);
+  };
+  await until(controller,controller.moveTo('hero',pile,{stopDistance:1.05}));
+  const hero=controller.actorPosition('hero');
+  assert.ok(Math.abs(Math.hypot(hero.x-pile.x,hero.y-pile.y)-1.05)<1e-6);
+  await assert.rejects(until(controller,controller.moveTo('hero',pile)),{name:'OccupiedError'});
+  controller.advance=advance;controller.setTraffic({actorRadius:.4});
+  await until(controller,controller.moveTo('hero',pile));assert.equal(controller.actorPosition('hero').x,pile.x);
+ }finally{controller.dispose();}
+});
+
+test('mounted running accelerates but steering cannot tunnel through residents',()=>{
+ const map=fixture();map.navigation={mode:'continuous',radius:.12};map.actors[0].speed=2;
+ map.actors.push({id:'resident',x:12.5,y:2.5,speed:3});
+ const controller=new MapController(map,{execution:'main'});
+ try{
+  controller.setTraffic({actorRadius:.4});controller.setActorPace('hero',{walk:4.8,run:11.52});
+  controller.steer('hero',{x:1,y:0},{gait:'run'});
+  for(let tick=0;tick<45;tick++)controller.advance(1/60);
+  assert.ok(controller.actorPosition('hero').x>8);
+  for(let tick=0;tick<60;tick++)controller.advance(1/60);
+  assert.ok(controller.actorPosition('hero').x<=11.7);
+ }finally{controller.dispose();}
+});
+
 test('character moves around footprints to a free object edge and completes before host callbacks',async()=>{
  const map=fixture();map.props=[{id:'wall',kind:'rock',x:5,y:0,width:2,height:7},{id:'chest',kind:'chest',x:10,y:3,width:1,height:1}];let interacted=0;const c=new MapController(map,{execution:'main',onEvent:e=>{if(e.type==='map.object.interacted'){interacted++;c.cancel('hero');}}});try{const request=c.moveTo('hero','chest');const event=await until(c,request);assert.equal(event.type,'map.actor.arrived');assert.equal(interacted,1);assert.equal(c.snapshot().objects.chest.opened,true);const a=c.actorPosition('hero');assert.equal(Math.abs(a.x-10.5)+Math.abs(a.y-3.5),1);assert.equal(c.isMoving,false);}finally{c.dispose();}
 });

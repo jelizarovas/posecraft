@@ -184,7 +184,7 @@ test('invalid image references, URLs and dimensions fail before loading', () => 
     a => { a.images.pine.width = 1025; }, a => { a.images.pine.height = 0; },
     a => { a.images.pine.anchorX = -1; }, a => { a.images.pine.anchorY = NaN; },
     a => { a.props.tree = []; }, a => { a.props.tree = Array(1); },
-    a => { for (let i = 0; i < 65; i++) a.images[`extra-${i}`] = { ...a.images.pine }; },
+    a => { for (let i = 0; i < 71; i++) a.images[`extra-${i}`] = { ...a.images.pine }; },
   ];
   for (const src of ['javascript:alert(1)', 'file:///tmp/pine.png', '//evil.example/tree.png', 'http://example.com/tree.png', 'https://user:password@example.com/tree.png', 'data:image/png;base64,AAAA', 'https:\\example.com\\tree.png']) edits.push(a => { a.images.pine.src = src; });
   for (const edit of edits) { const map = empty();map.art = mapArt();edit(map.art);assert.throws(() => assertMap(map), /Invalid map/); }

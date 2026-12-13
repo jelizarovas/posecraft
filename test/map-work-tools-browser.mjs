@@ -42,6 +42,7 @@ try{
   await waitAction('idle');
   const point=await page.evaluate(()=>mapPlay.view.mapToScreen(mapPlay.view.controller.actorPosition('npc-herder')));
   await page.touchscreen.tap(point.x,point.y-40);
+  await page.locator('[data-go=hello]').tap({timeout:3000});
   await waitAction('social');
   assert.deepEqual(errors,[]);
 }finally{await browser.close();}

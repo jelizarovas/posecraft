@@ -1,6 +1,9 @@
 import {BufferGeometry,Color,Float32BufferAttribute,Uint16BufferAttribute} from 'three';
 
 const cuts={
+  warden:[.245,.201,.142,.125,0x30222a,0x25374b,0xffbd48],
+  sentinel:[.196,.158,.118,.104,0x8e4526,0x353139,0xf8ca66],
+  forester:[.234,.183,.132,.125,0x633820,0x413429,0xc87739],
   field:[.19,.155,.124,.112,0x453027,0x535734,0xe2c99a],
   courier:[.204,.182,.128,.116,0x713e27,0x343947,0xe0a04a],
   mantle:[.175,.15,.115,.105,0x392126,0x503450,0xeec998],
@@ -87,6 +90,26 @@ export function villagerMesh(skeleton,design,{skin=0xc99269,palette}){
     oval('Chest',trim,0,1.377,.218,.036,.041,.018);
   }
   const head='Head';
+  const warden=design==='warden',sentinel=design==='sentinel';
+  if(warden||sentinel){
+    const steel=warden?0x8199ad:0x4a6272;
+    loft('Chest',steel,[[1.31,shoulder+.035,.172],[1.41,shoulder+.058,.171],[1.49,.135,.124]]);
+    loft('Chest',trim,[[1.311,shoulder+.038,.176],[1.337,shoulder+.046,.178]]);
+    loft('Chest',warden?0xb53c32:cream,[[1.438,.186,.151],[1.485,.159,.139],[1.518,.122,.113]]);
+    oval('Chest',trim,0,1.402,.216,.055,.064,.025);
+    loft('skirt',cloth,[[warden?.665:.78,waist+.09,.208],[.92,waist+.052,.18],[1,waist+.009,belly]]);
+    if(warden){
+      loft(head,steel,[[1.713,.213,.215],[1.744,.225,.231],[1.769,.17,.18],[1.86,.145,.149],[1.926,.055,.07]]);
+      loft(head,trim,[[1.766,.178,.187],[1.8,.17,.179]]);
+      loft(head,0xc4392d,[[1.89,.038,.068],[1.993,.063,.121,-.015],[2.037,.051,.097,-.097],[2.05,.014,.046,-.156]],8);
+      oval(head,hair,0,1.581,-.126,.117,.114,.104);
+    }else{
+      loft(head,cloth,[[1.706,.161,.172],[1.763,.223,.214,.019,.028],[1.844,.19,.169,.01,.052],[1.873,.102,.117,.015,.064]]);
+      loft(head,steel,[[1.691,.162,.176],[1.74,.18,.192]]);
+      loft(head,trim,[[1.735,.021,.036,.122,-.128],[1.887,.044,.046,.069,-.181],[1.986,.012,.02,.035,-.23]],8);
+      for(const side of [-1,1])oval(head,hair,side*.041,1.578,.181,.054,.021,.026);
+    }
+  }
   loft(head,skin,[[1.509,jaw*.48,.074,.081],[1.556,jaw,.111,.066],[1.642,face,.128,.056],[1.73,face*.98,.12],[1.799,.084,.078]]);
   oval(head,hair,0,1.688,-.021,face+.014,.152,.117);
   oval(head,hair,0,1.757,.046,face+.017,.086,.153);
@@ -106,6 +129,10 @@ export function villagerMesh(skeleton,design,{skin=0xc99269,palette}){
     loft(head,boot,[[1.787,.18,.18],[1.824,.172,.172]],16);
   }else if(hood){
     loft(head,palette,[[1.446,.146,.126,-.066],[1.618,.186,.147,-.052],[1.79,.175,.177,.004],[1.896,.074,.11,-.056],[1.92,.024,.041,-.106]]);
+  }else if(design==='forester'){
+    loft(head,hair,[[1.405,.064,.061,.103],[1.49,jaw,.118,.09],[1.563,face,.108,.081]]);
+    loft(head,trim,[[1.71,.166,.17],[1.759,.183,.186],[1.851,.14,.135],[1.892,.071,.075]]);
+    loft(head,boot,[[1.713,.173,.178],[1.746,.181,.188]]);
   }else if(design==='courier'||design==='shepherd'){
     loft(head,cloth,[[1.712,.164,.165],[1.768,.189,.172],[1.849,.147,.129,.018,-.052],[1.877,.058,.069,.01,-.086]]);
     loft(head,trim,[[1.714,.169,.17],[1.747,.182,.177]]);

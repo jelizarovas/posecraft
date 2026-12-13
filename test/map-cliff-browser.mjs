@@ -59,7 +59,32 @@ try{
  await page.waitForTimeout(500);
  await page.waitForFunction(()=>{const stats=mapPlay.view.stats();return !stats.terrainCache?.pending&&!stats.sceneryCache?.pending;},{},{timeout:60000});
  await page.screenshot({path:'test-results/map-cliff-valley-browser-mobile.png'});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.evaluate(()=>{
+  const {view,map,townLife}=mapPlay,ledge=map.terraces.find(area=>area.id==='mine-ledge');
+  townLife?.dispose();view.pause();view.zoomTo(2);view.panTo(ledge.x+1.5,ledge.y+5);
+ });
+ await page.waitForTimeout(500);
+ await page.waitForFunction(()=>{const stats=mapPlay.view.stats();return !stats.terrainCache.pending&&!stats.sceneryCache.pending;});
+ const pixels=await page.evaluate(async()=>{
+  const {view,map}=mapPlay,ledge=map.terraces.find(area=>area.id==='mine-ledge');
+  const chicken=view.controller.actors.get('chicken-1'),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+  const frame=async(dx,dy)=>{
+   Object.assign(chicken,{x:ledge.x+dx,y:ledge.y+dy});view.controller.indexActor(chicken);
+   view.panTo(ledge.x+1.5,ledge.y+5);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  };
+  const changes=async(dx,dy)=>{
+   await frame(dx,dy);
+   const point=view.mapToScreen(chicken),read=()=>ctx.getImageData(Math.round(point.x)-25,Math.round(point.y)-40,50,50).data;
+   const before=read();await frame(-12,0);const after=read();
+   return before.reduce((count,value,index)=>count+Number(value!==after[index]),0);
+  };
+  return {top:await changes(-2,1),wall:await changes(-1,4.5),standing:await changes(1,4),front:await changes(1,6.5)};
+ });
+ assert.equal(pixels.top,0,JSON.stringify(pixels));assert.equal(pixels.wall,0,JSON.stringify(pixels));
+ assert.ok(pixels.standing>100&&pixels.front>100,JSON.stringify(pixels));
  assert.deepEqual(errors,[]);
  console.log('Passed: cliff assets, three waterfall levels, animated and reduced water, culling, climb, plateau walk, desktop and mobile renders.');
- await page.evaluate(()=>{mapPlay.townLife?.dispose();mapPlay.view.dispose();});
+ await page.evaluate(()=>mapPlay.view.dispose());
 }finally{await browser.close();}

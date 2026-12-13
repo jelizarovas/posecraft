@@ -1,12 +1,12 @@
 export const settingsKey='posecraft-map-play-settings-v1';
 export const rendererResumeKey='posecraft-map-renderer-resume-v1';
-const defaults={renderer:'canvas2d',movementMode:'auto',followOnMove:true,maxPixelRatio:2,shadows:true,showRoute:true,reducedMotion:'system',showFPS:true,fullscreen:false,sound:true,volume:0.45};
+const defaults={renderer:'canvas2d',movementMode:'auto',followOnMove:true,maxPixelRatio:2,shadows:true,showRoute:true,playerOutline:true,reducedMotion:'system',showFPS:true,fullscreen:false,sound:true,volume:0.45};
 
 export function readPlaySettings(storage){
   let saved;try{saved=JSON.parse((storage??globalThis.localStorage).getItem(settingsKey));}catch{}
   const result={...defaults};
   if(!saved||typeof saved!=='object')return result;
-  for(const key of ['followOnMove','shadows','showRoute','showFPS','fullscreen'])if(typeof saved[key]==='boolean')result[key]=saved[key];
+  for(const key of ['followOnMove','shadows','showRoute','playerOutline','showFPS','fullscreen'])if(typeof saved[key]==='boolean')result[key]=saved[key];
   if(['auto','walk','run'].includes(saved.movementMode))result.movementMode=saved.movementMode;
   if(['canvas2d','webgl2'].includes(saved.renderer))result.renderer=saved.renderer;
   if([1,1.5,2].includes(saved.maxPixelRatio))result.maxPixelRatio=saved.maxPixelRatio;
@@ -22,6 +22,7 @@ export function mountPlaySettings(view,initial,{onAudio,extraSnapshot}={}){
   const controls=[...dialog.querySelectorAll('[data-setting]')],fullscreen=dialog.querySelector('[data-fullscreen]');
   const supported=!!document.documentElement.requestFullscreen;
   let disposed=false;
+  view.setPlayerOutline(settings.playerOutline??true);
   const save=()=>{try{localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{message.textContent='Settings work for this visit. Browser storage is unavailable.';}};
   const syncFullscreen=()=>{
     fullscreen.textContent=document.fullscreenElement?'Exit fullscreen':'Enter fullscreen';
@@ -31,7 +32,7 @@ export function mountPlaySettings(view,initial,{onAudio,extraSnapshot}={}){
   const refresh=()=>{
     for(const control of controls){const value=settings[control.dataset.setting];if(control.type==='checkbox')control.checked=!!value;else control.value=String(value);}
     fps.hidden=!settings.showFPS;syncFullscreen();
-    const state=view.stats();dialog.querySelector('[data-renderer-status]').textContent=state.rendererFallback?'WebGL2 unavailable. Currently using Canvas2D.':'Changing renderer reloads the scene and keeps your position and camera.';
+    const state=view.stats();dialog.querySelector('[data-renderer-status]').textContent=state.rendererFallback?'WebGL2 unavailable. Currently using Canvas2D.':'Try Canvas2D first. Both modes support 3D characters. Switching reloads the scene and keeps your position and camera.';
   };
   const open=()=>{if(dialog.open)return;message.textContent='';refresh();dialog.showModal();button.setAttribute('aria-expanded','true');};
   const close=()=>dialog.close();
@@ -58,7 +59,8 @@ export function mountPlaySettings(view,initial,{onAudio,extraSnapshot}={}){
       return;
     }
     settings[key]=input.type==='checkbox'?input.checked:key==='maxPixelRatio'?Number(input.value):key==='reducedMotion'&&input.value!=='system'?input.value==='true':input.value;
-    const {showFPS,fullscreen:unusedFullscreen,renderer:unusedRenderer,sound:unusedSound,volume:unusedVolume,...preferences}=settings;
+    const {showFPS,playerOutline,fullscreen:unusedFullscreen,renderer:unusedRenderer,sound:unusedSound,volume:unusedVolume,...preferences}=settings;
+    if(key==='playerOutline'){view.setPlayerOutline(playerOutline);save();return;}
     view.setPreferences(preferences);fps.hidden=!showFPS;save();
   };
   const volumeInput=event=>{

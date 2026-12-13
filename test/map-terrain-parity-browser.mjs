@@ -20,8 +20,8 @@ try{
     const {createWoodlandMap,withWoodlandArt}=await import('/examples/woodland-map.js');
     const {createMapTerrainPainter}=await import('/src/map-terrain.js');
     const {loadMapArt}=await import('/src/map-art.js');
-    const map=withWoodlandArt(createWoodlandMap({width:128,height:128,seed:2026}));
-    const art=loadMapArt(map,{document});await art.ready;
+    let map=withWoodlandArt(createWoodlandMap({width:128,height:128,seed:2026}));
+    let art=loadMapArt(map,{document});await art.ready;
     // Windows with the most transitions overall and around a road.
     const size=12,windows=[];
     for(const needsRoad of [false,true]){
@@ -33,8 +33,15 @@ try{
       }
       windows.push(best);
     }
+    windows.push({wx:58,wy:58,market:true});
     const out=[];
     for(const best of windows){
+    if(best.market){
+      art.dispose();
+      map=(await import('/examples/town-map.js')).createTownMap();
+      art=loadMapArt(map,{document});await art.ready;
+      if(!art.image('setts')||!art.image('roundel')||!art.image('road'))throw Error('Missing market materials');
+    }
     const tiles=[];
     for(let y=best.wy;y<best.wy+size;y++)for(let x=best.wx;x<best.wx+size;x++)tiles.push({x,y,terrain:map.terrain[y*map.width+x]});
     tiles.sort((a,b)=>a.x+a.y-b.x-b.y||a.x-b.x);
@@ -91,7 +98,7 @@ try{
     return out;
   });
   for(const result of results){
-    await writeFile(`test-results/map-terrain-parity-${result.window.road?'road':'shore'}-${result.scale}x.png`,Buffer.from(result.png,'base64'));
+    await writeFile(`test-results/map-terrain-parity-${result.window.market?'market':result.window.road?'road':'shore'}-${result.scale}x.png`,Buffer.from(result.png,'base64'));
     console.log(JSON.stringify({scale:result.scale,window:result.window,kinds:result.kinds,compared:result.compared,mean:+result.mean.toFixed(2),largePercent:+result.largePercent.toFixed(2),blockMean:+result.blockMean.toFixed(2),blockMax:+result.blockMax.toFixed(2)}));
     assert.ok(result.kinds>=2,'Parity window should contain a terrain transition');
     assert.ok(result.compared>10000,'Parity comparison should cover the painted window');

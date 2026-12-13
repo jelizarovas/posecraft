@@ -22,7 +22,7 @@ function validArtURL(src) {
   } catch { return false; }
 }
 function assertArt(art,fail) {
-  if(!record(art)||!record(art.images)||Object.keys(art.images).length>64)fail('art requires at most 64 images');
+  if(!record(art)||!record(art.images)||Object.keys(art.images).length>70)fail('art requires at most 70 images');
   for(const [id,image]of Object.entries(art.images)) {
     if(!id||!record(image)||!validArtURL(image.src)||!Number.isFinite(image.width)||image.width<=0||image.width>1024||!Number.isFinite(image.height)||image.height<=0||image.height>1024||!Number.isFinite(image.anchorX)||image.anchorX<0||image.anchorX>1||!Number.isFinite(image.anchorY)||image.anchorY<0||image.anchorY>1)fail(`invalid art image ${id}`);
   }
@@ -180,7 +180,8 @@ export function assertMap(map) {
     }
     if(a.npc!==undefined){
       const npc=a.npc,h=npc?.home;
-      if(!record(npc)||!['human','child','sheep','cow','chicken'].includes(npc.species)||!point(h)||!Number.isFinite(h.width)||!Number.isFinite(h.height)||h.x<0||h.y<0||h.width<=0||h.height<=0||h.x+h.width>map.width||h.y+h.height>map.height||npc.role!==undefined&&!['farmer','carrier','herder','villager'].includes(npc.role))fail(`invalid NPC routine ${a.id}`);
+      if(!record(npc)||!['human','child','sheep','cow','chicken','ox'].includes(npc.species)||!point(h)||!Number.isFinite(h.width)||!Number.isFinite(h.height)||h.x<0||h.y<0||h.width<=0||h.height<=0||h.x+h.width>map.width||h.y+h.height>map.height||npc.role!==undefined&&!['farmer','carrier','herder','villager','forestry','patrol'].includes(npc.role)||npc.role==='patrol'&&npc.species!=='human')fail(`invalid NPC routine ${a.id}`);
+      if(npc.species==='ox'&&(npc.role!=='forestry'||a.appearance?.kind!=='livestock')||npc.role==='forestry'&&!['human','ox'].includes(npc.species))fail('Invalid forestry worker '+a.id);
     }
     const cell = Math.floor(a.y) * map.width + Math.floor(a.x);
     if (map.terrain[cell] === 2 || (occupied[cell]&&map.props.some(p=>propHitsSegment(p,a,a,map.navigation?.mode==='continuous'?map.navigation.radius:0)))) fail(`actor ${a.id} starts in a blocked cell`);

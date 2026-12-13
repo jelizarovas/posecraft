@@ -22,14 +22,18 @@ try{
  assert.equal(await page.locator('#fps').isVisible(),false);
  const pref=await page.evaluate(()=>mapPlay.view.preferences());
  assert.deepEqual(pref,{movementMode:'run',followOnMove:false,maxPixelRatio:1,shadows:false,showRoute:false,reducedMotion:true});
+ await page.evaluate(()=>{
+   window.playerMoves=[];
+   mapPlay.view.controller.subscribe(event=>{if(event.actor===mapPlay.map.actors[0].id&&event.type==='map.move.started')playerMoves.push(event);});
+ });
  await page.mouse.click(5,5);assert.equal(await dialog.isVisible(),false,'Backdrop dismisses without passing a waypoint through');
- assert.equal(await page.evaluate(()=>mapPlay.view.controller.isMoving),false);
+ assert.deepEqual(await page.evaluate(()=>playerMoves),[]);
  assert.equal(await page.evaluate(()=>document.querySelector('#game canvas').width),390,'Low resolution uses CSS-sized backing pixels');
  await page.reload();await page.waitForFunction(()=>window.mapPlay?.view);await page.waitForSelector('#loading.done',{state:'attached'});await page.evaluate(()=>mapPlay.townLife?.dispose());
  assert.deepEqual(await page.evaluate(()=>mapPlay.view.preferences()),pref,'Preferences survive reload');
  const dest=await page.evaluate(()=>{
    const {view,map}=mapPlay,a=view.controller.actorPosition(map.actors[0].id);
-   window.settingsEvents=[];view.controller.subscribe(e=>settingsEvents.push(e));
+   window.settingsEvents=[];view.controller.subscribe(event=>{if(event.actor===map.actors[0].id)settingsEvents.push(event);});
    for(const [dx,dy]of [[2,0],[0,2],[-2,0],[0,-2]]){const p={x:a.x+dx,y:a.y+dy};if(!view.controller.index.isPointBlocked(p.x,p.y,.12))return view.mapToScreen(p);}
    throw Error('No test destination');
  });
@@ -45,8 +49,10 @@ try{
  await menu.click();await page.getByRole('button',{name:'Enter fullscreen',exact:true}).click();
  await page.waitForFunction(()=>!!document.fullscreenElement);
  assert.equal(await page.evaluate(()=>document.fullscreenElement===document.documentElement),true,'Fullscreen contains settings menu');
+ await page.getByRole('button',{name:'Exit fullscreen',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft-map-play-settings-v1')).fullscreen),true);
  await page.getByRole('button',{name:'Exit fullscreen',exact:true}).click();await page.waitForFunction(()=>!document.fullscreenElement);
+ await page.getByRole('button',{name:'Enter fullscreen',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('posecraft-map-play-settings-v1')).fullscreen),false);
  await page.screenshot({path:'test-results/map-settings-mobile.png'});
  await page.evaluate(()=>{const key='posecraft-map-play-settings-v1',saved=JSON.parse(localStorage.getItem(key));localStorage.setItem(key,JSON.stringify({...saved,fullscreen:true}));});

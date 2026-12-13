@@ -1,13 +1,16 @@
 import {Color,Group,InstancedMesh,IcosahedronGeometry,MeshStandardMaterial} from 'three';
 
 import {cowFactory} from './map-cow-rig.js';
+import {outlaw,wolf} from './map-raider-rigs.js';
 
 const feeding=new Set(['eat','graze','drink','peck','hay']);
 const alert=new Set(['look','social','react','intimidate']);
 const dark=0x302225,cream=0xffedca;
 
 export function villagePoseAge(action,age){
+  if(action==='alert')return Math.min(age,.8);
   if(action==='play-ball')return Math.min(age,1/2.8);
+  if(action==='throw-ball'||action==='catch-ball')return Math.min(age,.45);
   return feeding.has(action)||alert.has(action)?age:0;
 }
 
@@ -20,7 +23,9 @@ export function villageRigs(){
   const geometry=new IcosahedronGeometry(1,1),material=new MeshStandardMaterial({flatShading:true,roughness:.86});
   return function create(root,definition,frame,editable){
     const species=definition.npc?.species;
-    if(!['child','cow','sheep','chicken'].includes(species))return;
+    const design=definition.npc?.design;
+    const bandit=species==='adult'&&(design==='highwayman'||design==='brigands');
+    if(!bandit&&!['child','cow','sheep','chicken','wolf'].includes(species))return;
     if(species==='cow'){
       createCow??=cowFactory();
       const pose=createCow(root,definition.motion,editable);
@@ -36,10 +41,11 @@ export function villageRigs(){
       part.scale.set(wide,tall,long);part.rotation.x=pitch;
       parts.push(part);colors.push(new Color(color));return part;
     }
-    const pose=species==='child'?child(body,shape,definition.appearance):animal(body,shape,species);
+    const pose=bandit?outlaw(body,shape,joint,design):species==='wolf'?wolf(body,shape,joint):
+      species==='child'?child(body,shape,definition.appearance):animal(body,shape,species);
     const mesh=new InstancedMesh(geometry,material,parts.length);mesh.frustumCulled=false;
     colors.forEach((color,index)=>mesh.setColorAt(index,color));root.add(mesh);
-    const width={sheep:66,chicken:36,child:60}[species];
+    const width={sheep:66,chicken:36,child:60,adult:72,wolf:76}[species];
     frame.spec={...frame.spec,width,height:width*1.375};
     return (gait,phase,action,age)=>{
       pose(gait,phase*2*Math.PI,action,age);
@@ -51,12 +57,19 @@ export function villageRigs(){
 }
 
 function child(body,shape,{skin,palette,hat}){
-  const cap=hat==='cap',hair=cap?0x693822:0x42252a,legs=[],arms=[];
+  const cap=hat==='cap',straw=hat==='straw',hood=hat==='hood',legs=[],arms=[];
+  const hair=cap?0x693822:straw?0x271d22:hood?0xb35b25:0x42252a;
   const head=joint(body,0,1.42,0);
-  shape(body,palette,0,.91,0,.31,.41,.23);
-  shape(body,cap?0x454b52:0x305471,0,.64,0,cap?.27:.37,.18,.24);
-  shape(body,cream,0,1.18,0,.26,.08,.24);
-  if(cap){
+  shape(body,palette,0,.91,0,hood?.345:.31,.41,.23);
+  shape(body,cap?0x454b52:hood?0x553750:0x305471,0,.64,0,cap||straw?.27:.37,.18,.24);
+  shape(body,hood?0xe9a03d:cream,0,1.18,0,hood?.38:.26,.08,.24);
+  if(straw){
+    shape(body,0x203f51,0,.805,.125,.24,.28,.14);
+    shape(body,0xeeb549,0,.84,.26,.14,.095,.025);
+  }else if(hood){
+    shape(body,palette,0,.88,-.18,.42,.43,.17,.28);
+    shape(body,0xffc659,0,1.09,.24,.065,.064,.038);
+  }else if(cap){
     shape(body,0x653822,0,.786,0,.314,.062,.235);
     shape(body,0xd69b42,0,.786,.23,.069,.052,.021);
   }else{
@@ -66,7 +79,15 @@ function child(body,shape,{skin,palette,hat}){
   }
   shape(head,skin,0,0,.04,.305,.31,.29);
   shape(head,hair,0,.075,-.065,.34,.315,.31);
-  if(cap){
+  if(straw){
+    shape(head,0xf4cd70,0,.19,0,.535,.056,.48,-.09);
+    shape(head,0xd89b43,0,.29,-.02,.32,.21,.29);
+    shape(head,palette,0,.255,-.02,.342,.065,.309);
+  }else if(hood){
+    shape(head,palette,0,.085,-.093,.389,.412,.369);
+    shape(head,palette,0,.354,-.24,.205,.305,.208,-.75);
+    shape(head,cream,0,.527,-.432,.109,.108,.105);
+  }else if(cap){
     shape(head,0x677342,-.053,.26,-.03,.392,.197,.363).rotation.z=-.22;
     shape(head,0x394728,0,.188,.01,.37,.077,.364);
     shape(head,0x829052,0,.18,.262,.318,.045,.195);
@@ -74,7 +95,7 @@ function child(body,shape,{skin,palette,hat}){
   for(const side of [-1,1]){
     shape(head,dark,side*.115,.01,.307,.029,.046,.025);
     shape(head,skin,side*.3,-.025,0,.053,.075,.05);
-    if(!cap){
+    if(!cap&&!straw&&!hood){
       shape(head,hair,side*.34,-.03,-.12,.115,.22,.115).rotation.z=side*.38;
       shape(head,0xe6aa43,side*.31,.08,-.11,.11,.075,.115);
     }
@@ -93,6 +114,13 @@ function child(body,shape,{skin,palette,hat}){
     arms[0].rotation.x=-step;arms[1].rotation.x=step;
     arms[0].rotation.z=action==='social'?-2.2+.28*Math.sin(age*6):-.16-kick*.52;
     arms[1].rotation.z=.16+kick*.52;
+    if(gait==='idle'&&(action==='throw-ball'||action==='catch-ball')){
+      const progress=Math.min(1,age/.45);
+      const reach=action==='throw-ball'?(1-progress)*(1+4*progress):Math.sin(progress*Math.PI/2);
+      arms[0].rotation.x=arms[1].rotation.x=-.64*reach;
+      arms[0].rotation.z=-.16+.64*Math.min(1,reach);
+      arms[1].rotation.z=-arms[0].rotation.z;
+    }
   };
 }
 

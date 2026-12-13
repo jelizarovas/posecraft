@@ -42,6 +42,12 @@ export interface MapView {
   ready: Promise<void>;
   /** Lightweight visible action state; movement remains owned by MapController. */
   setActorPresentation(id:string,state:({action:string;carrying?:string|null;target?:MapPoint|null;[key:string]:unknown})|null):void;
+  setCropStages(stages:Map<string,number>):void;
+  setPlayerOutline(enabled:boolean):void;
+  setHiddenProps(ids:Iterable<string>):void;
+  setTreeStages(stages:Map<string,number>):void;
+  invalidate():void;
+  setParkedWagon(state:(MapPoint & {cartFacing:number;carrying?:string|null;logCount?:number})|null):void;
   moveTo: MapController['moveTo'];
   /** Center the camera on continuous grid coordinates. */
   panTo(x: number, y: number): void;
@@ -49,6 +55,7 @@ export interface MapView {
   zoomTo(value: number): void;
   /** Recenter once; does not lock the camera to the actor. */
   focusActor(id: string): void;
+  visitActor(id: string): Promise<void>;
   /** Smoothly recenter and follow until a drag, pinch, keyboard pan or explicit stop. */
   followActor(id: string): void;
   stopFollowing(): void;
@@ -85,6 +92,7 @@ export function mountMap(element: HTMLElement, map: MapDocument, options?: {
   followOnMove?: boolean;
   onCameraChange?: (tracking: MapCameraTracking) => void;
   onActorInteract?: (actorId: string, player: MapPoint) => void;
+  onActorInspect?: (actorId: string) => boolean;
   worldItems?: Array<MapPoint & {
     id:string; hidden?:boolean; overlay?:boolean;
     bounds:{x:number;y:number;width:number;height:number};

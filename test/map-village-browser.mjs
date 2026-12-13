@@ -27,17 +27,17 @@ try{
   life:mapPlay.townLife.state()
  }));
  assert.deepEqual(population.art.failed,0,'Village art loads without failed images');
- assert.equal(population.actors.length,17,'The village has a hero and sixteen living residents');
  const hero=population.actors.find(actor=>actor.id==='hero');
  assert.ok(hero,'The player remains part of the village map');
- const residents=population.actors.filter(actor=>actor.id!=='hero');
+ const residents=population.actors.filter(actor=>actor.npc);
+ assert.equal(residents.length,20,'Twenty residents excluding the player and mount');
  const adults=residents.filter(actor=>actor.npc?.species==='human');
  const children=residents.filter(actor=>actor.npc?.species==='child');
  const sheep=residents.filter(actor=>actor.npc?.species==='sheep');
  const cows=residents.filter(actor=>actor.npc?.species==='cow');
  const chickens=residents.filter(actor=>actor.npc?.species==='chicken');
- assert.equal(adults.length,6,'Six adult villagers are actors');
- assert.equal(children.length,2,'Two children are actors');
+ assert.equal(adults.length,7,'Seven adult villagers are actors');
+ assert.equal(children.length,4,'Four children are actors');
  assert.equal(sheep.length,3,'Three sheep are actors');
  assert.equal(cows.length,2,'Two cows are actors');
  assert.equal(chickens.length,3,'Three chickens are actors');
@@ -49,7 +49,7 @@ try{
 
  const lifeActors=population.life.actors;
  assert.ok(lifeActors&&typeof lifeActors==='object','Village life reports actor state');
- assert.deepEqual(Object.keys(lifeActors).sort(),residents.map(actor=>actor.id).sort(),'Village life owns every non-player actor');
+ assert.deepEqual(Object.keys(lifeActors).sort(),residents.filter(actor=>actor.npc.role!=='forestry').map(actor=>actor.id).sort(),'Village life owns every resident outside the forestry crew');
  for(const [id,state] of Object.entries(lifeActors)){
   assert.equal(typeof state.action,'string',`${id} reports its current action`);
   assert.ok(state.target===null||Number.isFinite(state.target?.x)&&Number.isFinite(state.target?.y),`${id} reports a null or finite target`);

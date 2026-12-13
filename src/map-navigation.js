@@ -12,7 +12,7 @@ export class MapNavigationJob{
   const blocked=p=>!continuousSegmentClear(index,p,p,this.radius,{allowWater});
   this.goals=(Array.isArray(goals)?goals:[goals]).filter(p=>!blocked(p));
   this.result={status:'pending',path:null,reason:null,visited:0};this.open=new Heap();this.cost=new Map();this.parents=new Map();this.closed=new Set();this.width=map.width*4;
-  if(blocked(start)){this.fail('blocked-start');return;}
+  if(!continuousSegmentClear(index,start,start,this.radius,{allowWater,ignoreTraffic:true})){this.fail('blocked-start');return;}
   if(!this.goals.length){this.fail('blocked-target');return;}
   // Nearby exact destinations can be connected without a grid waypoint.
   const nearest=[...this.goals].sort((a,b)=>Math.hypot(a.x-start.x,a.y-start.y)-Math.hypot(b.x-start.x,b.y-start.y));
